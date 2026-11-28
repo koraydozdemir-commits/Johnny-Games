@@ -9,7 +9,7 @@ const stalk = (len, r0, r1, c, bend = 0.1) => curved([[0, 0, 0], [len * 0.4, ben
 
 const lantern = (c, s) => {
   const r = by(s, 0.12, 0.17, 0.19, 0.25);
-  const out = [sphere(r * 1.1, shade(c, 0.85), { x: -0.02, sx: 0.7 }, 14), ...eyeball(r, by(s, 0x4b7a9a, 0xffd060, 0x60e0d0, 0xb070ff))];
+  const out = [sphere(r * 1.1, shade(c, 0.85), { x: -0.02, sx: 0.7, sy: 1, sz: 1 }, 14), ...eyeball(r, by(s, 0x4b7a9a, 0xffd060, 0x60e0d0, 0xb070ff))];
   if (s >= 1) out.push(torus(r * 0.95, 0.018, 0xfff0b0, { x: r * 0.3, ry: Math.PI / 2 }));
   if (s === 2) out.push(...spread(6, 0, Math.PI * 2).slice(0, 6).map((a) => sphere(0.022, 0xe0fffa, { x: r * 0.6, y: Math.cos(a) * r * 0.9, z: Math.sin(a) * r * 0.9 }, 6)));
   if (s === 3) out.push(torus(r * 1.35, 0.025, 0xffe8a8, { x: r * 0.2, ry: Math.PI / 2 }), torus(r * 1.7, 0.012, 0xfff6d8, { x: r * 0.1, ry: Math.PI / 2 }), ...spread(8, 0, Math.PI * 2).slice(0, 8).map((a) => cone(0.018, 0.1, 0xfff0b0, { x: r * 0.2, y: Math.cos(a) * r * 1.6, z: Math.sin(a) * r * 1.6, rz: Math.cos(a) * 1.57, rx: 0 }, 5)));
@@ -28,7 +28,7 @@ const stalkEye = (c, s) => {
 const compound = (c, s) => {
   const r = by(s, 0.12, 0.17, 0.2, 0.24);
   const col = by(s, 0x3a5a40, 0x2a6a50, 0x9a30a0, 0xd0a020);
-  const out = [sphere(r * 0.9, shade(c, 0.8), { x: -0.02, sx: 0.7 })];
+  const out = [sphere(r * 0.9, shade(c, 0.8), { x: -0.02, sx: 0.7, sy: 1, sz: 1 })];
   const g = new THREE.IcosahedronGeometry(r, by(s, 0, 1, 1, 2)).scale(0.85, 1, 1);
   out.push({ geometry: g, colorAt: (x, y, z) => new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.12 + 0.2 * Math.abs(Math.sin((x + y * 3 + z * 5) * 40)) * (s + 1) * 0.25) });
   if (s >= 1) out.push(sphere(r * 0.28, 0xffffff, { x: r * 0.5, y: r * 0.45, z: r * 0.35 }, 8));
@@ -40,7 +40,7 @@ const compound = (c, s) => {
 const charmEye = (c, s) => {
   const r = by(s, 0.13, 0.17, 0.19, 0.22);
   const iris = by(s, 0x7a5a3a, 0x6a4a3a, 0x3a50a0, 0xb050d0);
-  const out = [sphere(r * 1.1, shade(c, 0.85), { x: -0.02, sx: 0.7 }, 14), ...eyeball(r, iris, {}, 0x1a0e0e)];
+  const out = [sphere(r * 1.1, shade(c, 0.85), { x: -0.02, sx: 0.7, sy: 1, sz: 1 }, 14), ...eyeball(r, iris, {}, 0x1a0e0e)];
   if (s >= 1) out.push(...spread(3, -0.5, 0.5).map((k) => ({ ...curved([[0.0, 0.0, k * r * 0.9], [0.02, r * 0.9, k * r * 1.1], [0.06, r * 1.35 + 0.03, k * r * 1.6]], 0.014, 0.003, 0x2a1a24, 0x4a3a44) })));
   if (s >= 2) out.push(...[1, -1].map((k) => sphere(r * 0.12, 0xffffff, { x: r * 0.95, y: -r * 0.2 * k, z: -r * 0.3 }, 6)), ...spread(4, 0, Math.PI * 2).slice(0, 4).map((a) => leaf(0.08, 0.012, 0xfff0a0, 0xffffff, { x: r * 1.0, y: 0.17 + Math.cos(a) * 0.1, z: Math.sin(a) * 0.1, rz: a, ry: Math.PI / 2 })));
   if (s === 3) out.push(...spread(8, 0, Math.PI * 2).slice(0, 8).map((a) => sphere(0.018, a > 3 ? 0xfff0a0 : 0xffc0ff, { x: r * 0.7, y: Math.cos(a) * r * 1.35, z: Math.sin(a) * r * 1.35 }, 6)), torus(r * 1.18, 0.016, 0xffa0f0, { x: r * 0.5, ry: Math.PI / 2 }));
@@ -50,7 +50,7 @@ const charmEye = (c, s) => {
 const slitEye = (c, s) => {
   const r = by(s, 0.12, 0.16, 0.18, 0.2);
   const iris = by(s, 0xc0a030, 0x60d060, 0xf0c020, 0xd8ff60);
-  const out = [sphere(r * 1.1, shade(c, 0.8), { x: -0.02, sx: 0.7 }, 14), sphere(r, 0xf6f2dc, {}), sphere(r * 0.82, iris, { x: r * 0.3, sx: 0.6 }), box(0.012, r * 1.2, by(s, 0.04, 0.035, 0.03, 0.05), 0x0a0a0a, { x: r * 0.8 }), sphere(r * 0.12, 0xffffff, { x: r * 0.8, y: r * 0.3, z: r * 0.2 }, 6)];
+  const out = [sphere(r * 1.1, shade(c, 0.8), { x: -0.02, sx: 0.7, sy: 1, sz: 1 }, 14), sphere(r, 0xf6f2dc, {}), sphere(r * 0.82, iris, { x: r * 0.3, sx: 0.6 }), box(0.012, r * 1.2, by(s, 0.04, 0.035, 0.03, 0.05), 0x0a0a0a, { x: r * 0.8 }), sphere(r * 0.12, 0xffffff, { x: r * 0.8, y: r * 0.3, z: r * 0.2 }, 6)];
   out.push(box(r * 0.8, 0.03, r * 2.1, shade(c, 0.6), { x: r * 0.25, y: r * 0.95, rz: by(s, 0, 0.1, 0.2, 0.25) }));
   if (s === 3) out.push(torus(r * 0.85, 0.022, 0xf0ff90, { x: r * 0.75, ry: Math.PI / 2 }), torus(r * 1.1, 0.012, 0xd8ff60, { x: r * 0.7, ry: Math.PI / 2 }));
   return out;
@@ -58,7 +58,7 @@ const slitEye = (c, s) => {
 
 const feeler = (c, s) => {
   const col = by(s, 0x6a5a40, 0x8a6a40, 0x4a8a6a, 0x4a6ad0);
-  const out = [sphere(0.07, shade(c, 0.8), { sx: 0.7 }, 10)];
+  const out = [sphere(0.07, shade(c, 0.8), { sx: 0.7, sy: 1, sz: 1 }, 10)];
   const L = by(s, 0.4, 0.7, 0.8, 0.95);
   for (const k of [-1, 1]) {
     out.push(curved([[0, 0, 0], [L * 0.4, 0.04, k * 0.1], [L * 0.8, 0.16, k * 0.2], [L, 0.32, k * 0.2]], 0.025, 0.008, shade(col, 0.8), col, { segments: 18 }));
