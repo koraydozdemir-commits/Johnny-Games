@@ -1418,8 +1418,10 @@ body.cellEditorMode #partsPanel .catalog{overflow-y:auto;overflow-x:hidden;min-h
 .ceCat .ceCatTitle{margin:8px 12px 4px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#9fd8e2;display:flex;align-items:baseline;gap:10px;flex:none}.ceCat .ceCatTitle small{letter-spacing:0;text-transform:none;color:#7f9aa5;font-size:11px;margin:0}
 .ceCat .ceCatTitle .ceBudget{margin-left:auto}
 .ceCat .ceSelected{margin:8px 10px 0;flex:none}
-.ceCat .ceGrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,72px);grid-auto-columns:72px;gap:8px;padding:4px 12px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;flex:none;touch-action:pan-x}
+.ceCat .ceGrid{display:flex;flex-direction:row;align-items:flex-start;gap:14px;padding:4px 12px 10px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;flex:none;touch-action:pan-x}
 .ceCat .ceDietHead{display:none}
+.ceCat .ceSet{display:grid;grid-template-columns:repeat(2,72px);grid-template-rows:repeat(2,72px);gap:8px;flex:none;padding-right:14px;border-right:1px solid #ffffff14}.ceCat .ceSet:last-child{border-right:0}
+.ceCat .cePart.empty{background:transparent;border:1px dashed #ffffff1f;box-shadow:none;pointer-events:none}
 .ceCat .cePart{position:relative;display:block;width:auto;height:72px;flex:none;padding:0;border-radius:14px;border:1px solid var(--ce-line);background:radial-gradient(circle at 50% 38%,#2c5a70 0%,#173448 62%,#10283a 100%);color:#fff;touch-action:pan-x;box-shadow:inset 0 1px 0 #ffffff26}
 .ceCat .cePart .thumb{position:absolute;inset:4px;width:auto;height:auto;display:block}.ceCat .cePart .thumb img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0008)}
 .ceCat .cePart.locked{opacity:1;background:radial-gradient(circle at 50% 38%,#3c505c,#222f38)}
@@ -1468,7 +1470,7 @@ body.cellEditorMode #partsPanel .catalog{overflow-y:auto;overflow-x:hidden;min-h
 /* wide screens: the catalogue is a panel on the left, the creature stays large on the right */
 .ceCat.side .cePanel{top:var(--ce-top);bottom:0;left:0;right:auto;width:var(--ce-side);height:auto;border-radius:0 20px 0 0;border-top:0;border-right:1px solid var(--ce-line);box-shadow:10px 0 30px #0005;padding-bottom:0}
 .ceCat.side .ceRail{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;overflow:visible}.ceCat.side .ceRail button{width:auto;height:42px}
-.ceCat.side .ceGrid{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:auto;grid-template-columns:repeat(4,1fr);grid-auto-columns:auto;overflow-x:hidden;overflow-y:auto;flex:1 1 0;min-height:120px;touch-action:pan-y;align-content:start}
+.ceCat.side .ceSet{display:contents}.ceCat.side .ceGrid{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-auto-rows:auto;grid-template-columns:repeat(4,1fr);grid-auto-columns:auto;overflow-x:hidden;overflow-y:auto;flex:1 1 0;min-height:120px;touch-action:pan-y;align-content:start}
 .ceCat.side .ceDietHead{display:block;grid-column:1/-1;margin:6px 0 0;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#cfe3ea;border-bottom:2px solid var(--ce-line);padding-bottom:3px}
 .ceCat.side .ceDietHead.diet-plant{border-color:var(--ce-plant)}.ceCat.side .ceDietHead.diet-meat{border-color:var(--ce-meat)}.ceCat.side .ceDietHead.diet-omni{border-color:var(--ce-omni)}
 .ceCat.side .cePart{touch-action:pan-y;height:var(--tile,86px)}
@@ -1483,7 +1485,7 @@ body.cellEditorMode #partsPanel .catalog{overflow-y:auto;overflow-x:hidden;min-h
   .ceCat .ceTopBtns button span{display:none}
   .ceCat .ceMRow{grid-template-columns:74px minmax(30px,1fr) 52px 36px;gap:6px}
 }
-@media (max-width:520px){.ceCat .ceGrid{grid-template-rows:repeat(2,64px);grid-auto-columns:64px}.ceCat .cePart{height:64px}.ceCat .ceRail button{width:42px;height:42px}}
+@media (max-width:520px){.ceCat .ceSet{grid-template-columns:repeat(2,64px);grid-template-rows:repeat(2,64px)}.ceCat .cePart{height:64px}.ceCat .ceRail button{width:42px;height:42px}}
 @media (max-height:520px){.crEditor.ceCat{--ce-sheet:min(60vh,300px)}}
 @media (prefers-reduced-motion:reduce){.ceCat *{transition:none!important;animation:none!important}}
 /* Creature stage: carrying food and family orders */

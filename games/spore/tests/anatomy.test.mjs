@@ -9,12 +9,12 @@ const make = (legs, parts = [], r = 0.5, length = 1) =>
   validateCreature({
     name: "Test",
     spine: spine(r),
-    legs: Array.from({ length: legs }, (_, i) => ({ t: 0.3 + i * 0.25, length, spread: 0.5, foot: "pads" })),
+    legs: Array.from({ length: legs }, (_, i) => ({ t: 0.3 + i * 0.25, length, spread: 0.5, foot: "foot_hoof_1" })),
     parts: parts.map((id) => ({ id, t: 0.5, angle: 1.2, side: 1 })),
     colors: { base: "#88aa66", accent: "#ffcc44", belly: "#eeeecc" },
     pattern: "plain",
   });
-const mv = (rec) => movementOf(rec, abilitiesOf(creaturePartIds(rec), rec.legs.length));
+const mv = (rec) => movementOf(rec, abilitiesOf(creaturePartIds(rec)));
 
 test("body plans trade top speed for acceleration", () => {
   const [slug, biped, quad, hexa] = [0, 1, 2, 3].map((n) => mv(make(n)));
@@ -38,8 +38,8 @@ test("long legs run faster; bulk slows you, hits harder, and gets you noticed", 
 });
 
 test("fins, webbing and tentacles swim; ears hear", () => {
-  assert.ok(mv(make(2, ["fanFins"])).swim > mv(make(2)).swim);
-  assert.ok(mv(make(2, ["tentacles"])).swim > mv(make(2)).swim);
-  assert.equal(abilitiesOf(["ears"]).hearing, 4);
-  assert.equal(abilitiesOf(["eyes"]).hearing, 1, "everyone hears a little");
+  assert.ok(mv(make(2, ["detail_fins_2"])).swim > mv(make(2)).swim);
+  assert.ok(mv(make(2, ["weapon_fin_2"])).swim > mv(make(2)).swim);
+  assert.equal(abilitiesOf(["sense_bat_4"]).hearing, 5);
+  assert.equal(abilitiesOf(["sense_lantern_1"]).hearing, 0, "eyes do not hear; no ears, no warnings");
 });

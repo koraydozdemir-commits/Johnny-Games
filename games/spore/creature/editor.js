@@ -18,9 +18,10 @@
 import * as THREE from "three";
 import { createEditorBackdrop } from "./backdrop.js";
 import { buildCreatureBody, offMidline } from "./body3d.js";
-import { ARM_ANGLE, LIMITS, armPairsOf, creaturePartIds, validateCreature } from "./format.js";
-import { ABILITY_INFO, ARM_ABILITIES, COMBAT, CREATURE_PARTS, PART_SECTIONS, SOCIAL, STAT_INFO, abilitiesOf, creaturePart, fitsArm } from "./parts.js";
-import { DIET_NAME, MOUTH_DIETS, mouthDiet, mouthsOfDiet } from "./mouths.js";
+import { LIMITS, creaturePartIds, limbsOf, validateCreature } from "./format.js";
+import { DEFAULT_FOOT, DEFAULT_HAND, LIMB, LIMB_PRESETS, LIMB_ROLE_NAME, limbFromPreset, limbPaired, limbPreset, limbRole, scaleNodes } from "./limbs.js";
+import { ABILITY_INFO, COMBAT, CREATURE_PARTS, PART_SECTIONS, SOCIAL, STAT_INFO, abilitiesOf, creaturePart, fitsLimbEnd } from "./parts.js";
+import { DIET_NAME, MOUTH_DIETS, mouthDiet } from "./mouths.js";
 import { movementOf, rate } from "./anatomy.js";
 import { ICONS, SECTION_ICON } from "./editor-icons.js";
 import { esc, infoHtml, mouthPanelHtml, shownName, tileHtml } from "./editor-catalogue.js";
@@ -33,8 +34,8 @@ import { CREATURE_PRESETS, recentList, toHex } from "../editor/color.js";
 import { browse } from "../editor/catalogue.js";
 import { confirmBox, easeOrbit, guardPageGestures, makeDrawer, phoneLayout, pulse, reducedMotion, saveBadge, showTips, trackViewport } from "../editor/chrome.js";
 
-const LEG_COST = 8;
-const ARM_COST = 8;
+const LIMB_COST = 8;
+const JOINT_COST = 2;
 const NODE_COST = 2;
 const PATTERNS = [
   ["speckle", "Speckle"],
@@ -50,15 +51,14 @@ const LAYERS = [
   ["pattern", "Coat", "Pattern colour"],
   ["accent", "Detail", "Accents and fine marks"],
 ];
-/** The Limbs section's leg card: drag it onto the body to add a pair of legs there. */
-const LEG_CARD = { id: "__leg", name: "Leg Pair", slot: "leg", cost: LEG_COST, abilities: { speed: 1 }, desc: "Another pair of legs: steadier and faster." };
-/** And the arm card: a pair of jointed arms that hands (graspers, or feet) go on the end of. */
-const ARM_CARD = { id: "__arm", name: "Arm Pair", slot: "arm", cost: ARM_COST, abilities: ARM_ABILITIES, desc: "Jointed arms. Drag graspers or feet onto their ends." };
-const cardDef = (id) => (id === LEG_CARD.id ? LEG_CARD : id === ARM_CARD.id ? ARM_CARD : creaturePart(id));
-/** A new arm pair's spot: forward on the chest, low on the flank. */
-const ARM_SPOT = { t: 0.76, angle: 1.7 };
+/** The Limbs section's cards: starting shapes for a limb. Drag one onto the body to grow it there; then shape it. */
+const LIMB_CARDS = LIMB_PRESETS.map((p) => ({ id: "limb:" + p.id, name: p.name, slot: "limb", cost: LIMB_COST, abilities: {}, desc: p.desc, section: "limbs", preset: p.id }));
+const isLimbCard = (id) => typeof id === "string" && id.startsWith("limb:");
+const cardDef = (id) => (isLimbCard(id) ? LIMB_CARDS.find((c) => c.id === id) : creaturePart(id));
+/** What a limb costs: the limb itself, and each joint beyond the usual three bones. */
+const limbCost = (l) => LIMB_COST + JOINT_COST * Math.max(0, l.nodes.length - 4);
 /** Where a part goes when it is tapped instead of dragged. */
-const DEFAULT_SPOT = { mouth: [1, 0], eye: [0.92, 0.62], side: [0.62, 1.45], back: [0.5, 0], tail: [0, 0] };
+const DEFAULT_SPOT = { mouth: [1, 0], eye: [0.92, 0.62], ear: [0.86, 0.3], head: [0.9, 0.5], side: [0.62, 1.45], back: [0.5, 0] };
 /** Ways to try the creature out in Test. */
 const MOTIONS = [
   ["idle", "Idle"],
@@ -68,7 +68,7 @@ const MOTIONS = [
   ["jump", "Jump"],
 ];
 /** Names the catalogue search understands besides part names. */
-const SEARCH_WORDS = { mouth: "mouth mouths", senses: "eye eyes senses", limbs: "arm arms leg legs limbs", graspers: "hand hands grasper", feet: "foot feet", movement: "movement wing wings fin tail", offence: "offensive weapon horn spike", defence: "defensive armour armor shell", details: "decorative detail decoration", plant: "herbivore plant", meat: "carnivore meat", omni: "omnivore" };
+const SEARCH_WORDS = { mouth: "mouth mouths", senses: "eye eyes ear ears senses", limbs: "arm arms leg legs limbs", graspers: "hand hands grasper", feet: "foot feet", weapons: "weapon weapons horn horns claw spit plate armour", details: "detail details wing wings fin tail crest", plant: "herbivore plant", meat: "carnivore meat", omni: "omnivore" };
 const PREF_KEY = "johnny-spore-creature-editor";
 const readPrefs = () => {
   try {
@@ -99,10 +99,10 @@ export function designCost(from, to) {
   let cost = 0;
   for (const id of creaturePartIds(to)) {
     if (owned.get(id)) owned.set(id, owned.get(id) - 1);
-    else cost += creaturePart(id)?.cost || 0;
+    else if (id !== DEFAULT_HAND && id !== DEFAULT_FOOT) cost += creaturePart(id)?.cost || 0; // the starting hand and foot are free
   }
-  cost += Math.max(0, to.legs.length - from.legs.length) * LEG_COST;
-  cost += Math.max(0, armPairsOf(to) - armPairsOf(from)) * ARM_COST;
+  const limbTotal = (r) => limbsOf(r).reduce((sum, l) => sum + limbCost(l), 0);
+  cost += Math.max(0, limbTotal(to) - limbTotal(from));
   cost += Math.max(0, to.spine.length - from.spine.length) * NODE_COST;
   return cost;
 }
@@ -139,7 +139,6 @@ export function shapeSpine(spine, kind, dir) {
  * @param {object} o.record     current design
  * @param {Set<string>} o.unlocked  part ids the player may use
  * @param {Set<string>} [o.seen]    part ids the player has seen on a creature (locked parts show their name only if seen)
- * @param {object} [o.progress]     what the player has achieved (see mouths.js progressOf), for unlock requirements
  * @param {number} o.dna
  * @param {number} [o.maxParts]
  * @param {string} o.quality
@@ -267,7 +266,9 @@ export function openCreatureEditor(o) {
 
   /* ---- model ------------------------------------------------------------- */
   let creature = null;
-  let selectedNode = -1,
+  let selectedLimb = -1,
+    selectedJoint = -1,
+    selectedNode = -1,
     selectedPart = -1;
   // Handles: a bright core with a dark rim so they never read as skin spots.
   const handleGeo = new THREE.SphereGeometry(0.085, 16, 12);
@@ -344,7 +345,6 @@ export function openCreatureEditor(o) {
   const problems = () => {
     const list = [];
     if (!rec.parts.some((p) => creaturePart(p.id).slot === "mouth")) list.push("Add a mouth");
-    if (!rec.legs.length) list.push("Add at least one pair of legs");
     if (cost() > o.dna) list.push("Not enough DNA");
     return list;
   };
@@ -369,7 +369,7 @@ export function openCreatureEditor(o) {
       budget.classList.toggle("full", rec.parts.length >= maxParts);
     }
     const shown = view();
-    const ab = abilitiesOf(creaturePartIds(shown), shown.legs.length, armPairsOf(shown));
+    const ab = abilitiesOf(creaturePartIds(shown));
     const mouthId = mouthOf(shown);
     const diet = mouthId ? mouthDiet(mouthId) : "omni";
     const bar = (v) => `<i aria-hidden="true">${[1, 2, 3, 4, 5].map((n) => `<b class="${n <= v ? "on" : ""}"></b>`).join("")}</i>`;
@@ -414,14 +414,14 @@ export function openCreatureEditor(o) {
   function view() {
     if (!previewId) return rec;
     const def = creaturePart(previewId);
-    if (!def || !["mouth", "tail", "foot"].includes(def.slot)) return rec;
+    if (!def || !["mouth", "foot"].includes(def.slot)) return rec;
     return withPart(rec, previewId);
   }
   /** A copy of the design with an exclusive part (mouth, tail, foot) swapped in, keeping the old one's size and place. */
   function withPart(r, id) {
     const def = creaturePart(id);
     const copy = JSON.parse(JSON.stringify(r));
-    if (def.slot === "foot") copy.foot = id;
+    if (def.slot === "foot" || def.slot === "hand") copy.limbs.forEach((l) => limbRole(l) === (def.slot === "foot" ? "leg" : "arm") && (l.end = id));
     else {
       const old = copy.parts.find((p) => creaturePart(p.id)?.slot === def.slot);
       copy.parts = copy.parts.filter((p) => creaturePart(p.id)?.slot !== def.slot);
@@ -450,6 +450,7 @@ export function openCreatureEditor(o) {
   }
   function renderBodyTab() {
     const node = rec.spine[selectedNode];
+    const limb = rec.limbs[selectedLimb];
     const shape = (kind, minus, plus) => `<div class="edStep"><span>${kind[1]}</span><button data-shape="${kind[0]}" data-dir="-1" aria-label="${minus}">${ICONS.minus}</button><button data-shape="${kind[0]}" data-dir="1" aria-label="${plus}">${ICONS.plus}</button></div>`;
     $('[data-pane="body"]').innerHTML = `
       <div class="ceGroup">
@@ -473,34 +474,16 @@ export function openCreatureEditor(o) {
         </label>
       </div>
       <div class="ceGroup">
-        <h4>Legs <small>${rec.legs.length} / ${LIMITS.maxLegPairs} pairs</small></h4>
-        ${rec.legs
-          .map(
-            (l, i) => `<div class="ceLeg">
-              <b>Pair ${i + 1}</b>
-              <label>Position <input type="range" data-leg="${i}" data-k="t" min="0.05" max="0.95" step="0.01" value="${l.t}" aria-label="Leg pair ${i + 1} position"></label>
-              <label>Length <input type="range" data-leg="${i}" data-k="length" min="${LIMITS.minLeg}" max="${LIMITS.maxLeg}" step="0.05" value="${l.length}" aria-label="Leg pair ${i + 1} length"></label>
-              <label>Knees <input type="range" data-leg="${i}" data-k="bend" min="-1" max="1" step="0.05" value="${l.bend || 0}" aria-label="Leg pair ${i + 1} knee bend"></label>
-              <button data-delleg="${i}" aria-label="Remove leg pair ${i + 1}">${ICONS.close}</button>
-            </div>`,
-          )
+        <h4>Limbs <small>${rec.limbs.length} / ${LIMITS.maxLimbs}</small></h4>
+        <p class="ceDesc">Legs, arms and tails are all limbs. What is on the end decides what it does.</p>
+        ${rec.limbs
+          .map((l, i) => `<button class="ceLimbRow ${i === selectedLimb ? "on" : ""}" data-limb="${i}" aria-pressed="${i === selectedLimb}">${esc(limbName(l))}<small>${esc(limbEndName(l))}</small></button>`)
           .join("")}
-        <button id="ceAddLeg" ${rec.legs.length >= LIMITS.maxLegPairs ? "disabled" : ""}>${ICONS.plus} Leg pair <small>${LEG_COST} DNA</small></button>
-      </div>
-      <div class="ceGroup">
-        <h4>Arms <small>${rec.arms.length} / ${LIMITS.maxArmPairs} pairs</small></h4>
-        ${rec.arms
-          .map(
-            (a, i) => `<div class="ceLeg ceArm">
-              <b>Pair ${i + 1}<small>${a.hand ? esc(creaturePart(a.hand)?.name || "") : "No hands"}</small></b>
-              <label>Position <input type="range" data-arm="${i}" data-k="t" min="0.05" max="0.95" step="0.01" value="${a.t}" aria-label="Arm pair ${i + 1} position"></label>
-              <label>Length <input type="range" data-arm="${i}" data-k="length" min="${LIMITS.minArm}" max="${LIMITS.maxArm}" step="0.05" value="${a.length}" aria-label="Arm pair ${i + 1} length"></label>
-              <label>Elbows <input type="range" data-arm="${i}" data-k="bend" min="-1" max="1" step="0.05" value="${a.bend || 0}" aria-label="Arm pair ${i + 1} elbow bend"></label>
-              <button data-delarm="${i}" aria-label="Remove arm pair ${i + 1}">${ICONS.close}</button>
-            </div>`,
-          )
-          .join("")}
-        <button id="ceAddArm" ${rec.arms.length >= LIMITS.maxArmPairs ? "disabled" : ""}>${ICONS.plus} Arm pair <small>${ARM_COST} DNA</small></button>
+        ${limb ? limbControls(limb) : ""}
+        <div class="ceRow">
+          <select id="ceLimbKind" aria-label="Kind of limb to add">${LIMB_PRESETS.map((pr) => `<option value="${pr.id}">${esc(pr.name)}</option>`).join("")}</select>
+          <button id="ceAddLimb" ${rec.limbs.length >= LIMITS.maxLimbs ? "disabled" : ""}>${ICONS.plus} Limb <small>${LIMB_COST} DNA</small></button>
+        </div>
       </div>`;
     const p = $('[data-pane="body"]');
     p.querySelectorAll("[data-shape]").forEach(
@@ -516,28 +499,96 @@ export function openCreatureEditor(o) {
     p.querySelector("#ceDelNode").onclick = () => removeNode();
     const girth = p.querySelector("#ceGirth");
     wireSlider(girth, "girth", (v) => selectedNode >= 0 && (rec.spine[selectedNode].r = v));
-    p.querySelectorAll("input[data-leg]").forEach((inp) => wireSlider(inp, "leg", (v) => (rec.legs[+inp.dataset.leg][inp.dataset.k] = v)));
-    p.querySelectorAll("[data-delleg]").forEach(
+    p.querySelectorAll("[data-limb]").forEach(
       (b) =>
         (b.onclick = () => {
-          commit("remove legs");
-          rec.legs.splice(+b.dataset.delleg, 1);
-          rebuild();
-          renderBodyTab();
+          selectLimb(selectedLimb === +b.dataset.limb ? -1 : +b.dataset.limb);
+          o.sfx("click");
         }),
     );
-    p.querySelectorAll("input[data-arm]").forEach((inp) => wireSlider(inp, "arm", (v) => (rec.arms[+inp.dataset.arm][inp.dataset.k] = v)));
-    p.querySelectorAll("[data-delarm]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          commit("remove arms");
-          rec.arms.splice(+b.dataset.delarm, 1);
-          rebuild();
-          renderBodyTab();
-        }),
-    );
-    p.querySelector("#ceAddArm").onclick = () => addArmAt(null, null, "paw");
-    p.querySelector("#ceAddLeg").onclick = () => addLegAt(null);
+    p.querySelector("#ceAddLimb").onclick = () => addLimb(p.querySelector("#ceLimbKind").value, {});
+    if (limb) {
+      const base = limb.nodes.map((n) => ({ ...n }));
+      const shape = { k: 1, thick: 1 };
+      const reshape = () => (limb.nodes = scaleNodes(base, shape.k, shape.thick));
+      wireSlider(p.querySelector("[data-lk=t]"), "limb position", (v) => (limb.t = v));
+      wireSlider(p.querySelector("[data-lk=length]"), "limb length", (v) => ((shape.k = v), reshape()));
+      wireSlider(p.querySelector("[data-lk=thick]"), "limb thickness", (v) => ((shape.thick = v), reshape()));
+      wireSlider(p.querySelector("[data-lk=splay]"), "limb lean", (v) => (limb.splay = v));
+      const jr = p.querySelector("[data-lk=joint]");
+      if (jr) wireSlider(jr, "joint thickness", (v) => limb.nodes[selectedJoint] && (limb.nodes[selectedJoint].r = v));
+      p.querySelector("#ceAddJoint").onclick = () => addJoint();
+      p.querySelector("#ceDelJoint").onclick = () => removeJoint();
+      p.querySelector("#ceClearEnd").onclick = () => setLimbEnd(selectedLimb, null);
+      p.querySelector("#ceDelLimb").onclick = () => removeLimb();
+    }
+  }
+  const limbName = (l) => (limbRole(l) === "leg" ? "Leg" : limbRole(l) === "arm" ? "Arm" : limbPaired(l) ? "Tentacle" : "Tail") + (limbPaired(l) ? " pair" : "");
+  const limbEndName = (l) => (l.end ? creaturePart(l.end)?.name || "" : "Nothing on the end");
+  /** The panel for the selected limb: where it sits, how long and thick it is, its joints and its end. */
+  function limbControls(l) {
+    const j = l.nodes[selectedJoint];
+    const sl = (k, label, min, max, step, val) => `<label>${label} <input type="range" data-lk="${k}" min="${min}" max="${max}" step="${step}" value="${val}" aria-label="${esc(limbName(l))} ${label.toLowerCase()}"></label>`;
+    return `<div class="ceLeg ceLimbCtl">
+        <b>${esc(limbName(l))}<small>${LIMB_ROLE_NAME[limbRole(l)]} · ${limbCost(l)} DNA</small></b>
+        ${sl("t", "Position", 0.02, 0.98, 0.01, l.t)}
+        ${sl("length", "Length", 0.5, 2, 0.05, 1)}
+        ${sl("thick", "Thickness", 0.5, 2, 0.05, 1)}
+        ${sl("splay", "Lean out", -0.6, 1, 0.05, l.splay || 0)}
+        ${j ? sl("joint", "Joint " + (selectedJoint + 1), LIMB.minR, LIMB.maxR, 0.005, j.r) : '<small class="ceHintLine">Tap a joint handle to thicken it.</small>'}
+        <div class="ceRow">
+          <button id="ceAddJoint" ${l.nodes.length >= LIMB.maxNodes ? "disabled" : ""}>${ICONS.plus} Joint <small>${JOINT_COST} DNA</small></button>
+          <button id="ceDelJoint" ${selectedJoint >= 1 && l.nodes.length > LIMB.minNodes ? "" : "disabled"}>${ICONS.minus} Joint</button>
+          <button id="ceClearEnd" ${l.end ? "" : "disabled"}>Clear end</button>
+          <button id="ceDelLimb" aria-label="Remove this limb">${ICONS.trash}</button>
+        </div>
+      </div>`;
+  }
+  function selectLimb(i, joint = -1) {
+    selectedLimb = i;
+    selectedJoint = joint;
+    selectedPart = selectedNode = -1;
+    gripKey = "";
+    refreshPanels();
+  }
+  function addJoint() {
+    const l = rec.limbs[selectedLimb];
+    if (!l || l.nodes.length >= LIMB.maxNodes) return;
+    commit("add joint");
+    let i = selectedJoint >= 0 && selectedJoint < l.nodes.length - 1 ? selectedJoint : 0;
+    if (selectedJoint < 0) {
+      let best = 0;
+      for (let k = 0; k < l.nodes.length - 1; k++) {
+        const d = Math.hypot(l.nodes[k + 1].x - l.nodes[k].x, l.nodes[k + 1].y - l.nodes[k].y);
+        if (d > best) ((best = d), (i = k));
+      }
+    }
+    const a = l.nodes[i],
+      b = l.nodes[i + 1];
+    l.nodes.splice(i + 1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: (a.r + b.r) / 2 });
+    selectedJoint = i + 1;
+    rebuild();
+    refreshPanels();
+    o.sfx("click");
+  }
+  function removeJoint() {
+    const l = rec.limbs[selectedLimb];
+    if (!l || selectedJoint < 1 || l.nodes.length <= LIMB.minNodes) return;
+    commit("remove joint");
+    l.nodes.splice(selectedJoint, 1);
+    selectedJoint = -1;
+    rebuild();
+    refreshPanels();
+  }
+  function removeLimb() {
+    if (!rec.limbs[selectedLimb]) return;
+    commit("remove limb");
+    rec.limbs.splice(selectedLimb, 1);
+    selectedLimb = selectedJoint = -1;
+    rebuild();
+    refreshPanels();
+    o.sfx("click");
+    hint("Limb removed. Undo brings it back.");
   }
   function insertNode() {
     if (rec.spine.length >= LIMITS.maxNodes) return;
@@ -567,22 +618,22 @@ export function openCreatureEditor(o) {
   let focusId = null;
   /** Catalogue browsing: search words, filter, sort, and an ability or diet to narrow by. */
   const browseState = { query: "", filter: "all", sort: "default", narrow: "", open: false };
-  const seenPart = (id) => !o.seen || o.seen.has(id) || id === LEG_CARD.id || id === ARM_CARD.id;
+  const seenPart = (id) => !o.seen || o.seen.has(id) || isLimbCard(id);
   const equippedNow = (def) =>
-    def.slot === "foot" ? rec.foot === def.id || rec.arms.some((a) => a.hand === def.id) : def.slot === "hand" ? rec.arms.some((a) => a.hand === def.id) : def.slot === "leg" || def.slot === "arm" ? false : rec.parts.some((p) => p.id === def.id);
+    def.slot === "foot" || def.slot === "hand" ? rec.limbs.some((l) => l.end === def.id) : def.slot === "limb" ? false : rec.parts.some((p) => p.id === def.id);
   /** One at a time: choosing it replaces what is there. */
-  const isExclusive = (def) => ["mouth", "tail", "foot", "hand"].includes(def.slot);
-  const PREVIEWABLE = ["mouth", "tail", "foot"];
+  const isExclusive = (def) => ["mouth", "foot", "hand"].includes(def.slot);
+  const PREVIEWABLE = ["mouth", "foot"];
   const defsOf = (section) => {
     const defs = CREATURE_PARTS.filter((p) => p.section === section);
-    if (section === "limbs") defs.unshift(LEG_CARD, ARM_CARD);
+    if (section === "limbs") defs.unshift(...LIMB_CARDS);
     return defs;
   };
   /** Every card, described for search and sorting (catalogue order kept as `order`). */
   const allEntries = () => {
     let n = 0;
     return PART_SECTIONS.flatMap(([section]) =>
-      defsOf(section).map((d) => ({ id: d.id, name: d.name, section, cost: d.cost || 0, unlocked: isUnlocked(d.id), seen: seenPart(d.id), abilities: d.abilities || {}, diet: d.slot === "mouth" ? mouthDiet(d.id) : null, order: n++ })),
+      defsOf(section).filter((d) => isUnlocked(d.id)).map((d) => ({ id: d.id, name: d.name, section, cost: d.cost || 0, unlocked: isUnlocked(d.id), seen: seenPart(d.id), abilities: d.abilities || {}, diet: d.slot === "mouth" ? mouthDiet(d.id) : null, order: n++ })),
     );
   };
   const browsing = () => !!(browseState.query.trim() || browseState.filter !== "all" || browseState.narrow || browseState.sort !== "default");
@@ -598,9 +649,9 @@ export function openCreatureEditor(o) {
       const pool = browseState.query.trim() ? allEntries() : allEntries().filter((e) => e.section === partSection);
       defs = browse(pool, { query: browseState.query, filter: browseState.filter, sort: browseState.sort, ability: kind === "ab" ? key : null, sortKey: kind === "ab" ? key : null, diet: kind === "diet" ? key : null, recent: recentParts.items, words: SEARCH_WORDS }).map((e) => cardDef(e.id));
     } else defs = defsOf(partSection);
-    if (!focusId || !defs.some((d) => d.id === focusId)) focusId = (defs.find((d) => equippedNow(d)) || defs[0])?.id || null;
+    if (!focusId || !defs.some((d) => d.id === focusId && isUnlocked(d.id))) focusId = (defs.find((d) => isUnlocked(d.id) && equippedNow(d)) || defs.find((d) => isUnlocked(d.id)))?.id || null;
     const tile = (def) =>
-      tileHtml(def, { thumb: thumbs.get(def.id === LEG_CARD.id ? "__leg" : def.id === ARM_CARD.id ? "__arm" : def.id), unlocked: isUnlocked(def.id), seen: seenPart(def.id), inUse: equippedNow(def), focused: def.id === focusId });
+      tileHtml(def, { thumb: thumbs.get(def.id), unlocked: isUnlocked(def.id), seen: seenPart(def.id), inUse: equippedNow(def), focused: def.id === focusId });
     let html = "";
     if (selDef) {
       html += `<div class="ceSelected"><b>${esc(selDef.name)}</b>
@@ -608,13 +659,12 @@ export function openCreatureEditor(o) {
         <label>Turn <input type="range" data-partk="roll" min="-3.14" max="3.14" step="0.05" value="${sel.roll || 0}"></label>
         <button id="cePartDel">${ICONS.trash} Remove</button></div>`;
     }
-    const open = defs.filter((d) => isUnlocked(d.id)).length;
     const chip = (v, label) => `<button role="radio" data-filter="${v}" aria-checked="${browseState.filter === v}">${label}</button>`;
     const narrowed = browseState.filter !== "all" || browseState.narrow || browseState.sort !== "default";
     html += `<div class="edBrowse ${browseState.open ? "open" : ""}">
         <label class="edSearch">${ICONS.search}<input type="search" id="ceSearch" placeholder="Search parts" value="${esc(browseState.query)}" aria-label="Search parts" autocomplete="off" enterkeyhint="search">${browseState.query ? `<button id="ceSearchClear" aria-label="Clear search">${ICONS.close}</button>` : ""}</label>
         <button class="edFiltBtn ${narrowed ? "on" : ""}" id="ceFilt" aria-expanded="${browseState.open}" aria-label="Filters and sorting">${ICONS.sliders}</button>
-        <div class="edFilters" role="radiogroup" aria-label="Show">${chip("all", "All")}${chip("unlocked", "Unlocked")}${chip("locked", "Locked")}${chip("recent", "Recent")}</div>
+        <div class="edFilters" role="radiogroup" aria-label="Show">${chip("all", "All")}${chip("recent", "Recent")}</div>
         <div class="edSorts">
           <select id="ceNarrow" aria-label="Narrow by ability or diet"><option value="">Any ability</option>
             <optgroup label="Diet">${MOUTH_DIETS.map((d) => `<option value="diet:${d}" ${browseState.narrow === "diet:" + d ? "selected" : ""}>${DIET_NAME[d]} mouths</option>`).join("")}</optgroup>
@@ -625,15 +675,23 @@ export function openCreatureEditor(o) {
           <select id="ceSort" aria-label="Sort parts">${[["default", "Catalogue order"], ["name", "Name"], ["cost", "DNA cost"], ["ability", "Strongest"]].map(([v, l]) => `<option value="${v}" ${browseState.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select>
         </div>
       </div>`;
-    html += `<h3 class="ceCatTitle">${title}<small>${open}/${defs.length} unlocked</small><small class="ceBudget" id="ceBudget"></small></h3><div class="ceGrid" id="ceGrid" role="group" aria-label="${title}">`;
+    html += `<h3 class="ceCatTitle">${title}<small class="ceBudget" id="ceBudget"></small></h3><div class="ceGrid" id="ceGrid" role="group" aria-label="${title}">`;
     if (!defs.length) html += `<p class="edEmpty">No parts match. ${browseState.filter === "recent" ? "Parts you place show up here." : "Try fewer words or another filter."}</p>`;
-    else if (partSection === "mouth" && !browsing()) {
-      // Mouths are grouped by what they let you eat.
-      for (const diet of MOUTH_DIETS) {
-        html += `<h4 class="ceDietHead diet-${diet}">${DIET_NAME[diet]}</h4>`;
-        for (const id of mouthsOfDiet(diet)) html += tile(creaturePart(id));
-      }
-    } else html += defs.map(tile).join("");
+    else if (partSection === "limbs" || browsing()) html += defs.map(tile).join("");
+    else {
+      // Parts come in rows of four, each one a step on from the one to its left. Parts you do not
+      // have yet are empty slots, so the grid looks the same whatever you have found.
+      const rows = new Map();
+      for (const d of defs) (rows.get(d.group + "/" + d.row) || rows.set(d.group + "/" + d.row, []).get(d.group + "/" + d.row)).push(d);
+      const rowHtml = (list) => `<div class="ceSet">${list.map(tile).join("")}</div>`;
+      if (partSection === "mouth") {
+        // Mouths are grouped by what they let you eat; the diets you are not get empty slots.
+        for (const diet of ["meat", "omni", "plant"]) {
+          html += `<h4 class="ceDietHead diet-${diet}">${DIET_NAME[diet]}</h4>`;
+          for (const list of rows.values()) if (list[0].diet === diet) html += rowHtml(list);
+        }
+      } else for (const list of rows.values()) html += rowHtml(list);
+    }
     html += '</div><div class="ceInfo" id="ceInfo" aria-live="polite"></div>';
     const grid0 = pane.querySelector(".ceGrid");
     const key = partSection + "|" + browsing();
@@ -700,7 +758,7 @@ export function openCreatureEditor(o) {
   }
   /** Arrow keys move between tiles. */
   function gridKeys(e) {
-    const tiles = [...e.currentTarget.querySelectorAll(".cePart")];
+    const tiles = [...e.currentTarget.querySelectorAll("button.cePart")];
     const i = tiles.indexOf(document.activeElement);
     if (i < 0) return;
     const cols = window.getComputedStyle(e.currentTarget).gridTemplateColumns.split(" ").length || 1;
@@ -721,20 +779,17 @@ export function openCreatureEditor(o) {
     const unlocked = isUnlocked(def.id);
     const ids = creaturePartIds(rec);
     const afterIds = isExclusive(def) ? creaturePartIds(withPart(rec, def.id)) : [...ids, def.id];
-    const legs = rec.legs.length + (def.slot === "leg" ? 1 : 0),
-      arms = armPairsOf(rec) + (def.slot === "arm" ? 1 : 0);
-    const now = abilitiesOf(ids, rec.legs.length, armPairsOf(rec));
-    const after = def.slot === "leg" || def.slot === "arm" ? abilitiesOf(ids, legs, arms) : abilitiesOf(afterIds, rec.legs.length, armPairsOf(rec));
+    const now = abilitiesOf(ids);
+    const after = def.slot === "limb" ? now : abilitiesOf(afterIds);
     const inUse = equippedNow(def);
-    const extra = isExclusive(def) && def.slot !== "hand" ? designCost(original, withPart(rec, def.id)) - cost() : def.cost;
+    const extra = isExclusive(def) && def.slot !== "hand" && def.slot !== "foot" ? designCost(original, withPart(rec, def.id)) - cost() : def.cost;
     let blocked = "";
     if (!inUse || !isExclusive(def)) {
-      if (def.slot === "leg" && rec.legs.length >= LIMITS.maxLegPairs) blocked = "Most legs reached";
-      else if (def.slot === "arm" && rec.arms.length >= LIMITS.maxArmPairs) blocked = "Most arms reached";
-      else if (!["leg", "arm", "foot", "hand"].includes(def.slot) && !isExclusive(def) && rec.parts.length >= maxParts) blocked = "Part limit reached";
+      if (def.slot === "limb" && rec.limbs.length >= LIMITS.maxLimbs) blocked = "Most limbs reached";
+      else if (!["limb", "foot", "hand"].includes(def.slot) && !isExclusive(def) && rec.parts.length >= maxParts) blocked = "Part limit reached";
       else if (cost() + Math.max(0, extra) > o.dna) blocked = "Not enough DNA";
     }
-    $("#ceInfo").innerHTML = infoHtml(def, { unlocked, seen: seenPart(def.id), inUse, previewing: previewId === def.id, progress: o.progress || {}, mouthNow: mouthOf(rec), now, after, exclusive: isExclusive(def), blocked });
+    $("#ceInfo").innerHTML = infoHtml(def, { unlocked, seen: seenPart(def.id), inUse, previewing: previewId === def.id, mouthNow: mouthOf(rec), now, after, exclusive: isExclusive(def), blocked });
     box.querySelector("[data-act=equip]")?.addEventListener("click", equipFocused);
   }
   /** Select a catalogue card: show its details, and (for mouths, tails and feet) preview it on the creature. */
@@ -762,11 +817,11 @@ export function openCreatureEditor(o) {
     const def = focusId && cardDef(focusId);
     if (!def || !isUnlocked(def.id)) return;
     previewId = null;
-    if (def.slot === "leg" || def.slot === "arm") return placePart(def.id, null, null);
-    const [t, a] = DEFAULT_SPOT[def.slot] || [0.5, 0];
+    if (def.slot === "limb") return addLimb(def.preset, {});
+    const [t, a] = def.rear ? [0.02, 0] : DEFAULT_SPOT[def.slot] || [0.5, 0];
     // A second copy of a flank part goes further back.
     const copies = rec.parts.filter((p) => creaturePart(p.id).slot === def.slot).length;
-    placePart(def.id, def.slot === "side" || def.slot === "back" ? Math.max(0.15, t - copies * 0.18) : t, a);
+    placePart(def.id, !def.rear && (def.slot === "side" || def.slot === "back") ? Math.max(0.15, t - copies * 0.18) : t, a);
     renderInfo();
   }
   function removeSelectedPart() {
@@ -1027,23 +1082,20 @@ export function openCreatureEditor(o) {
    */
   function snapSpot(def, t, angle) {
     if (def.slot === "mouth" && t > 0.86 && Math.abs(angle) < 0.7) return { t: 1, angle: 0 };
-    if (def.slot === "tail" && t < 0.14 && Math.abs(angle) < 0.7) return { t: 0, angle: 0 };
     const a = Math.abs(angle) < 0.18 ? 0 : Math.abs(angle) > Math.PI - 0.18 ? Math.PI : angle;
     return { t: THREE.MathUtils.clamp(t, 0.02, 0.98), angle: a };
   }
-  const isUnlocked = (id) => id === LEG_CARD.id || id === ARM_CARD.id || o.unlocked.has(id);
+  const isUnlocked = (id) => isLimbCard(id) || o.unlocked.has(id);
   function placePart(id, t, angle) {
-    if (id === LEG_CARD.id) return addLegAt(t);
-    if (id === ARM_CARD.id) return addArmAt(t, angle, "paw");
+    if (isLimbCard(id)) return addLimb(cardDef(id).preset, { t, angle });
     const def = creaturePart(id);
     if (!def || !o.unlocked.has(id)) return;
-    // A grasper dropped on the body grows a pair of arms there to hold it (or goes on the arms you have).
-    if (def.slot === "hand") return rec.arms.length ? setHand(0, id) : addArmAt(t, angle, id);
+    // A foot or grasper dropped on the body goes on the limbs that suit it, or grows a limb to hold it.
+    if (def.slot === "hand" || def.slot === "foot") return equipEnd(id, t, angle);
     commit("add " + def.name);
-    if (def.slot === "foot") rec.foot = id;
-    else {
+    {
       // Swapping a mouth or tail keeps the old one's size and turn, so it grows from the same place.
-      const old = def.slot === "mouth" || def.slot === "tail" ? rec.parts.find((p) => creaturePart(p.id).slot === def.slot) : null;
+      const old = def.slot === "mouth" ? rec.parts.find((p) => creaturePart(p.id).slot === def.slot) : null;
       if (old) rec.parts = rec.parts.filter((p) => p !== old);
       if (rec.parts.length >= maxParts) {
         hint(maxParts < LIMITS.maxParts ? "Your brain can manage " + maxParts + " parts for now. A bigger brain carries more." : "That's the most parts one creature can carry (" + maxParts + ").");
@@ -1066,71 +1118,84 @@ export function openCreatureEditor(o) {
     if (mode === "build" && tab === "parts") renderPartsTab();
   }
 
-  /** Put a hand (a grasper or a foot) on the end of arm pair i. */
-  function setHand(i, id) {
-    const arm = rec.arms[i];
+  /** Put a foot or grasper on the end of limb i. */
+  function setLimbEnd(i, id) {
+    const l = rec.limbs[i];
+    if (!l) return;
+    if (id !== null && (!fitsLimbEnd(id) || !o.unlocked.has(id))) return;
+    if (l.end === id) return;
+    commit(id ? "end part" : "clear end");
+    const was = limbRole(l);
+    l.end = id;
+    if (id) {
+      recentParts.add(id);
+      o.sfx("unlock");
+      const def = creaturePart(id);
+      hint(def.name + (limbRole(l) !== was ? (limbRole(l) === "leg" ? ": this limb walks now." : ": this limb reaches now.") : ": " + def.desc));
+    } else hint("Nothing on the end: it sways like a tail.");
+    rebuild();
+    refreshPanels();
+  }
+  /** A foot or grasper from the catalogue: onto the selected limb, else onto every limb it suits, else onto a new limb. */
+  function equipEnd(id, t, angle) {
     const def = creaturePart(id);
-    if (!arm || !def || !fitsArm(id) || !o.unlocked.has(id)) return;
-    if (arm.hand === id) return;
-    commit("hands");
-    arm.hand = id;
+    const role = def.slot === "foot" ? "leg" : "arm";
+    const sel = rec.limbs[selectedLimb];
+    if (sel) return setLimbEnd(selectedLimb, id);
+    const mine = rec.limbs.map((l, i) => (limbRole(l) === role ? i : -1)).filter((i) => i >= 0);
+    if (!mine.length) return addLimb(role === "leg" ? "walker" : "arms", { t, angle, end: id });
+    if (mine.every((i) => rec.limbs[i].end === id)) return;
+    commit("end parts");
+    mine.forEach((i) => (rec.limbs[i].end = id));
     recentParts.add(id);
     o.sfx("unlock");
-    hint(def.name + (def.slot === "foot" ? " on your arms: walk on all fours, Spore-style." : ": " + def.desc));
+    hint(def.name + ": " + def.desc);
     rebuild();
     refreshPanels();
   }
-  /** Add a pair of arms where it was dropped (or on the chest), holding `hand`. */
-  function addArmAt(t, angle, hand) {
-    if (rec.arms.length >= LIMITS.maxArmPairs) {
-      hint("Two pairs is the most arms a creature can have. Drop graspers on the ends of the ones you have.");
+  /** Grow a limb from a preset where it was dropped (or the best free spot). */
+  function addLimb(presetId, { t, angle, end }) {
+    const pr = limbPreset(presetId);
+    if (!pr) return;
+    if (rec.limbs.length >= LIMITS.maxLimbs) {
+      hint("That's the most limbs a creature can have (" + LIMITS.maxLimbs + ").");
       return;
     }
-    commit("add arms");
-    rec.arms.push({
-      t: THREE.MathUtils.clamp(t ?? ARM_SPOT.t, 0.05, 0.95),
-      angle: THREE.MathUtils.clamp(Math.abs(angle ?? ARM_SPOT.angle), ARM_ANGLE.min, ARM_ANGLE.max),
-      length: rec.arms[0]?.length || 1,
-      bend: 0,
-      hand,
-    });
-    recentParts.add(ARM_CARD.id);
+    commit("add limb");
+    const same = rec.limbs.filter((l) => (l.end ? creaturePart(l.end)?.slot : null) === (pr.end || null));
+    const free = [pr.t, 0.5, 0.3, 0.72, 0.15, 0.85].find((c) => same.every((l) => Math.abs(l.t - c) > 0.12));
+    const dropAngle = angle == null ? null : Math.abs(angle);
+    const spot = {
+      t: THREE.MathUtils.clamp(t ?? free ?? pr.t, 0.03, 0.97),
+      // Legs keep their own stance; arms and tentacles grow out where they were dropped.
+      angle: pr.end === "foot" || (pr.end === null && pr.angle === 0) || dropAngle === null ? pr.angle : THREE.MathUtils.clamp(dropAngle, 0.5, 2.7),
+    };
+    const reuse = pr.end ? rec.limbs.find((l) => (creaturePart(l.end)?.slot || "") === pr.end)?.end : null;
+    rec.limbs.push(limbFromPreset(pr, { ...spot, end: end !== undefined ? end : reuse || undefined }));
+    recentParts.add("limb:" + pr.id);
+    selectedLimb = rec.limbs.length - 1;
+    selectedJoint = -1;
+    selectedPart = selectedNode = -1;
     o.sfx("unlock");
-    hint(hand && hand !== "paw" ? creaturePart(hand).name + " on a new pair of arms. Drag the elbows and hands to pose them." : "Arms! Drag graspers onto their ends, and the elbows and hands to pose them.");
+    hint(pr.name + ": drag its joints to shape it" + (pr.end === null ? ", and drop a foot or grasper on the end if you like." : "."));
     rebuild();
     refreshPanels();
   }
-  /** The arm end (hand) nearest a screen point, within reach of a finger: { pair } or null. */
-  function armEndAt(clientX, clientY, radius = 70) {
-    if (!creature || !rec.arms.length) return null;
+  /** The limb tip nearest a screen point, within reach of a finger: { limb, point } or null. */
+  function limbEndAt(clientX, clientY, radius = 70) {
+    if (!creature) return null;
     let best = null,
       bestD = radius;
     for (const j of creature.joints()) {
-      if (j.kind !== "arm") continue;
-      const p = toScreen(j.foot);
-      const d = Math.hypot(p.x - clientX, p.y - clientY);
+      const tip = j.nodes[j.nodes.length - 1];
+      const pt = toScreen(tip);
+      const d = Math.hypot(pt.x - clientX, pt.y - clientY);
       if (d < bestD) {
         bestD = d;
-        best = { pair: j.pair, point: j.foot };
+        best = { limb: j.limb, point: tip };
       }
     }
     return best;
-  }
-
-  /** Add a pair of legs at spine fraction t (or the best free spot when t is null). */
-  function addLegAt(t) {
-    if (rec.legs.length >= LIMITS.maxLegPairs) {
-      hint("Three pairs is the most legs a creature can have.");
-      return;
-    }
-    commit("add legs");
-    const used = rec.legs.map((l) => l.t);
-    const spot = t ?? [0.5, 0.3, 0.72, 0.15, 0.85].find((c) => used.every((u) => Math.abs(u - c) > 0.12)) ?? 0.5;
-    rec.legs.push({ t: THREE.MathUtils.clamp(spot, 0.05, 0.95), length: rec.legs[0]?.length || 1.1 });
-    recentParts.add(LEG_CARD.id);
-    o.sfx("unlock");
-    rebuild();
-    refreshPanels();
   }
   /**
    * A catalogue tile: tap to select it (and preview it), or pull it onto the body. The grid scrolls
@@ -1153,7 +1218,7 @@ export function openCreatureEditor(o) {
       clearTimeout(holdTimer);
       card.classList.add("dragging");
       root.classList.add("placing");
-      const img = thumbs.get(id === LEG_CARD.id ? "__leg" : id === ARM_CARD.id ? "__arm" : id);
+      const img = thumbs.get(id);
       ghost.style.backgroundImage = img ? `url(${img})` : "";
       ghost.hidden = false;
       moveGhost(e);
@@ -1194,7 +1259,7 @@ export function openCreatureEditor(o) {
       e.preventDefault();
       moveGhost(e);
       // Graspers and feet snap onto the end of an arm when they are dragged near one.
-      const end = fitsArm(id) ? armEndAt(e.clientX, e.clientY) : null;
+      const end = fitsLimbEnd(id) ? limbEndAt(e.clientX, e.clientY) : null;
       const s = end ? null : def.slot === "foot" ? null : surfaceAt(e.clientX, e.clientY);
       marker.visible = !!(end || s);
       ghost.classList.toggle("ok", !!(end || s));
@@ -1206,11 +1271,11 @@ export function openCreatureEditor(o) {
       if (dragging && e.type === "pointerup") {
         const s = surfaceAt(e.clientX, e.clientY);
         const overCanvas = document.elementFromPoint(e.clientX, e.clientY) === canvas;
-        const armEnd = fitsArm(id) ? armEndAt(e.clientX, e.clientY) : null;
+        const tipEnd = fitsLimbEnd(id) ? limbEndAt(e.clientX, e.clientY) : null;
         previewId = null;
-        if (armEnd) setHand(armEnd.pair, id);
-        else if (def.slot === "leg") {
-          if (overCanvas) placePart(id, s ? s.t : null, 0);
+        if (tipEnd) setLimbEnd(tipEnd.limb, id);
+        else if (def.slot === "limb") {
+          if (overCanvas) placePart(id, s ? s.t : null, s ? s.angle : null);
         } else if (s) placePart(id, s.t, s.angle);
         else if (overCanvas && def.slot === "foot") placePart(id, 0.5, 0);
         else if (overCanvas) hint("Drop it on the body.");
@@ -1444,18 +1509,16 @@ export function openCreatureEditor(o) {
     const r = canvas.getBoundingClientRect();
     return new THREE.Vector2(r.left + (p.x * 0.5 + 0.5) * r.width, r.top + (-p.y * 0.5 + 0.5) * r.height);
   };
-  /** The leg (or arm) of a pair on the side facing the camera. */
-  function nearLimb(limb, pair) {
-    const both = creature.joints().filter((j) => j.kind === limb && j.pair === pair);
-    return both.sort((a, b) => a.foot.distanceToSquared(camera.position) - b.foot.distanceToSquared(camera.position))[0];
+  /** The side of limb i facing the camera: { limb, nodes: world joints }. */
+  function nearLimb(i) {
+    const both = creature.joints().filter((j) => j.limb === i);
+    return both.sort((a, b) => a.nodes[0].distanceToSquared(camera.position) - b.nodes[0].distanceToSquared(camera.position))[0];
   }
-  const limbList = (limb) => (limb === "arm" ? rec.arms : rec.legs);
-  const limbLimits = (limb) => (limb === "arm" ? [LIMITS.minArm, LIMITS.maxArm] : [LIMITS.minLeg, LIMITS.maxLeg]);
   const selectedMesh = () => creature?.partMeshes.find((pm) => pm.userData.partIndex === selectedPart && !pm.userData.mirror) || creature?.partMeshes.find((pm) => pm.userData.partIndex === selectedPart);
   const twinMesh = () => creature?.partMeshes.find((pm) => pm.userData.partIndex === selectedPart && pm.userData.mirror);
   function renderGrips() {
     const part = rec.parts[selectedPart];
-    const key = rec.legs.length + "|" + rec.arms.length + "|" + selectedPart + "|" + (part ? part.id : "") + "|" + selectedNode;
+    const key = rec.limbs.map((l) => l.nodes.length).join(",") + "|" + selectedLimb + "|" + selectedJoint + "|" + selectedPart + "|" + (part ? part.id : "") + "|" + selectedNode;
     if (key === gripKey) return;
     gripKey = key;
     grips.innerHTML = "";
@@ -1472,13 +1535,12 @@ export function openCreatureEditor(o) {
       wireGrip(g);
       gripList.push(g);
     };
-    rec.legs.forEach((_, i) => {
-      add("knee", "", "Drag to bend the knee", { limb: "leg", leg: i });
-      add("foot", "↕", "Drag to stretch or shorten the leg", { limb: "leg", leg: i });
-    });
-    rec.arms.forEach((_, i) => {
-      add("knee elbow", "", "Drag up or down to raise and bend the arm", { limb: "arm", leg: i });
-      add("foot hand", "↕", "Drag to lengthen or shorten the arm", { limb: "arm", leg: i });
+    rec.limbs.forEach((l, i) => {
+      l.nodes.forEach((_, k) => {
+        if (k < 1 || (i !== selectedLimb && k !== l.nodes.length - 1)) return; // joints show on the selected limb, tips on all
+        const tip = k === l.nodes.length - 1;
+        add(tip ? "foot" + (i === selectedLimb && k === selectedJoint ? " held" : "") : "knee", tip ? "✥" : "", tip ? "Drag to move the tip of this limb" : "Drag to move this joint", { limbIdx: i, node: k });
+      });
     });
     if (part) {
       add("size", "⤢", "Drag to resize", {});
@@ -1522,10 +1584,10 @@ export function openCreatureEditor(o) {
     const nodeS = node ? toScreen(node.getWorldPosition(new THREE.Vector3())) : null;
     for (const g of gripList) {
       let at = null;
-      if (g.limb) {
+      if (g.limbIdx !== undefined) {
         if (showLegs) {
-          const j = nearLimb(g.limb, g.leg);
-          if (j) at = toScreen(g.kind.startsWith("knee") ? j.knee : j.foot);
+          const j = nearLimb(g.limbIdx);
+          if (j && j.nodes[g.node]) at = toScreen(j.nodes[g.node]);
         }
       } else if (g.kind === "girth") {
         if (nodeS) at = nodeS.clone().add(new THREE.Vector2(0, -58));
@@ -1550,21 +1612,19 @@ export function openCreatureEditor(o) {
       e.stopPropagation();
       const pointer = new THREE.Vector2(e.clientX, e.clientY);
       d = { id: e.pointerId, start: pointer, moved: false };
-      if (g.limb) {
-        const j = nearLimb(g.limb, g.leg);
-        if (!j) return (d = null);
-        const hip = toScreen(j.hip),
-          foot = toScreen(j.foot);
-        d.along = foot.clone().sub(hip);
-        d.len = Math.max(20, d.along.length());
-        d.along.normalize();
-        // Legs bend toward the body's front; arms are raised by dragging the elbow up.
-        const dir = g.limb === "arm" ? new THREE.Vector3(0, 0.5, 0) : new THREE.Vector3(0.5, 0, 0).applyQuaternion(creature.root.quaternion);
-        const front = toScreen(j.hip.clone().add(dir)).sub(hip);
-        d.front = front.length() > 4 ? front.normalize() : new THREE.Vector2(g.limb === "arm" ? 0 : 1, g.limb === "arm" ? -1 : 0);
-        const limb = limbList(g.limb)[g.leg];
-        d.length0 = limb.length;
-        d.bend0 = limb.bend || 0;
+      if (g.limbIdx !== undefined) {
+        const j = nearLimb(g.limbIdx);
+        const l = rec.limbs[g.limbIdx];
+        if (!j || !l) return (d = null);
+        const w0 = j.nodes[0],
+          local = l.nodes[1];
+        const k = Math.max(0.05, w0.distanceTo(j.nodes[1]) / Math.max(0.05, Math.hypot(local.x, local.y)));
+        const o0 = toScreen(w0);
+        // How one unit of the limb's own forward and up shows on screen.
+        d.ax = toScreen(w0.clone().add(new THREE.Vector3(k, 0, 0).applyQuaternion(creature.root.quaternion))).sub(o0);
+        d.ay = toScreen(w0.clone().add(new THREE.Vector3(0, k, 0).applyQuaternion(creature.root.quaternion))).sub(o0);
+        d.det = d.ax.x * d.ay.y - d.ax.y * d.ay.x;
+        d.node0 = { x: l.nodes[g.node].x, y: l.nodes[g.node].y };
       } else if (g.kind === "girth") {
         const n = rec.spine[selectedNode];
         if (!n) return (d = null);
@@ -1579,7 +1639,7 @@ export function openCreatureEditor(o) {
         d.dist0 = Math.max(12, pointer.distanceTo(d.centre));
         d.angle0 = Math.atan2(pointer.y - d.centre.y, pointer.x - d.centre.x);
       }
-      history.begin(g.limb ? "pose" : g.kind === "girth" ? "girth" : g.kind === "size" ? "resize" : "turn");
+      history.begin(g.limbIdx !== undefined ? "pose" : g.kind === "girth" ? "girth" : g.kind === "size" ? "resize" : "turn");
       lowDetail = true;
       g.el.classList.add("held");
       try {
@@ -1595,11 +1655,13 @@ export function openCreatureEditor(o) {
       const delta = pointer.clone().sub(d.start);
       if (!d.moved && delta.length() < 3) return;
       d.moved = true;
-      if (g.limb) {
-        const limb = limbList(g.limb)[g.leg];
-        if (!limb) return;
-        if (g.kind.startsWith("foot")) limb.length = THREE.MathUtils.clamp(d.length0 * (1 + delta.dot(d.along) / d.len), ...limbLimits(g.limb));
-        else limb.bend = THREE.MathUtils.clamp(d.bend0 + delta.dot(d.front) / (d.len * 0.9), -1, 1);
+      if (g.limbIdx !== undefined) {
+        const l = rec.limbs[g.limbIdx];
+        if (!l || Math.abs(d.det) < 1e-4) return;
+        const x = THREE.MathUtils.clamp(d.node0.x + (delta.x * d.ay.y - delta.y * d.ay.x) / d.det, -LIMB.maxReach, LIMB.maxReach),
+          y = THREE.MathUtils.clamp(d.node0.y + (d.ax.x * delta.y - d.ax.y * delta.x) / d.det, -LIMB.maxReach, LIMB.maxReach);
+        const prev = l.nodes[g.node - 1];
+        if (Math.hypot(x - prev.x, y - prev.y) > LIMB.minSegment + 0.02) Object.assign(l.nodes[g.node], { x, y });
       } else if (g.kind === "girth") {
         const n = rec.spine[selectedNode];
         if (n) n.r = THREE.MathUtils.clamp(d.r0 * (1 - delta.y / 160), LIMITS.minR, LIMITS.maxR);
@@ -1620,6 +1682,12 @@ export function openCreatureEditor(o) {
       lowDetail = false;
       history.end();
       g.el.classList.remove("held");
+      // Touching a limb's grip picks that limb (and joint) in the panel.
+      if (g.limbIdx !== undefined) {
+        selectedLimb = g.limbIdx;
+        selectedJoint = g.node;
+        selectedPart = selectedNode = -1;
+      }
       rebuild();
       refreshPanels();
     };
@@ -1761,7 +1829,7 @@ export function openCreatureEditor(o) {
   function renderTestBar() {
     const bar = $("#ceTestBar");
     bar.hidden = false;
-    const ab = abilitiesOf(creaturePartIds(rec), rec.legs.length, armPairsOf(rec));
+    const ab = abilitiesOf(creaturePartIds(rec));
     const glides = (ab.glide || 0) > 0;
     bar.innerHTML =
       `<div class="edMotions" role="radiogroup" aria-label="Movement">${MOTIONS.map(([m, label]) => `<button role="radio" data-motion="${m}" aria-checked="${m === motion}">${label}${m === "jump" && glides ? " &amp; glide" : ""}</button>`).join("")}</div>` +
@@ -2025,7 +2093,8 @@ export function openCreatureEditor(o) {
     { title: "Paint, test, save", touch: "Paint has colour layers and schemes; Test lets it walk and show off. Undo is always at the top, and your work is kept as a draft until you Save.", mouse: "Paint has colour layers and schemes; Test lets it walk and show off. Ctrl+Z undoes anything, and your work is kept as a draft until you Save." },
   ];
   const startTips = (force) => showTips(root, "creature", TIPS, force);
-  if (!saved) setTimeout(() => !closed && startTips(false), 500);
+  // No automatic walkthrough: the editor teaches itself. "Show tips" in the menu still opens it.
+  void saved;
   if (!matchMedia("(pointer: coarse)").matches && !saved) nameInput.focus({ preventScroll: true });
   return {
     get closed() {

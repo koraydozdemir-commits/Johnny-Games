@@ -27,6 +27,8 @@ export function createWeather(o) {
   let ev = null; // { id, t }
   let clock = nextEventIn() * 0.6;
   let fogK = 1;
+  /** How far you can see: 1 normally, much less with no eyes. */
+  let visionK = 1;
 
   // The chip that names the weather.
   const chip = document.createElement("div");
@@ -117,6 +119,10 @@ export function createWeather(o) {
       o.scene.remove(api.meteorite.mesh);
       api.meteorite = null;
     },
+    /** 1 = normal view; smaller closes the fog in (a creature with no eyes). */
+    setVision(k) {
+      visionK = k;
+    },
     update(dt, P, isNight) {
       // Schedule.
       if (!ev) {
@@ -130,8 +136,8 @@ export function createWeather(o) {
       const want = ev ? EVENTS[ev.id].fog : 1;
       fogK += (want - fogK) * Math.min(1, dt * 0.6);
       if (baseFog && fog) {
-        fog.near = baseFog.near * fogK;
-        fog.far = baseFog.far * fogK;
+        fog.near = baseFog.near * fogK * visionK;
+        fog.far = baseFog.far * fogK * visionK;
       }
       if (rain.visible) {
         const pos = rainGeo.attributes.position.array;

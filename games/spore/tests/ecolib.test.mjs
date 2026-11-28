@@ -1,3 +1,4 @@
+import { modernPartId } from "../creature/partdb.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
@@ -235,8 +236,8 @@ test("fauna come from the existing creature generator, with valid records", () =
     assert.equal(sp.name, a.name);
     assert.ok(["plant", "meat", "omni"].includes(sp.diet) && sp.diet === a.params.diet, a.id);
     assert.deepEqual(validateCreature(sp.record), sp.record, a.id + " record is already valid");
-    assert.ok(sp.record.parts.length >= 2 && sp.record.legs.length >= 1, a.id);
-    for (const [id] of a.params.add || []) assert.ok(sp.record.parts.some((p) => p.id === id) || sp.record.arms?.some((m) => m.hand === id), a.id + " lost its " + id);
+    assert.ok(sp.record.parts.length >= 2 && sp.record.limbs.length >= 1, a.id);
+    for (const [id] of a.params.add || []) assert.ok(sp.record.parts.some((p) => p.id === modernPartId(id)) || sp.record.limbs.some((m) => m.end === modernPartId(id)), a.id + " lost its " + id);
     assert.ok(!seeds.has(a.params.seed), "duplicate seed " + a.params.seed);
     seeds.add(a.params.seed);
   }

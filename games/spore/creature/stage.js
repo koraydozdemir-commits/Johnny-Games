@@ -7,9 +7,11 @@
 import * as THREE from "three";
 import { timeUniform } from "../gfx/materials.js";
 import { buildCreatureBody } from "./body3d.js";
-import { CREATURE_SAVE_KEY, armPairsOf, creaturePartIds, validateCreature } from "./format.js";
-import { ABILITY_INFO, COMBAT, CREATURE_PARTS, SOCIAL, abilitiesOf, creaturePart } from "./parts.js";
-import { MOUTH_STATS, STARTER_MOUTHS, biteCooldown, earnedMouths, feedsOn, isMouth, mouthDiet, mouthStats, progressOf, requirementsOf } from "./mouths.js";
+import { CREATURE_SAVE_KEY, creaturePartIds, validateCreature } from "./format.js";
+import { PARTDB_VERSION } from "./partdb.js";
+import { modernizeIds, rollFossil, starterParts } from "./unlocks.js";
+import { ABILITY_INFO, COMBAT, DEFAULT_HAND, SOCIAL, abilitiesOf, creaturePart } from "./parts.js";
+import { MOUTH_STATS, biteCooldown, feedsOn, mouthDiet, mouthStats } from "./mouths.js";
 import { createEmotes } from "./emotes.js";
 import { RELATION_INFO, relationDelta, relationOf } from "./relations.js";
 import { PERSONALITIES, atLevel, evolveSpecies, generateEpic, generateRogue, generateSpecies, socialNeed } from "./species.js";
@@ -130,7 +132,7 @@ export function createCreatureStage(o) {
     record: validateCreature(save.record || o.record),
     brain: save.brain || 1,
     xp: save.xp || 0,
-    dna: save.dna ?? 20,
+    dna: save.dna ?? 30,
     /** Food stored at your nest; it feeds your family (and you, when you rest there hungry). */
     larder: save.larder || 0,
     /** Standing order for your family: free | follow | stay | gather | defend. */
@@ -139,7 +141,7 @@ export function createCreatureStage(o) {
     hunger: save.hunger ?? 100,
     health: 1,
     maxHealth: 100,
-    unlocked: new Set(save.unlocked || []),
+    unlocked: new Set(),
     alliances: save.alliances || 0,
     extinctions: save.extinctions || 0,
     deaths: save.deaths || 0,
@@ -220,35 +222,28 @@ export function createCreatureStage(o) {
   /** How much further prey keeps off: your reputation as a hunter, and the cards. */
   const fearOf = () => Math.min(1, rep.fear + mods.fear);
   const lookTmp = new THREE.Vector3();
-  /** What mouths ask for, from what you have done so far. */
-  const mouthProgress = () => progressOf({ brain: P.brain, alliances: P.alliances, treated: P.treated, foods: P.foods });
-  /**
-   * Mouths are earned, not found: reaching a brain level, making allies, winning fights or trying
-   * foods opens the next ones. New ones are kept in P.unlocked (so they survive) and announced.
-   * `quiet` grants silently: used on load, for saves that already qualify.
-   */
-  function checkMouthUnlocks(quiet = false) {
-    const progress = mouthProgress();
-    for (const id of earnedMouths(progress)) {
-      if (P.unlocked.has(id)) continue;
-      P.unlocked.add(id);
-      if (!quiet && !STARTER_MOUTHS.includes(id)) {
-        const part = creaturePart(id);
-        o.sfx("unlock");
-        o.onUnlock?.(part, "Evolved: " + (requirementsOf(id, progress).map((r) => r.text).join(", ") || "new mouth").toLowerCase());
-      }
-    }
-  }
+  /** Every part you may use: what you have unlocked, what you are wearing, and plain hands for new arms. */
   const unlockedParts = () => {
     const base = new Set(P.unlocked);
     creaturePartIds(P.record).forEach((id) => base.add(id));
-    base.add("paw"); // simple hands come with every arm
-    STARTER_MOUTHS.forEach((id) => base.add(id)); // one basic mouth per diet, from the start
-    earnedMouths(mouthProgress()).forEach((id) => base.add(id));
-    // Older saves unlocked the single-piece "arm"; it is now a pair of arms with paws.
-    base.delete("arm");
+    base.add(DEFAULT_HAND);
     return base;
   };
+  /**
+   * A fossil (or anything that gives up a part) opens one: the next one along for something you wear,
+   * or a new kind of part, or failing both a better version of something you own, or DNA.
+   */
+  function grantFossil(source) {
+    const got = rollFossil({ owned: unlockedParts(), worn: creaturePartIds(P.record), diet: P.diet });
+    if (got.kind === "dna") {
+      P.dna += got.dna;
+      pop(P, "🧬", "good");
+      return got;
+    }
+    P.unlocked.add(got.id);
+    o.onUnlock?.(creaturePart(got.id), source);
+    return got;
+  }
 
   function rebuildPlayer() {
     if (P.body) P.body.dispose();
@@ -258,10 +253,10 @@ export function createCreatureStage(o) {
     P.air = null;
     P.body = buildCreatureBody(P.record, { quality: o.quality });
     scene.add(P.body.root);
-    P.abilities = abilitiesOf(creaturePartIds(P.record), P.record.legs.length, armPairsOf(P.record));
+    P.abilities = abilitiesOf(creaturePartIds(P.record));
     // The equipped mouth is the single source of diet and of every mouth stat used below.
-    P.mouthId = P.record.parts.map((p) => p.id).find((id) => creaturePart(id)?.slot === "mouth") || "snout";
-    P.mouth = mouthStats(P.mouthId) || MOUTH_STATS.snout;
+    P.mouthId = P.record.parts.map((p) => p.id).find((id) => creaturePart(id)?.slot === "mouth") || "mouth_snuffler_1";
+    P.mouth = mouthStats(P.mouthId) || MOUTH_STATS.mouth_snuffler_1;
     P.diet = mouthDiet(P.mouthId);
     P.maxHealth = playerHealth(P.brain, P.abilities.health);
     P.move = movementOf(P.record, P.abilities); // body plan, bulk, legs, tail, fins → how you move
@@ -270,8 +265,14 @@ export function createCreatureStage(o) {
     P.body.root.scale.setScalar(P.scale);
   }
   rebuildPlayer();
+  // Parts you may use. New and older saves get the starting set for their diet; what an older save
+  // had unlocked (under the old part names) and everything the creature wears carries over.
+  if (save.partdb === PARTDB_VERSION) save.unlocked?.forEach((id) => P.unlocked.add(id));
+  else {
+    modernizeIds(save.unlocked || []).forEach((id) => P.unlocked.add(id));
+    starterParts(save.seed || (Math.random() * 1e9) | 0, P.diet).forEach((id) => P.unlocked.add(id));
+  }
   creaturePartIds(P.record).forEach((id) => P.unlocked.add(id)); // an existing creature keeps every part it already wears
-  checkMouthUnlocks(true); // saves that already qualify get their mouths quietly
   if (save.health) P.health = Math.min(P.maxHealth, save.health);
   {
     // Never start inside a rock or a mountain.
@@ -1319,15 +1320,10 @@ export function createCreatureStage(o) {
     dust(m.x, m.z, 24);
     o.sfx("unlock");
     pop(P, "☄", "good");
-    const owned = unlockedParts();
-    const pool = CREATURE_PARTS.filter((p) => p.cost > 0 && !owned.has(p.id) && !isMouth(p.id)).sort((a, z) => z.cost - a.cost);
-    const pick = pool.length ? pool[Math.floor(Math.random() * Math.min(4, pool.length))] : null;
     gainXp(30);
     P.dna += 20;
-    if (pick) {
-      P.unlocked.add(pick.id);
-      o.onUnlock?.(pick, "Dug from a meteorite");
-    }
+    const got = grantFossil("Dug from a meteorite");
+    const pick = got.id ? creaturePart(got.id) : null;
     o.onChronicle?.({ key: "meteorite:" + regionId, stage: "creature", icon: "☄", text: "Dug " + (pick ? "the " + pick.name : "DNA") + " out of a fallen meteorite in the " + REGION.name + "." });
     saveState();
   }
@@ -1339,8 +1335,10 @@ export function createCreatureStage(o) {
     $h("#chHint").classList.add("show");
     hintTimer = seconds;
   }
+  /** Lines that teach controls or explain mechanics. Players find these out by playing, so they stay quiet. */
+  const QUIET_TIPS = new Set(["mode", "glide", "noLegs", "noSneak", "noPart", "sneak", "hostile", "shyBig", "remember", "encounter", "meteorite", "migrate", "migrateRegion", "tribeReady", "evolve", "fruitDown", "ecoLeave"]);
   function tipOnce(key, text, seconds = 3.2) {
-    if (seenTips.has(key)) return;
+    if (QUIET_TIPS.has(key) || key.startsWith("eco_") || key.startsWith("struggle_") || seenTips.has(key)) return;
     seenTips.add(key);
     hint(text, seconds);
   }
@@ -1402,15 +1400,28 @@ export function createCreatureStage(o) {
       d = Math.hypot(dx, dz) || 1;
     return (dx * Math.cos(camYaw) - dz * Math.sin(camYaw)) / d > 0.55;
   };
-  /** Hearing: a hunter coming up behind you is heard before it arrives (ears and antennae hear further). */
-  const hearRange = () => 16 + P.abilities.hearing * 7;
+  /** Hearing: a hunter coming up behind you is heard before it arrives (ears and antennae hear further). None without ears. */
+  const hearRange = () => (P.abilities.hearing ? 12 + P.abilities.hearing * 8 : 0);
+  /** A faint red glow at the edges of the screen when something is coming that you can hear but not see. */
+  const heardTint = document.createElement("div");
+  heardTint.setAttribute("aria-hidden", "true");
+  heardTint.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 55%,rgba(200,30,30,0) 55%,rgba(200,30,30,.34) 100%)";
+  hud.appendChild(heardTint);
+  let heardGlow = 0;
   function noticeHunter(n, d) {
-    if (d > hearRange() || inView(n.pos.x, n.pos.z) || timeUniform.value - (P.heardAt || -99) < 12) return;
+    if (d > hearRange() || inView(n.pos.x, n.pos.z)) return;
+    if (timeUniform.value - (P.heardAt || -99) > 12) o.sfx("snub", { pitch: 0.8 });
     P.heardAt = timeUniform.value;
-    pop(P, "👂", "bad");
-    o.sfx("snub", { pitch: 0.8 });
-    toast("You hear a " + (P.discovered.has(n.species.id) ? n.species.name : "hunter") + " behind you!", 2.4);
-    tipOnce("hearing", "Something's behind you.");
+    heardGlow = 1;
+  }
+  /** No eyes: the world turns grey and the fog closes in. The red glow fades out. */
+  function updateSenses(dt) {
+    const blind = !P.abilities.sight;
+    weather.setVision(blind ? 0.22 : 1);
+    const want = blind ? "grayscale(1) brightness(0.92)" : "";
+    if (canvas.style.filter !== want) canvas.style.filter = want;
+    heardGlow = Math.max(0, heardGlow - dt / 2.5);
+    heardTint.style.opacity = String(Math.min(1, heardGlow * 1.2));
   }
   function setSneak(on) {
     on = !!on && P.abilities.sneak > 0 && P.deadTimer <= 0;
@@ -1531,7 +1542,6 @@ export function createCreatureStage(o) {
     if (P.foods.has(kind)) return;
     P.foods.add(kind);
     P.dna += 5;
-    checkMouthUnlocks();
     toast("New food: " + label + " · +5 DNA", 2.4);
   }
   /** Learn a species' name: by selecting one, or by watching its nest (sharp eyes do it from further away). */
@@ -2036,11 +2046,8 @@ export function createCreatureStage(o) {
       n.rogue.alive = false;
       n.rogue.npc = null;
       // A rogue always gives up the rare part it carries (or DNA if you have it already).
-      const rare = n.species.rare;
-      if (rare && !unlockedParts().has(rare)) {
-        P.unlocked.add(rare);
-        o.onUnlock?.(creaturePart(rare), "Taken from the " + n.species.name);
-      } else P.dna += 15;
+      grantFossil("Taken from the " + n.species.name);
+      P.dna += 15;
       toast("You beat the " + n.species.name + "!", 3.5);
     }
     setTimeout(() => despawnNPC(n), 2500);
@@ -2075,15 +2082,7 @@ export function createCreatureStage(o) {
   }
   const packMembers = () => [...npcs].filter((n) => n.following && !n.temporary && !n.dead);
   function unlockFromSpecies(species, source) {
-    const owned = unlockedParts();
-    const ids = creaturePartIds(species.record).filter((id) => !owned.has(id) && !isMouth(id));
-    if (!ids.length) {
-      P.dna += 10;
-      return;
-    }
-    const id = ids[Math.floor(Math.random() * ids.length)];
-    P.unlocked.add(id);
-    o.onUnlock?.(creaturePart(id), source);
+    grantFossil(source);
   }
 
   /* ---- progression ----------------------------------------------------- */
@@ -2131,7 +2130,6 @@ export function createCreatureStage(o) {
     // New mouths and the card are announced once the growth is over, so nothing covers it.
     const card = after;
     playBrainGrowth(from, false, () => {
-      checkMouthUnlocks();
       card?.();
     });
     saveState();
@@ -2688,7 +2686,7 @@ export function createCreatureStage(o) {
       deaths: P.deaths - P.genStart.deaths,
       record: P.record,
       diet: P.diet,
-      parts: P.record.parts.length + P.record.legs.length * 2,
+      parts: P.record.parts.length + P.record.limbs.length * 2,
     });
     P.genStart = { alliances: P.alliances, extinctions: P.extinctions, deaths: P.deaths };
   }
@@ -2755,7 +2753,7 @@ export function createCreatureStage(o) {
   }
   /** Everything the creature editor needs: the design, what you may use, what you have achieved, and your DNA. */
   function editorState() {
-    return { record: P.record, unlocked: unlockedParts(), seen: seenParts(), progress: mouthProgress(), dna: P.dna, brain: P.brain };
+    return { record: P.record, unlocked: unlockedParts(), seen: seenParts(), dna: P.dna, brain: P.brain };
   }
   function snapshot() {
     regionSaves[regionId] = {
@@ -2784,6 +2782,7 @@ export function createCreatureStage(o) {
       hunger: P.hunger,
       health: P.health,
       unlocked: [...P.unlocked],
+      partdb: PARTDB_VERSION,
       alliances: P.alliances,
       extinctions: P.extinctions,
       deaths: P.deaths,
@@ -2806,7 +2805,6 @@ export function createCreatureStage(o) {
   }
   function saveState() {
     if (leaving) return; // the save for the next region is already written
-    checkMouthUnlocks(); // alliances and wins land here: new mouths are announced as they are earned
     try {
       localStorage.setItem(CREATURE_SAVE_KEY, JSON.stringify(snapshot()));
       o.onSaved?.();
@@ -3918,19 +3916,8 @@ export function createCreatureStage(o) {
     dust(b.x, b.z, 18);
     o.sfx("unlock");
     pop(P, "🦴", "good");
-    const owned = unlockedParts();
-    const pool = CREATURE_PARTS.filter((p) => p.cost > 0 && !owned.has(p.id) && !isMouth(p.id)).sort((a, z) => a.cost - z.cost);
-    // The bigger your brain, the better the parts the fossils give up.
-    const lo = Math.min(pool.length - 1, Math.floor(((P.brain - 1) / 5) * pool.length));
-    const pick = pool.length ? pool[Math.min(pool.length - 1, lo + Math.floor(Math.random() * 6))] : null;
     gainXp(14);
-    if (pick) {
-      P.unlocked.add(pick.id);
-      o.onUnlock?.(pick, "Dug from a fossil");
-    } else {
-      P.dna += 12;
-      pop(P, "🧬", "good");
-    }
+    grantFossil("Dug from a fossil");
     saveState();
   }
   /* ---- the deep -------------------------------------------------------------
@@ -5271,6 +5258,7 @@ export function createCreatureStage(o) {
       updatePlayer(dt);
       if (brainFx) updateBrainFx(dt);
       weather.update(dt, P, world.isNight);
+      updateSenses(dt);
       if (weather.meteorite && P.deadTimer <= 0 && Math.hypot(weather.meteorite.x - P.pos.x, weather.meteorite.z - P.pos.z) < 2.6) digMeteorite();
       updateDust(dt);
       emotes.update(dt);
@@ -5435,6 +5423,8 @@ export function createCreatureStage(o) {
       disposed = true;
       saveState();
       weather.dispose();
+      canvas.style.filter = "";
+      heardTint.remove();
       clearTimeout(picTimer);
       islandMap?.close();
       endUfo();

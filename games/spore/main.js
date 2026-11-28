@@ -49,7 +49,8 @@ import { readCreation } from "./creations/format.js";
 import { openModularEditor } from "./creations/editor.js";
 import { STARTER_DESIGNS } from "./creations/modular.js";
 import { CREATURE_PARTS } from "./creature/parts.js";
-import { STARTER_MOUTHS, earnedMouths, progressOf } from "./creature/mouths.js";
+import { modernizeIds, starterParts as starterCreatureParts } from "./creature/unlocks.js";
+import { isMouth, mouthDiet } from "./creature/mouths.js";
 import { partThumb } from "./creature/part-thumbs.js";
 import { openCellPaint } from "./editor/cell-paint.js";
 import { timeUniform } from "./gfx/materials.js";
@@ -2513,7 +2514,7 @@ function beginCreatureGeneration() {
     stage: "creature",
     brain: P.brain,
     diet: P.diet,
-    parts: P.record.parts.length + P.record.legs.length * 2,
+    parts: P.record.parts.length + P.record.limbs.length * 2,
     alliances: 0,
     extinctions: 0,
     deaths: 0,
@@ -6635,8 +6636,8 @@ function editCreation(entry) {
   const resume = holdGame();
   document.body.classList.add("creatureEditing");
   const saved = loadCreatureSave();
-  const progress = progressOf(saved || {});
-  const unlocked = new Set([...(Array.isArray(saved?.unlocked) ? saved.unlocked : []), ...creaturePartIds(entry.record), ...STARTER_MOUTHS, ...earnedMouths(progress)].filter((id) => CREATURE_PARTS.some((p) => p.id === id)));
+  const dietNow = mouthDiet(creaturePartIds(entry.record).find(isMouth)) || "omni";
+  const unlocked = new Set([...(Array.isArray(saved?.unlocked) ? modernizeIds(saved.unlocked) : starterCreatureParts(saved?.seed || 1, dietNow)), ...creaturePartIds(entry.record)].filter((id) => CREATURE_PARTS.some((p) => p.id === id)));
   const finish = () => {
     creatureEditor = null;
     document.body.classList.remove("creatureEditing");
@@ -6646,7 +6647,6 @@ function editCreation(entry) {
     renderer,
     record: JSON.parse(JSON.stringify(entry.record)),
     unlocked,
-    progress,
     dna: 9999,
     maxParts: partsLimit(saved?.brain || 5),
     quality: getQuality(),

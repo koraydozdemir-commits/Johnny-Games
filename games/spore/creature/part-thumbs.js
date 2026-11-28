@@ -7,11 +7,13 @@
  */
 import * as THREE from "three";
 import { CREATURE_PARTS, partGeometry } from "./parts.js";
+import { buildLimbPreview } from "./body3d.js";
+import { LIMB_PRESETS, limbFromPreset } from "./limbs.js";
 
 const cache = new Map();
 const key = (id, color, size) => id + ":" + color + ":" + size;
-/** Ids that have a model but are not catalogue parts (the leg and arm pair cards). */
-export const EXTRA_THUMBS = ["__leg", "__arm"];
+/** Ids that have a picture but are not catalogue parts (the limb presets). */
+export const EXTRA_THUMBS = LIMB_PRESETS.map((p) => "limb:" + p.id);
 
 /** A cached thumbnail, or null if it has not been baked. */
 export const cachedThumb = (id, color = 0x7fb0d0, size = 128) => cache.get(key(id, color, size)) || null;
@@ -54,14 +56,28 @@ export function bakePartThumbs(renderer, { ids = [...CREATURE_PARTS.map((p) => p
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.02 });
     try {
       for (const id of todo) {
-        const geometry = partGeometry(id, color);
-        geometry.computeBoundingSphere();
-        const bs = geometry.boundingSphere;
-        const mesh = new THREE.Mesh(geometry, mat);
-        mesh.position.copy(bs.center).negate();
+        let object, preview = null;
+        if (id.startsWith("limb:")) {
+          preview = buildLimbPreview(limbFromPreset(id.slice(5)), color);
+          object = preview.object;
+        } else object = new THREE.Mesh(partGeometry(id, color), mat);
+        const holder = new THREE.Group();
+        holder.add(object);
+        holder.updateMatrixWorld(true);
+        let centre, bs;
+        if (preview) {
+          const box = new THREE.Box3().setFromObject(holder);
+          centre = box.getCenter(new THREE.Vector3());
+          bs = { radius: Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2.4) };
+        } else {
+          object.geometry.computeBoundingSphere();
+          bs = object.geometry.boundingSphere;
+          centre = bs.center;
+        }
+        object.position.sub(centre);
         const g = new THREE.Group();
-        g.add(mesh);
-        g.rotation.set(0.32, -0.72, 0);
+        g.add(holder);
+        g.rotation.set(id.startsWith("limb:") ? 0.1 : 0.32, id.startsWith("limb:") ? -0.35 : -0.72, 0);
         scene.add(g);
         cam.position.set(0, 0, bs.radius * 3.5 + 0.01);
         cam.lookAt(0, 0, 0);
@@ -75,6 +91,7 @@ export function bakePartThumbs(renderer, { ids = [...CREATURE_PARTS.map((p) => p
         ctx.putImageData(img, 0, 0);
         cache.set(key(id, color, size), canvas.toDataURL("image/png"));
         scene.remove(g);
+        preview?.dispose();
       }
     } finally {
       r.setRenderTarget(prevTarget);

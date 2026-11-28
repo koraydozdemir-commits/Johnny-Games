@@ -79,14 +79,14 @@ test("rogues are tough loners carrying a rare part", () => {
 });
 
 test("sneak, jump and glide come from parts", () => {
-  const plain = abilitiesOf(["jaws", "eyes", "hooves"], 2);
+  const plain = abilitiesOf(["mouth_fang_1", "sense_lantern_1", "foot_hoof_1"], 2);
   assert.equal(plain.sneak, 0);
   assert.ok(plain.jump >= 1, "legs can hop");
   assert.equal(plain.glide, 0);
-  const sneaky = abilitiesOf(["jaws", "antennae", "pads", "wings"], 2);
+  const sneaky = abilitiesOf(["mouth_fang_1", "sense_hunter_3", "foot_hoof_1", "detail_wings_2"], 2);
   assert.ok(sneaky.sneak >= 2);
   assert.ok(sneaky.glide >= 1);
-  assert.equal(abilitiesOf(["jaws"], 0).jump, 0, "no legs, no jump");
+  assert.equal(abilitiesOf(["mouth_fang_1"], 0).jump, 0, "no legs, no jump");
 });
 
 /** A minimal Storage. */

@@ -47,4 +47,4 @@ export const ICONS = {
   save: svg('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
 };
 /** Section id → icon. */
-export const SECTION_ICON = { mouth: ICONS.mouth, senses: ICONS.senses, limbs: ICONS.limbs, graspers: ICONS.graspers, feet: ICONS.feet, movement: ICONS.movement, offence: ICONS.offence, defence: ICONS.defence, details: ICONS.details };
+export const SECTION_ICON = { mouth: ICONS.mouth, senses: ICONS.senses, limbs: ICONS.limbs, graspers: ICONS.graspers, feet: ICONS.feet, movement: ICONS.movement, weapons: ICONS.offence, offence: ICONS.offence, defence: ICONS.defence, details: ICONS.details };

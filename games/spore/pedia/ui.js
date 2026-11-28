@@ -198,9 +198,9 @@ export function openPedia(o) {
     if (e.kind === "creature" || (e.kind === "species" && (e.record || (scope === "local" && S.resolve(e))))) {
       const rec = e.record || S.resolve(e)?.record;
       if (rec) {
-        const ab = abilitiesOf(creaturePartIds(rec), rec.legs.length, rec.arms?.length || 0);
+        const ab = abilitiesOf(creaturePartIds(rec));
         const mv = movementOf(rec, ab);
-        e.parts = rec.parts.length + rec.legs.length * 2 + (rec.arms?.length || 0) * 2;
+        e.parts = rec.parts.length + (rec.limbs?.length || 0) * 2;
         e.plan = mv.planName;
         add("Body plan", mv.planName + " · " + e.parts + " parts");
         add(
