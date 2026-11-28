@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { getMembraneTexture, getPartMaterial } from "../gfx/materials.js";
 import { spineSamples, vivid } from "../gfx/body.js";
 import { creaturePart, partGeometry } from "./parts.js";
+import { limbGrounded, limbPaired, limbRole } from "./limbs.js";
 import { EYE_SPECS, buildEye } from "./eyes.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -111,6 +112,105 @@ function orient(obj, outward, fallbackUp) {
   obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 }
 
+/**
+ * A limb segment hanging down from y = 0: a smooth taper from r0 to r1 with a gentle muscle swell and
+ * rounded ends, so one segment melts into the next at a knee or elbow without a ball joint between.
+ */
+export function limbBoneGeometry(r0, r1, len, bulge = 0.14) {
+  const pts = [];
+  const cap = Math.min(r1, len * 0.3);
+  pts.push(new THREE.Vector2(0.001, -len - cap * 0.95));
+  for (let i = 1; i <= 3; i++) {
+    const a = (i / 3) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(r1 * Math.sin(a), -len - cap * 0.95 * Math.cos(a)));
+  }
+  const n = 8;
+  for (let i = n - 1; i >= 0; i--) {
+    const t = i / n; // 0 at the top
+    const r = (r0 + (r1 - r0) * t) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (1 - t * 0.4));
+    pts.push(new THREE.Vector2(r, -len * t));
+  }
+  const topCap = r0 * 0.9;
+  for (let i = 1; i <= 3; i++) {
+    const a = (i / 3) * (Math.PI / 2);
+    pts.push(new THREE.Vector2(r0 * Math.cos(a), topCap * Math.sin(a)));
+  }
+  return new THREE.LatheGeometry(pts, 12);
+}
+
+/**
+ * A limb's chain of bones as nested groups, one per segment: group i sits at joint i and turns about z,
+ * so bending a joint carries every bone after it. Bones are thick lathes that melt into each other.
+ * @param {{x:number,y:number,r:number}[]} nodes joints in the limb's own side view (x forward, y up)
+ * @returns {{ root: THREE.Group, joints: THREE.Group[], tip: THREE.Group, segs: {len:number, heading:number}[], base: number[] }}
+ *   root is the attach point (lean it out with rotation.x); tip sits at the far end, where a foot or hand goes
+ */
+export function buildChain(nodes, material, disposables, { side = 1, paired = true } = {}) {
+  const root = new THREE.Group();
+  const segs = [];
+  for (let i = 1; i < nodes.length; i++) {
+    const dx = nodes[i].x - nodes[i - 1].x,
+      dy = nodes[i].y - nodes[i - 1].y;
+    segs.push({ len: Math.hypot(dx, dy), heading: Math.atan2(dx, -dy) });
+  }
+  // The root mass: a rounded shoulder or haunch sunk into the flank so the limb grows out of the body.
+  const r0 = nodes[0].r;
+  const massGeo = new THREE.SphereGeometry(r0 * 1.5, 12, 9);
+  disposables.push(massGeo);
+  const mass = new THREE.Mesh(massGeo, material);
+  mass.scale.set(1, 1.15, 0.9);
+  mass.position.set(0, r0 * 0.1, paired ? -side * r0 * 0.4 : 0);
+  root.add(mass);
+  const joints = [],
+    base = [];
+  let parent = root,
+    prev = 0;
+  segs.forEach((g, i) => {
+    const joint = new THREE.Group();
+    joint.rotation.order = "ZXY"; // bend in the limb's plane first, then lean out of it
+    joint.position.y = i === 0 ? 0 : -segs[i - 1].len;
+    joint.rotation.z = g.heading - prev;
+    base.push(joint.rotation.z);
+    prev = g.heading;
+    const geo = limbBoneGeometry(nodes[i].r, nodes[i + 1].r, g.len, i === 0 ? 0.2 : 0.1);
+    disposables.push(geo);
+    joint.add(new THREE.Mesh(geo, material));
+    parent.add(joint);
+    joints.push(joint);
+    parent = joint;
+  });
+  const tip = new THREE.Group();
+  tip.position.y = -segs.at(-1).len;
+  parent.add(tip);
+  return { root, joints, tip, segs, base };
+}
+
+/** A foot or hand on the end of a limb: hands are modelled along +x from the wrist, so they turn to hang along the bone. */
+export function endMesh(endId, colors, nodes, headingEnd, mirrored) {
+  const def = creaturePart(endId);
+  const mesh = new THREE.Mesh(partGeometry(endId, colors.base), getPartMaterial());
+  if (def?.slot === "hand") mesh.rotation.z = -Math.PI / 2;
+  else mesh.rotation.z = -headingEnd; // a foot sole faces the ground when the limb is at rest
+  const len = nodes.reduce((sum, n, i) => (i ? sum + Math.hypot(n.x - nodes[i - 1].x, n.y - nodes[i - 1].y) : 0), 0);
+  mesh.scale.setScalar(def?.slot === "hand" ? Math.min(1.5, Math.max(0.7, 0.75 + len * 0.25)) : Math.min(1.5, Math.max(0.8, nodes[0].r / 1.02 / 0.1)));
+  if (!mirrored) return mesh;
+  // The far side's end is a true mirror image.
+  const holder = new THREE.Group();
+  holder.scale.z = -1;
+  holder.add(mesh);
+  holder.userData.mesh = mesh;
+  return holder;
+}
+
+/** A limb on its own in its rest pose, for catalogue thumbnails: { object, dispose }. */
+export function buildLimbPreview(limb, color) {
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(vivid(color)).multiplyScalar(0.86), roughness: 0.58 });
+  const disposables = [mat];
+  const chain = buildChain(limb.nodes, mat, disposables, { paired: false });
+  if (limb.end) chain.tip.add(endMesh(limb.end, { base: color }, limb.nodes, chain.segs.at(-1).heading, false));
+  return { object: chain.root, dispose: () => disposables.forEach((d) => d.dispose()) };
+}
+
 /** How long each move's animation lasts, in seconds. Social moves are little performances. */
 export const ABILITY_TIME = { bite: 0.6, strike: 0.6, charge: 0.6, spit: 0.6, sing: 1.5, dance: 1.7, charm: 1.5, pose: 1.4, talk: 1.6, eat: 1.4, dig: 1.2, wave: 1.1 };
 
@@ -149,32 +249,6 @@ export function buildCreatureBody(record, opts = {}) {
   skin.customProgramCacheKey = () => "creature-skin-belly2";
   // Limbs are close to the body's own colour so they read as part of it, a touch darker like shaded skin.
   const limbMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(vivid(colors.base)).multiplyScalar(0.86), roughness: 0.58, emissive: 0x000000 });
-  /**
-   * A limb segment hanging down from y = 0: a smooth taper from r0 to r1 with a gentle muscle swell and
-   * rounded ends, so one segment melts into the next at a knee or elbow without a ball joint between.
-   */
-  const limbBone = (r0, r1, len, bulge = 0.14) => {
-    const pts = [];
-    const cap = Math.min(r1, len * 0.3);
-    pts.push(new THREE.Vector2(0.001, -len - cap * 0.95));
-    for (let i = 1; i <= 3; i++) {
-      const a = (i / 3) * (Math.PI / 2);
-      pts.push(new THREE.Vector2(r1 * Math.sin(a), -len - cap * 0.95 * Math.cos(a)));
-    }
-    const n = 8;
-    for (let i = n - 1; i >= 0; i--) {
-      const t = i / n; // 0 at the top
-      const r = (r0 + (r1 - r0) * t) * (1 + bulge * Math.sin(Math.PI * Math.min(1, t * 1.25)) * (1 - t * 0.4));
-      pts.push(new THREE.Vector2(r, -len * t));
-    }
-    const topCap = r0 * 0.9;
-    for (let i = 1; i <= 3; i++) {
-      const a = (i / 3) * (Math.PI / 2);
-      pts.push(new THREE.Vector2(r0 * Math.cos(a), topCap * Math.sin(a)));
-    }
-    return new THREE.LatheGeometry(pts, 12);
-  };
-
   const root = new THREE.Group(); // placed in the world
   const body = new THREE.Group(); // bobs, leans and plays abilities
   root.add(body);
@@ -182,147 +256,81 @@ export function buildCreatureBody(record, opts = {}) {
   torso.castShadow = false;
   body.add(torso);
 
-  /* Legs. Feet reach a common ground plane; longer legs lift the whole body. */
-  const legPairs = record.legs || [];
-  const hipAngle = 2.15; // lower flank
-  const hips = legPairs.map((l) => ({ l, left: sweep.surface(l.t, hipAngle), right: sweep.surface(l.t, -hipAngle) }));
-  let lift;
-  if (hips.length) lift = Math.max(...hips.map((h) => h.l.length * 0.95 - h.left.point.y));
-  else lift = Math.max(...record.spine.map((n) => n.r * 0.9 - n.y)); // no legs: the belly rests on the ground
-  body.position.y = lift;
+  /*
+   * Limbs: legs, arms, tails and tentacles are all one chain (see limbs.js). A leg that reaches the
+   * ground carries the body, so the body is lifted to the tallest one and shorter legs are stretched
+   * to meet the ground. Whatever a limb ends in decides how it moves: a foot walks, a hand reaches
+   * and performs, nothing at all sways like a tail.
+   */
   const disposables = [sweep.geometry, skin, limbMat];
-  const legs = [];
-  const footId = record.foot || "pads";
-  /*
-   * Three bones (thigh, shin, ankle) with rounded joints, like Spore's limbs. Each pair has a rest
-   * pose set by its bend (knees forward or back); bone lengths are solved so that in the rest pose the
-   * foot lands exactly on the ground. Crouching and jumping layer extra bend on top of the rest pose.
-   */
-  const restPose = (bend, crouch = 0) => ({ u: 0.18 + bend * 0.4 + crouch * 0.35, k: -0.42 - bend * 0.7 - crouch * 0.75, a: 0.24 + bend * 0.3 + crouch * 0.4 });
-  const reachOf = (pose) => 1.05 * Math.cos(pose.u) + Math.cos(pose.u + pose.k) + 0.55 * Math.cos(pose.u + pose.k + pose.a);
-  hips.forEach((h, pair) => {
-    const bend = h.l.bend || 0;
-    const rest = restPose(bend);
-    for (const [side, s] of [
-      [1, h.left],
-      [-1, h.right],
-    ]) {
-      const hipY = s.point.y + lift; // height of the hip above ground
-      const seg = Math.max(0.12, (hipY - 0.04) / reachOf(rest));
-      // Thickness follows the body it hangs from and the length of the limb: a bulky creature gets sturdy legs.
-      const thick = Math.min(0.2, Math.max(0.06, 0.04 + h.l.length * 0.025 + (s.r || 0.4) * 0.11));
-      const bone = (r0, r1, len, bulge) => {
-        const g = limbBone(r0, r1, len, bulge);
-        disposables.push(g);
-        return new THREE.Mesh(g, limbMat);
-      };
-      const hip = new THREE.Group();
-      hip.position.set(s.point.x, s.point.y, s.point.z + side * 0.04);
-      // The haunch: a mass sunk into the flank so the leg grows out of the body instead of being stuck on.
-      const massGeo = new THREE.SphereGeometry(thick * 1.55, 12, 9);
-      disposables.push(massGeo);
-      const mass = new THREE.Mesh(massGeo, limbMat);
-      mass.scale.set(1, 1.2, 0.85);
-      mass.position.set(0, thick * 0.15, -side * thick * 0.55);
-      hip.add(mass);
-      const upper = bone(thick * 1.02, thick * 0.74, seg * 1.08, 0.2);
-      const knee = new THREE.Group();
-      knee.position.y = -seg * 1.05;
-      const lower = bone(thick * 0.72, thick * 0.5, seg * 1.02, 0.1);
-      const ankle = new THREE.Group();
-      ankle.position.y = -seg;
-      const shank = bone(thick * 0.5, thick * 0.42, seg * 0.55, 0.02);
-      const foot = new THREE.Mesh(partGeometry(footId, colors.base), getPartMaterial());
-      foot.position.y = -seg * 0.55;
-      foot.scale.setScalar(Math.min(1.5, Math.max(0.8, thick / 0.1))); // feet that suit the leg
-      ankle.add(shank, foot);
-      lower.add(ankle);
-      knee.add(lower);
-      upper.add(knee);
-      hip.add(upper);
-      hip.rotation.x = side * 0.12;
-      body.add(hip);
-      legs.push({ pair, side, hip, upper, knee, ankle, foot, seg, bend, phase: pair * Math.PI * 0.5 + (side > 0 ? 0 : Math.PI) });
-    }
+  const sides = (l) => (limbPaired(l) ? [1, -1] : [0]);
+  const attachOf = (l, side) => {
+    if (l.t <= 0.03 && !limbPaired(l)) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), normal: sweep.tail.tan.clone().negate(), r: sweep.tail.r };
+    if (l.t >= 0.97 && !limbPaired(l)) return { point: sweep.head.p.clone().addScaledVector(sweep.head.tan, sweep.head.r * 0.75), normal: sweep.head.tan.clone(), r: sweep.head.r };
+    const s = sweep.surface(l.t, side * l.angle);
+    return { point: s.point.addScaledVector(s.normal, -l.nodes[0].r * 0.4), normal: s.normal, r: s.r };
+  };
+  const limbRigs = [];
+  (record.limbs || []).forEach((l, index) => {
+    for (const side of sides(l)) limbRigs.push({ l, index, side, at: attachOf(l, side), role: limbRole(l), grounded: limbGrounded(l) });
   });
+  // Body height: the tallest grounded leg sets it. With none, the belly rests on the ground.
+  const drop = (rig) => -rig.l.nodes.at(-1).y * Math.cos(rig.l.splay);
+  const grounded = limbRigs.filter((r) => r.grounded);
+  let lift;
+  if (grounded.length) lift = Math.max(...grounded.map((r) => drop(r) + 0.04 - r.at.point.y));
+  else lift = Math.max(...record.spine.map((n) => n.r * 0.9 - n.y));
+  body.position.y = lift;
+  const walkers = [],
+    reachers = [],
+    swayers = [],
+    endMeshes = [];
+  for (const rig of limbRigs) {
+    let nodes = rig.l.nodes;
+    if (rig.grounded) {
+      // Every foot reaches the ground, however tall the body stands.
+      const k = (lift + rig.at.point.y - 0.04) / (drop(rig) || 1);
+      nodes = nodes.map((n) => ({ ...n, y: n.y * k }));
+    }
+    const chain = buildChain(nodes, limbMat, disposables, { side: rig.side, paired: rig.side !== 0 });
+    chain.root.position.copy(rig.at.point);
+    chain.root.rotation.x = -rig.side * rig.l.splay;
+    if (rig.l.end) {
+      const mirrored = rig.side < 0;
+      const em = endMesh(rig.l.end, colors, nodes, chain.segs.at(-1).heading, mirrored);
+      chain.tip.add(em);
+      endMeshes.push(em.userData.mesh || em);
+      rig.end = em.userData.mesh || em;
+    }
+    body.add(chain.root);
+    Object.assign(rig, { chain, nodes, phase: rig.index * 0.6 + (rig.side > 0 ? Math.PI : 0), walkPhase: rig.index * Math.PI * 0.5 + (rig.side > 0 ? 0 : Math.PI), splay: rig.l.splay });
+    (rig.grounded ? walkers : rig.role === "tail" ? swayers : reachers).push(rig);
+  }
   // Long-legged bodies stride slower and swing less; short-legged ones patter quickly (so legs never over-reach).
-  const avgSeg = legs.length ? legs.reduce((sum, l) => sum + l.seg, 0) / legs.length : 0.6;
+  const avgSeg = walkers.length ? walkers.reduce((sum, r) => sum + drop(r) / 2.3, 0) / walkers.length : 0.6;
   const strideK = Math.min(1.35, Math.max(0.6, Math.sqrt(0.6 / Math.max(0.15, avgSeg))));
+  /** How each joint folds in a crouch: the hip tips forward, the knee folds back, the ankle forward again. */
+  const foldOf = (j) => (j === 0 ? 0.35 : j % 2 === 1 ? -0.75 : 0.4);
+  const reachWith = (rig, crouch) => {
+    let fold = 0,
+      y = 0;
+    rig.chain.segs.forEach((g, j) => {
+      fold += foldOf(j);
+      y += g.len * Math.cos(g.heading + crouch * fold);
+    });
+    return y;
+  };
   // How far the body drops in a full crouch, so the feet stay planted.
-  const crouchDrop = legs.length ? legs.reduce((sum, l) => sum + l.seg * (reachOf(restPose(l.bend)) - reachOf(restPose(l.bend, 1))), 0) / legs.length : 0;
+  const crouchDrop = walkers.length ? walkers.reduce((sum, r) => sum + (reachWith(r, 0) - reachWith(r, 1)), 0) / walkers.length : 0;
 
-  /*
-   * Arms: the same three-bone chain as a leg (upper arm, forearm, wrist) hung from a shoulder on the
-   * flank, with the arm pair's hand (a grasper, or a foot) on the end. bend raises the arm and folds
-   * the elbow. Arms are free: they never take the body's weight.
-   */
-  const arms = [];
-  const handMeshes = [];
-  const armRest = (bend) => ({ u: 0.3 + bend * 0.45, k: 0.95 + bend * 0.55, a: 0.15 + bend * 0.15, splay: 0.32 });
-  (record.arms || []).forEach((a, pair) => {
-    for (const side of [1, -1]) {
-      const s = sweep.surface(a.t, side * a.angle);
-      const len = a.length;
-      const thick = Math.min(0.14, Math.max(0.045, 0.035 + len * 0.022 + (s.r || 0.4) * 0.07));
-      const bone = (r0, r1, l, bulge) => {
-        const g = limbBone(r0, r1, l, bulge);
-        disposables.push(g);
-        return new THREE.Mesh(g, limbMat);
-      };
-      const shoulder = new THREE.Group();
-      shoulder.position.copy(s.point).addScaledVector(s.normal, -thick * 0.4);
-      // A rounded shoulder that merges into the chest.
-      const shoulderGeo = new THREE.SphereGeometry(thick * 1.4, 12, 9);
-      disposables.push(shoulderGeo);
-      const shoulderMass = new THREE.Mesh(shoulderGeo, limbMat);
-      shoulderMass.scale.set(1, 1.1, 0.9);
-      shoulder.add(shoulderMass);
-      const upper = bone(thick * 1.02, thick * 0.78, len * 0.52, 0.18);
-      const elbow = new THREE.Group();
-      elbow.position.y = -len * 0.5;
-      const fore = bone(thick * 0.76, thick * 0.56, len * 0.44, 0.1);
-      const wrist = new THREE.Group();
-      wrist.position.y = -len * 0.42;
-      let hand = null;
-      if (a.hand) {
-        const def = creaturePart(a.hand);
-        hand = new THREE.Mesh(partGeometry(a.hand, colors.base), getPartMaterial());
-        // Hands are modelled along +x from the wrist, palm down: turn them to hang along the arm.
-        // A foot on an arm is worn like a foot, sole toward the ground at rest.
-        if (def?.slot === "hand") hand.rotation.z = -Math.PI / 2;
-        else {
-          // Undo the arm's rest angles so the sole faces the ground, like a forefoot.
-          const r = armRest(a.bend || 0);
-          hand.rotation.z = -(r.u + r.k + r.a);
-          hand.position.y = -thick * 0.4;
-        }
-        hand.scale.setScalar(0.75 + len * 0.25);
-        if (side < 0) {
-          // The far side's hand is a true mirror image.
-          const holder = new THREE.Group();
-          holder.scale.z = -1;
-          holder.add(hand);
-          wrist.add(holder);
-        } else wrist.add(hand);
-        handMeshes.push(hand);
-      }
-      fore.add(wrist);
-      elbow.add(fore);
-      upper.add(elbow);
-      shoulder.add(upper);
-      body.add(shoulder);
-      arms.push({ pair, side, shoulder, upper, elbow, fore, wrist, hand, bend: a.bend || 0, phase: pair * 0.6 + (side > 0 ? Math.PI : 0) });
-    }
-  });
-  /** Pose every arm: walking swing, a pose for each ability, and the rest pose from the design. */
+  /** Pose every reaching limb: walking swing, a pose for each ability, on top of the shape it was designed in. */
   function poseArms(moving, k, held, swell, ability) {
-    for (const arm of arms) {
-      const rest = armRest(arm.bend);
-      let u = rest.u + Math.sin(anim.phase + arm.phase) * 0.4 * moving,
-        kk = rest.k,
-        w = rest.a,
-        splay = rest.splay;
-      const s = arm.side;
+    for (const arm of reachers) {
+      let u = Math.sin(anim.phase + arm.phase) * 0.4 * moving,
+        kk = 0,
+        w = 0,
+        splay = 0;
+      const s = arm.side || 1;
       if (ability === "strike") {
         // Wind up, then a raking slash forward and down.
         const swing = k < 0.35 ? -k / 0.35 : Math.sin(((k - 0.35) / 0.65) * Math.PI);
@@ -371,10 +379,24 @@ export function buildCreatureBody(record, opts = {}) {
       // While sneaking the arms stay drawn in; in the air they spread for balance.
       u -= anim.crouch * 0.25;
       splay += anim.airK * 0.5;
-      arm.upper.rotation.z = u;
-      arm.elbow.rotation.z = kk;
-      arm.wrist.rotation.z = w;
-      arm.shoulder.rotation.x = -s * splay;
+      const js = arm.chain.joints,
+        n = js.length;
+      js.forEach((j, i) => {
+        // The shoulder swings, the elbow folds, the wrist turns; any joints between follow the elbow.
+        const d = i === 0 ? u : i === n - 1 && n > 2 ? w : i === 1 ? kk : kk * 0.5;
+        j.rotation.z = arm.chain.base[i] + d;
+      });
+      arm.chain.root.rotation.x = -arm.side * (arm.splay + splay);
+    }
+  }
+  /** Tails and tentacles sway, a little more when moving, each joint a beat behind the one before. */
+  function poseSway(moving) {
+    for (const t of swayers) {
+      const amp = 0.14 + 0.16 * moving;
+      t.chain.joints.forEach((j, i) => {
+        j.rotation.x = Math.sin(anim.t * (1.7 + moving * 2.2) - i * 0.75 + t.phase) * amp * (0.6 + i * 0.25);
+        j.rotation.z = t.chain.base[i] + Math.sin(anim.t * 1.3 - i * 0.6 + t.phase) * 0.05 * (1 + i * 0.3);
+      });
     }
   }
 
@@ -458,7 +480,7 @@ export function buildCreatureBody(record, opts = {}) {
   /** Where a part sits and which way it faces. Near the head tip parts face forward, near the tail backward. */
   const mount = (def, t, angle) => {
     if (def.slot === "mouth" && t >= 0.97) return { point: sweep.head.p.clone().addScaledVector(sweep.head.tan, sweep.head.r * 0.75), out: sweep.head.tan.clone(), tip: true };
-    if (def.slot === "tail" && t <= 0.03) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), out: sweep.tail.tan.clone().negate(), tip: true };
+    if (def.slot !== "mouth" && t <= 0.03 && Math.abs(angle) < 0.7) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), out: sweep.tail.tan.clone().negate(), tip: true };
     const s = sweep.surface(t, angle);
     const out = s.normal.clone();
     if (def.slot === "eye" || def.slot === "mouth") out.addScaledVector(s.tan, def.slot === "eye" ? 0.8 : 1.2);
@@ -532,7 +554,7 @@ export function buildCreatureBody(record, opts = {}) {
     radius: Math.max(sweep.maxR, length / 2),
     /** Mouth position in the creature's local frame, for eating and biting. */
     mouthLocal: mouth,
-    legCount: legs.length,
+    legCount: walkers.length,
     /** For the editor: the torso and part meshes to hit-test, and the surface lookup (body-local). */
     torso,
     partMeshes,
@@ -556,19 +578,23 @@ export function buildCreatureBody(record, opts = {}) {
       const moving = inAir ? 0 : Math.max(Math.min(1, speed / 3), dancing);
       // Sneaking creatures take shorter, slower steps.
       anim.phase += dt * (((2.5 + speed * 2.2) * (1 - anim.crouch * 0.35)) / strideK + dancing * 9);
-      if (anim.lod > 0)
-        legs.forEach((leg) => {
-          const s = Math.sin(anim.phase + leg.phase);
-          const lift = Math.max(0, Math.cos(anim.phase + leg.phase));
-          const rest = restPose(leg.bend, anim.crouch);
-          // In the air the legs tuck up (jump) or trail behind (glide).
-          const tuck = anim.airK * (anim.air === "glide" ? -0.9 : 0.6);
+      if (anim.lod > 0) {
+        const tuckK = anim.airK * (anim.air === "glide" ? -0.9 : 0.6);
+        walkers.forEach((leg) => {
+          const s = Math.sin(anim.phase + leg.walkPhase);
+          const lift = Math.max(0, Math.cos(anim.phase + leg.walkPhase));
           const swing = 0.55 * strideK;
-          leg.upper.rotation.z = s * swing * moving + rest.u + tuck;
-          // The knee folds as the foot comes forward and the ankle follows through, so the foot lifts clear.
-          leg.knee.rotation.z = -lift * 0.9 * strideK * moving + rest.k - anim.airK * 0.5;
-          leg.ankle.rotation.z = lift * 0.5 * moving + rest.a - s * 0.12 * moving;
+          leg.chain.joints.forEach((j, i) => {
+            // The hip swings; the knee folds as the foot comes forward and the ankle follows through, so the foot lifts clear.
+            let d = anim.crouch * foldOf(i);
+            if (i === 0) d += s * swing * moving + tuckK;
+            else if (i === 1) d += -lift * 0.9 * strideK * moving - anim.airK * 0.5;
+            else d += (i % 2 ? -1 : 1) * (lift * 0.5 * moving) - (i === 2 ? s * 0.12 * moving : 0);
+            j.rotation.z = leg.chain.base[i] + d;
+          });
         });
+        poseSway(moving);
+      }
       // Gliders spread and beat their wings.
       if (anim.lod > 0)
         partMeshes.forEach((m) => {
@@ -683,10 +709,10 @@ export function buildCreatureBody(record, opts = {}) {
     },
     /** The near-side hand (or wrist), for holding things; null with no arms. */
     handAnchor() {
-      const arm = arms.find((a) => a.side > 0);
-      return arm ? arm.wrist : null;
+      const arm = limbRigs.find((r) => r.role === "arm" && r.side >= 0);
+      return arm ? arm.chain.tip : null;
     },
-    armCount: (record.arms || []).length,
+    armCount: limbRigs.filter((r) => r.role === "arm" && r.side >= 0).length,
     /** Sneaking pose: 0 standing, 1 full crouch. Eases in over a few frames. */
     /** Asleep: eyes shut and the body settles low. Pass false to wake. */
     setSleep(on) {
@@ -724,21 +750,16 @@ export function buildCreatureBody(record, opts = {}) {
         m.userData.solidMat ||= m.material;
         m.material = on ? ghostOf(m.userData.solidMat) : m.userData.solidMat;
       });
-      legs.forEach((l) => (l.foot.material = partMat));
-      handMeshes.forEach((h) => (h.material = partMat));
+      endMeshes.forEach((m) => (m.material = partMat));
     },
     /**
-     * World positions of every limb joint (for the editor's joint handles).
-     * @returns {{kind:"leg"|"arm", pair:number, side:number, hip:THREE.Vector3, knee:THREE.Vector3, foot:THREE.Vector3}[]}
+     * World positions of every limb's joints (for the editor's handles): one entry per side of every limb.
+     * @returns {{limb:number, side:number, role:string, nodes:THREE.Vector3[]}[]} nodes run from the root out to the tip
      */
     joints() {
       root.updateMatrixWorld(true);
       const at = (o) => o.getWorldPosition(new THREE.Vector3());
-      return [
-        ...legs.map((l) => ({ kind: "leg", pair: l.pair, side: l.side, hip: at(l.hip), knee: at(l.knee), foot: at(l.foot) })),
-        // For arms: hip = shoulder, knee = elbow, foot = the hand's end.
-        ...arms.map((a) => ({ kind: "arm", pair: a.pair, side: a.side, hip: at(a.shoulder), knee: at(a.elbow), foot: at(a.hand || a.wrist) })),
-      ];
+      return limbRigs.map((r) => ({ limb: r.index, side: r.side, role: r.role, nodes: [at(r.chain.joints[0]), ...r.chain.joints.slice(1).map(at), at(r.chain.tip)] }));
     },
     /** 0 = far: hide small parts and freeze legs. */
     setLOD(level) {

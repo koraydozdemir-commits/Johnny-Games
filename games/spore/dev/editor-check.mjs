@@ -68,7 +68,7 @@ async function newPage(size, keepStorage = null) {
   page.on("pageerror", (e) => errors.push(String(e.message || e)));
   await page.route("https://cdn.jsdelivr.net/**", (r) => {
     const addon = r.request().url().split("three@0.160.0/")[1];
-    r.fulfill({ path: addon?.startsWith("examples/") ? join(dirname(THREE), "../..", addon) : THREE, contentType: "text/javascript" });
+    r.fulfill({ path: addon?.startsWith("examples/") ? join(dirname(THREE), "..", addon) : THREE, contentType: "text/javascript" });
   });
   await page.route(/r2\.dev/, (r) => r.fulfill({ status: 404, body: "" }));
   const cdp = await ctx.newCDPSession(page);
@@ -142,6 +142,7 @@ async function openCreature(page) {
     S.closeStartScreen();
     document.querySelector("#intro").style.display = "none";
     S.startCreatureStage(false, false);
+    if (S.creatureStage?.debug?.P) S.creatureStage.debug.P.dna = 200;
   });
   await waitFor(page, () => !!window.__spore.creatureEditor);
   await sleep(1200);
@@ -164,11 +165,10 @@ for (const [label, size] of Object.entries(SIZES)) {
   const { ctx, page, errors, cdp } = await newPage(size);
   await openCreature(page);
 
-  // First-time tips, dismissed for good.
+  // No walkthrough pops up by itself; Help > Show tips still opens it.
   await sleep(400);
-  check("first-time tips appear", (await page.$(".edTips")) !== null);
-  await tap(page, size, '.edTips [data-a="off"]');
-  check("tips can be turned off for good", (await page.$(".edTips")) === null && (await page.evaluate(() => JSON.parse(localStorage.getItem("johnny-spore-editor-tips") || "{}").off === 1)));
+  check("no tutorial pops up on its own", (await page.$(".edTips")) === null);
+  await page.evaluate(() => localStorage.setItem("johnny-spore-editor-tips", JSON.stringify({ off: 1 })));
 
   // Layout: nothing off screen, no overlaps, big enough targets, phone inputs that don't zoom iOS.
   const offscreen = await page.$$eval(".edRoot .edTop button, .edRoot .edModes button, .edRoot .edViewTools button", (els) => els.filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1 || e.getBoundingClientRect().bottom > innerHeight + 1)).map((e) => e.id || e.textContent.trim()));
@@ -294,7 +294,7 @@ for (const [label, size] of Object.entries(SIZES)) {
   // Save.
   await tap(page, size, "#ceDone");
   await sleep(300);
-  const saved = await page.evaluate(() => ({ open: !!document.querySelector(".crEditor"), parts: window.__spore.creatureStage?.debug?.P?.record?.parts?.length, draft: localStorage.getItem("johnny-spore-editor-draft:creature") }));
+  const saved = await page.evaluate(() => ({ open: !!document.querySelector(".crEditor"), parts: window.__spore.creatureStage?.debug?.P?.record?.parts?.length, title: document.querySelector("#ceDone")?.title, draft: localStorage.getItem("johnny-spore-editor-draft:creature") }));
   check("Save closes the editor and the creature carries the design", !saved.open && saved.parts === JSON.parse(drafted).parts.length, JSON.stringify(saved));
   check("saving clears the draft", saved.draft === null);
 

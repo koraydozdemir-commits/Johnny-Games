@@ -222,9 +222,9 @@ export function faunaSpecies(asset) {
   if (p.foot) record.foot = p.foot;
   for (const [id, t, angle] of p.add || []) {
     if (record.parts.some((x) => x.id === id)) continue;
-    // A creature has one mouth (and one tail): an added one replaces what it had.
+    // A creature has one mouth: an added one replaces what it had.
     const slot = creaturePart(id)?.slot;
-    if (slot === "mouth" || slot === "tail") record.parts = record.parts.filter((x) => creaturePart(x.id)?.slot !== slot);
+    if (slot === "mouth") record.parts = record.parts.filter((x) => creaturePart(x.id)?.slot !== slot);
     record.parts.push({ id, t, angle, scale: 1 });
   }
   return { ...sp, id: "lib_" + asset.id, name: asset.name, record: validateCreature(record), libraryId: asset.id, habitat: p.habitat, archetype: p.archetype, sizeScale: p.scale };

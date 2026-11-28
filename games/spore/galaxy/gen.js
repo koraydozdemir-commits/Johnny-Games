@@ -9,6 +9,8 @@
  * herbivores set its predators. Gravity changes how its creatures are built (squat legs, or long ones).
  */
 import { generateSpecies } from "../creature/species.js";
+import { scaleNodes } from "../creature/limbs.js";
+import { creaturePart } from "../creature/parts.js";
 import { hashSeed, makeName, rng32, roman } from "./names.js";
 
 export const GALAXY_VERSION = 1;
@@ -375,8 +377,9 @@ const LANDMARKS = {
 function adapt(record, planet, r) {
   const pal = BIOME[planet.type]?.palette;
   if (pal && r() < 0.8) record.colors = { base: pal[0], pattern: pal[1], accent: pal[2] };
-  if (planet.gravity > 1.4) record.legs = record.legs.map((l) => ({ ...l, length: Math.max(0.6, l.length * 0.75) }));
-  else if (planet.gravity < 0.6) record.legs = record.legs.map((l) => ({ ...l, length: Math.min(1.8, l.length * 1.3) }));
+  // Heavy worlds squat legs; light ones stretch them.
+  const k = planet.gravity > 1.4 ? 0.75 : planet.gravity < 0.6 ? 1.3 : 1;
+  if (k !== 1) record.limbs = (record.limbs || []).map((l) => (l.end && creaturePart(l.end)?.slot === "foot" ? { ...l, nodes: scaleNodes(l.nodes, k) } : l));
   return record;
 }
 

@@ -5,11 +5,9 @@
  *   format, version, name,
  *   colors: { base, belly, pattern, accent }, pattern,
  *   spine: [{ x, y, r }]   tail to head, side profile (x forward, y up), radius per vertebra
- *   legs:  [{ t, length, bend }] one mirrored pair per entry, t = 0 tail .. 1 head,
- *          bend -1..1 pushes the knee forward or back
- *   foot:  part id used on every leg
- *   arms:  [{ t, angle, length, bend, hand }] one mirrored pair per entry, jointed like legs (shoulder,
- *          elbow, wrist); angle around the body as for parts; hand = a grasper or foot part id, or null
+ *   limbs: [{ t, angle, splay, nodes: [{ x, y, r }], end }] legs, arms, tails and tentacles are all the same
+ *          thing: a jointed chain (see limbs.js) that ends in a foot, a hand or nothing. One mirrored pair per
+ *          entry (a single limb when it sits on the top or belly line).
  *   parts: [{ id, t, angle, scale, roll, solo? }] angle around the body: 0 top, +-PI/2 flanks, PI belly;
  *          off-midline parts mirror (a twin on the other flank) unless solo is true (one-sided, for
  *          asymmetric designs; the twin is only a look, so abilities are the same either way).
@@ -17,17 +15,15 @@
  * }
  * Pure data: no THREE, no DOM.
  */
-import { LEGACY_ARM_HANDS, STARTER_CREATURE_PARTS, creaturePart, fitsArm } from "./parts.js";
+import { LEGACY_ARM_HANDS, STARTER_CREATURE_PARTS, creaturePart, modernPartId } from "./parts.js";
+import { ARM_ANGLE_DEFAULT, LEG_ANGLE, LIMB, armNodes, legNodes, limbGrounded, limbRole, validateLimb } from "./limbs.js";
 
 export const CREATURE_FORMAT = "johnny-spore-creature";
 export const CREATURE_VERSION = 1;
 export const CREATURE_SAVE_KEY = "johnny-spore-creature-stage";
 /** Parts a creature can carry at a brain level: a growing budget (8 at first, the full 14 by brain 4). */
 export const partsLimit = (brain) => Math.min(14, 6 + 2 * Math.max(1, brain || 1));
-export const LIMITS = { minNodes: 3, maxNodes: 8, minR: 0.18, maxR: 0.95, maxLegPairs: 3, maxArmPairs: 2, maxParts: 14, minLeg: 0.5, maxLeg: 2.2, minArm: 0.5, maxArm: 1.8 };
-/** Arms sit on the flanks, never on the spine itself (they come in mirrored pairs). */
-export const ARM_ANGLE = { min: 0.55, max: 2.5 };
-
+export const LIMITS = { minNodes: 3, maxNodes: 8, minR: 0.18, maxR: 0.95, maxLimbs: LIMB.maxLimbs, maxLimbNodes: LIMB.maxNodes, maxParts: 14 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 /** Blend two 0xRRGGBB colours. */
@@ -58,12 +54,13 @@ export function creatureFromCell(cell, name) {
   }
   const diet = cell?.diet === "meat" ? "meat" : cell?.diet === "omni" ? "omni" : "plant";
   const [mouth, eyes, foot] = STARTER_CREATURE_PARTS[diet];
+  const leg = (t) => ({ t, angle: LEG_ANGLE, splay: -0.12, nodes: legNodes(1.1, 0), end: foot });
   const hadSpikes = (cell?.parts || []).some((p) => p.id === "spike");
   const parts = [
     { id: mouth, t: 1, angle: 0 },
     { id: eyes, t: 0.92, angle: 0.62 },
   ];
-  if (hadSpikes && creaturePart("spines")) parts.push({ id: "spines", t: 0.5, angle: 0 });
+  if (hadSpikes) parts.push({ id: "weapon_spines_1", t: 0.5, angle: 0 });
   return validateCreature({
     format: CREATURE_FORMAT,
     version: CREATURE_VERSION,
@@ -71,11 +68,7 @@ export function creatureFromCell(cell, name) {
     colors: { ...(cell?.colors || { base: 0x3be0d8, pattern: 0x9df6ee, accent: 0xffedbc }) },
     pattern: cell?.body?.pattern || "speckle",
     spine,
-    legs: [
-      { t: 0.3, length: 1.1 },
-      { t: 0.72, length: 1.1 },
-    ],
-    foot,
+    limbs: [leg(0.3), leg(0.72)],
     parts,
   });
 }
@@ -93,20 +86,36 @@ export function validateCreature(raw) {
   r.spine = (Array.isArray(r.spine) ? r.spine : []).filter((n) => Number.isFinite(n?.x)).sort((a, b) => a.x - b.x);
   while (r.spine.length < LIMITS.minNodes) r.spine.push({ x: (r.spine.at(-1)?.x ?? -1) + 1, y: 0, r: 0.45 });
   r.spine = r.spine.slice(0, LIMITS.maxNodes).map((n) => ({ x: clamp(n.x, -3, 3), y: clamp(n.y || 0, -1, 1.5), r: clamp(n.r || 0.4, LIMITS.minR, LIMITS.maxR) }));
-  r.legs = (Array.isArray(r.legs) ? r.legs : []).slice(0, LIMITS.maxLegPairs).map((l) => ({ t: clamp(num(l.t, 0.5), 0.05, 0.95), length: clamp(num(l.length, 1), LIMITS.minLeg, LIMITS.maxLeg), bend: clamp(num(l.bend, 0), -1, 1) }));
-  r.foot = creaturePart(r.foot)?.slot === "foot" ? r.foot : "pads";
-  // Older saves kept arms as single flank parts: each becomes an arm pair holding the same hand.
+  // Older records kept legs (one foot for all) and arms (a hand each) apart: both become limbs.
   const oldParts = Array.isArray(r.parts) ? r.parts : [];
   const legacyArms = oldParts
     .filter((p) => p && LEGACY_ARM_HANDS[p.id])
     .map((p) => ({ t: p.t, angle: p.angle, length: 0.9 * clamp(num(p.scale, 1), 0.6, 1.6), bend: p.bend, hand: LEGACY_ARM_HANDS[p.id] }));
-  r.arms = [...(Array.isArray(r.arms) ? r.arms : []), ...legacyArms].slice(0, LIMITS.maxArmPairs).map((a) => ({
-    t: clamp(num(a?.t, 0.7), 0.05, 0.95),
-    angle: clamp(Math.abs(num(a?.angle, 1.4)), ARM_ANGLE.min, ARM_ANGLE.max),
-    length: clamp(num(a?.length, 1), LIMITS.minArm, LIMITS.maxArm),
-    bend: clamp(num(a?.bend, 0), -1, 1),
-    hand: a?.hand === null ? null : fitsArm(a?.hand) ? a.hand : "paw",
-  }));
+  if (!Array.isArray(r.limbs)) {
+    const foot = creaturePart(r.foot)?.slot === "foot" ? modernPartId(r.foot) : STARTER_CREATURE_PARTS.omni[2];
+    const legs = (Array.isArray(r.legs) ? r.legs : []).slice(0, 3).map((l) => ({
+      t: l.t,
+      angle: LEG_ANGLE,
+      splay: -0.12,
+      nodes: legNodes(clamp(num(l.length, 1), 0.5, 2.2), clamp(num(l.bend, 0), -1, 1)),
+      end: foot,
+    }));
+    const arms = [...(Array.isArray(r.arms) ? r.arms : []), ...legacyArms].slice(0, 2).map((a) => {
+      const len = clamp(num(a?.length, 1), 0.5, 1.8);
+      return {
+        t: a?.t,
+        angle: clamp(Math.abs(num(a?.angle, ARM_ANGLE_DEFAULT)), 0.55, 2.5),
+        splay: 0.32,
+        nodes: armNodes(len, clamp(num(a?.bend, 0), -1, 1)),
+        end: a?.hand === null ? null : creaturePart(a?.hand)?.slot === "hand" || creaturePart(a?.hand)?.slot === "foot" ? modernPartId(a.hand) : "hand_nimble_1",
+      };
+    });
+    r.limbs = [...legs, ...arms];
+  }
+  r.limbs = r.limbs.slice(0, LIMB.maxLimbs).map(validateLimb);
+  delete r.legs;
+  delete r.arms;
+  delete r.foot;
   const seenMouth = { v: false };
   r.parts = oldParts
     .filter((p) => p && !LEGACY_ARM_HANDS[p.id] && creaturePart(p.id) && !["foot", "hand"].includes(creaturePart(p.id).slot))
@@ -119,7 +128,7 @@ export function validateCreature(raw) {
     // Eyes left at the old default spot (behind the head's bulge) move to the new one, up front.
     .map((p) => (creaturePart(p.id).slot === "eye" && p.t === 0.86 && p.angle === 0.75 ? { ...p, t: 0.92, angle: 0.62 } : p))
     .map((p) => ({
-      id: p.id,
+      id: modernPartId(p.id),
       t: clamp(num(p.t, 0.5), 0, 1),
       angle: clamp(num(p.angle, 0), -Math.PI, Math.PI),
       scale: clamp(num(p.scale, 1), 0.6, 1.6),
@@ -129,10 +138,15 @@ export function validateCreature(raw) {
   return r;
 }
 
-/** Part ids in use (foot counted once, each arm pair's hand once), for ability totals and costs. */
-export const creaturePartIds = (r) => [...r.parts.map((p) => p.id), r.foot, ...(r.arms || []).map((a) => a.hand).filter(Boolean)];
-/** Abilities of a whole design: its parts, legs and arms. */
-export const armPairsOf = (r) => (r.arms || []).length;
+/** Part ids in use: the parts and what every limb ends in, for ability totals and costs. */
+export const creaturePartIds = (r) => [...r.parts.map((p) => p.id), ...new Set((r.limbs || []).map((l) => l.end).filter(Boolean))];
+export const limbsOf = (r) => r.limbs || [];
+/** Limbs that end in a foot (legs), in a hand (arms) and in nothing (tails, tentacles). */
+export const legsOf = (r) => limbsOf(r).filter((l) => limbRole(l) === "leg");
+export const armsOf = (r) => limbsOf(r).filter((l) => limbRole(l) === "arm");
+export const tailsOf = (r) => limbsOf(r).filter((l) => limbRole(l) === "tail");
+/** Legs that reach the ground and carry the body: how many pairs, for movement and the jump. */
+export const walkersOf = (r) => limbsOf(r).filter(limbGrounded);
 
 export const creatureToJson = (r) => JSON.stringify(validateCreature(r));
 export function creatureFromJson(text) {

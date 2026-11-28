@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { buildCreatureBody } from "../creature/body3d.js";
 import { createEmotes } from "../creature/emotes.js";
-import { validateCreature } from "../creature/format.js";
+import { armsOf, creaturePartIds, validateCreature } from "../creature/format.js";
 import { abilitiesOf, dietOfParts } from "../creature/parts.js";
 import { RELATION_INFO } from "../creature/relations.js";
 import { generateSpecies } from "../creature/species.js";
@@ -1586,13 +1586,9 @@ export function createTribeStage(o) {
   const style = speciesStyle({
     diet,
     dims: { length: chiefBody?.length || 3, height: chiefBody?.height || 1.6 },
-    arms: (record.arms || []).length,
+    arms: armsOf(record).length,
     parts: record.parts.map((p) => p.id),
-    abilities: abilitiesOf(
-      record.parts.map((p) => p.id),
-      (record.legs || []).length,
-      (record.arms || []).length,
-    ),
+    abilities: abilitiesOf(creaturePartIds(record)),
     colors: record.colors,
     legacy: legacy.lines.map((l) => l.name),
   });

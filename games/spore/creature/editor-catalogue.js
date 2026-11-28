@@ -5,7 +5,7 @@
  */
 import { ABILITY_INFO, STAT_INFO, creaturePart } from "./parts.js";
 import { ICONS } from "./editor-icons.js";
-import { DIET_NAME, SPECIALS, TIER_NAME, compareMouths, isMouth, mouthDiet, mouthRows, mouthStats, requirementsOf, rowText } from "./mouths.js";
+import { DIET_NAME, SPECIALS, compareMouths, isMouth, mouthDiet, mouthRows, mouthStats, rowText } from "./mouths.js";
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -13,17 +13,19 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", 
 export const shownName = (def, { unlocked, seen }) => (unlocked || seen ? def.name : "Undiscovered " + (def.slot === "mouth" ? "mouth" : "part"));
 const abilityName = (k) => ABILITY_INFO[k]?.name || STAT_INFO[k]?.name || k;
 
-/** One thumbnail in the grid. The name lives in the detail card, not on the tile. */
+/**
+ * One thumbnail in the grid. The name lives in the detail card, not on the tile. A part you do not have
+ * is an empty slot: no picture, no name, nothing to say it is there.
+ */
 export function tileHtml(def, s) {
+  if (!s.unlocked) return '<span class="cePart empty" aria-hidden="true"></span>';
   const name = shownName(def, s);
-  const state = s.unlocked ? (s.inUse ? "equipped" : "available") : "locked";
+  const state = s.inUse ? "equipped" : "available";
   const diet = isMouth(def.id) ? mouthDiet(def.id) : null;
-  const label = `${name}${diet ? ", " + DIET_NAME[diet] : ""}, ${state}${s.unlocked && def.cost ? ", " + def.cost + " DNA" : ""}`;
-  const tier = isMouth(def.id) ? mouthStats(def.id).tier : 0;
-  return `<button class="cePart ${s.unlocked ? "" : "locked"} ${s.inUse ? "inUse" : ""} ${s.focused ? "focused" : ""}" data-part="${def.id}" ${diet ? `data-diet="${diet}"` : ""} aria-pressed="${!!s.focused}" aria-label="${esc(label)}" title="${esc(name)}">
+  const label = `${name}${diet ? ", " + DIET_NAME[diet] : ""}, ${state}${def.cost ? ", " + def.cost + " DNA" : ""}`;
+  return `<button class="cePart ${s.inUse ? "inUse" : ""} ${s.focused ? "focused" : ""}" data-part="${def.id}" ${diet ? `data-diet="${diet}"` : ""} aria-pressed="${!!s.focused}" aria-label="${esc(label)}" title="${esc(name)}">
     <span class="thumb">${s.thumb ? `<img src="${s.thumb}" alt="" draggable="false">` : ""}</span>
-    ${isMouth(def.id) && tier > 0 ? `<span class="tier" aria-hidden="true">${"<i></i>".repeat(tier)}</span>` : ""}
-    ${s.unlocked ? (s.inUse ? `<span class="badge on" aria-hidden="true">${ICONS.check}</span>` : "") : `<span class="badge lk" aria-hidden="true">${ICONS.lock}</span>`}
+    ${s.inUse ? `<span class="badge on" aria-hidden="true">${ICONS.check}</span>` : ""}
   </button>`;
 }
 
@@ -54,7 +56,7 @@ export function infoHtml(def, c) {
   const name = shownName(def, c);
   const mouth = isMouth(def.id) ? mouthStats(def.id) : null;
   const tags = [];
-  if (mouth) tags.push(`<span class="ceTag diet-${mouthDiet(def.id)}">${DIET_NAME[mouthDiet(def.id)]}</span>`, `<span class="ceTag">${TIER_NAME[mouth.tier]}</span>`);
+  if (mouth) tags.push(`<span class="ceTag diet-${mouthDiet(def.id)}">${DIET_NAME[mouthDiet(def.id)]}</span>`);
   if (!c.unlocked) tags.push(`<span class="ceTag lock">${ICONS.lock} Locked</span>`);
   else if (c.inUse) tags.push(`<span class="ceTag on">${ICONS.check} Equipped</span>`);
   else if (c.previewing) tags.push('<span class="ceTag prev">Preview</span>');
@@ -74,14 +76,6 @@ export function infoHtml(def, c) {
           return `<div class="ceMRow"><span>${abilityName(k)}</span>${pips(will)}<em>${was} → ${will}</em>${chip(will - was, (d) => d)}</div>`;
         })
         .join("")}</div>`;
-  }
-  if (!c.unlocked) {
-    if (mouth) {
-      const reqs = requirementsOf(def.id, c.progress);
-      body += `<ul class="ceReq" aria-label="Unlock requirements">${reqs
-        .map((r) => `<li class="${r.done ? "done" : ""}"><span class="mark" aria-hidden="true">${r.done ? ICONS.check : ""}</span>${esc(r.text)}${r.need > 1 && r.key !== "brain" ? ` <small>${r.have}/${r.need}</small>` : ""}</li>`)
-        .join("")}</ul>`;
-    } else body += '<p class="ceReq plain">Found in the wild: dig up fossils and meteorites, win over a species or beat one to take its part.</p>';
   }
   let action;
   if (!c.unlocked) action = `<button class="ceAct" disabled>${ICONS.lock} Locked</button>`;

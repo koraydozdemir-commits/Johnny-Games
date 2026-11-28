@@ -6,7 +6,7 @@
  * (no THREE, no DOM) so it can be unit-tested.
  *
  * Every number is a multiplier on the creature's own baseline (1.0), so a mouth never replaces the
- * creature's levels (bite/sing/charm from `parts.js`), it shapes them:
+ * creature's levels (bite/sing/charm from the part database), it shapes them:
  *   bite    damage of each bite            rate    bites per second (cooldown = base / rate)
  *   social  how much a social move moves   eat     how much each food kind feeds you (0 = cannot eat it)
  *   reach   extra bite reach, in metres    special one named trick, resolved in stage.js
@@ -14,6 +14,8 @@
  * Diet is derived from `eat`, never stored separately: a mouth that feeds on plants and not meat is
  * a herbivore mouth, and so on. A test keeps `diet` in parts.js in step with this.
  */
+
+import { PARTDB, modernPartId } from "./partdb.js";
 
 export const MOUTH_DIETS = ["plant", "meat", "omni"];
 export const DIET_NAME = { plant: "Herbivore", meat: "Carnivore", omni: "Omnivore" };
@@ -29,39 +31,49 @@ export const SPECIALS = {
 
 /**
  * @typedef {{ tier:number, bite:number, rate:number, social:number, eat:{plant:number, meat:number},
- *   reach:number, special:string|null, unlock:{brain:number, alliances?:number, kills?:number, foods?:number} }} MouthStats
- * tier 0 is a starter; 1 a basic variation; 2 a specialist; 3 an advanced mouth.
+ *   reach:number, special:string|null }} MouthStats
+ * tier 0..3 is the part's place in its row (the first to the fourth along).
  */
-/** @type {Record<string, MouthStats>} */
-export const MOUTH_STATS = {
-  // Herbivores: gentle bites, good at the plant side of a meal, strong socially.
-  beak: { tier: 0, bite: 0.8, rate: 1.0, social: 1.0, eat: { plant: 1.0, meat: 0 }, reach: 0, special: null, unlock: { brain: 1 } },
-  grinder: { tier: 1, bite: 0.7, rate: 0.9, social: 0.9, eat: { plant: 1.35, meat: 0 }, reach: 0, special: "forage", unlock: { brain: 2 } },
-  shears: { tier: 2, bite: 1.0, rate: 1.35, social: 0.8, eat: { plant: 1.15, meat: 0 }, reach: 0, special: null, unlock: { brain: 3, foods: 3 } },
-  fluteBeak: { tier: 2, bite: 0.7, rate: 1.0, social: 1.35, eat: { plant: 1.0, meat: 0 }, reach: 0, special: "lure", unlock: { brain: 3, alliances: 1 } },
-  trunk: { tier: 3, bite: 0.65, rate: 0.9, social: 1.25, eat: { plant: 1.25, meat: 0 }, reach: 0.6, special: "snatch", unlock: { brain: 4, alliances: 2 } },
-  // Carnivores: hard-hitting, poor at small talk.
-  jaws: { tier: 0, bite: 1.0, rate: 1.0, social: 0.8, eat: { plant: 0, meat: 1.0 }, reach: 0, special: null, unlock: { brain: 1 } },
-  fangs: { tier: 1, bite: 0.85, rate: 1.3, social: 0.9, eat: { plant: 0, meat: 1.0 }, reach: 0, special: null, unlock: { brain: 2 } },
-  snapper: { tier: 2, bite: 1.35, rate: 0.65, social: 0.7, eat: { plant: 0, meat: 1.1 }, reach: 0, special: "stagger", unlock: { brain: 3, kills: 3 } },
-  tuskMaw: { tier: 2, bite: 1.25, rate: 0.85, social: 0.9, eat: { plant: 0, meat: 1.0 }, reach: 0.3, special: null, unlock: { brain: 3, kills: 5 } },
-  mandibles: { tier: 3, bite: 1.0, rate: 1.05, social: 0.6, eat: { plant: 0, meat: 1.3 }, reach: 0, special: "gulp", unlock: { brain: 4, kills: 8 } },
-  // Omnivores: flexible, and never the best at anything.
-  snout: { tier: 0, bite: 0.85, rate: 1.0, social: 1.0, eat: { plant: 0.8, meat: 0.8 }, reach: 0, special: null, unlock: { brain: 1 } },
-  bill: { tier: 1, bite: 0.7, rate: 1.0, social: 1.1, eat: { plant: 0.9, meat: 0.75 }, reach: 0, special: null, unlock: { brain: 2 } },
-  crusher: { tier: 2, bite: 1.0, rate: 0.8, social: 0.9, eat: { plant: 0.85, meat: 0.95 }, reach: 0, special: null, unlock: { brain: 3, foods: 2 } },
-  tongue: { tier: 2, bite: 0.6, rate: 1.2, social: 1.15, eat: { plant: 0.8, meat: 0.8 }, reach: 0.9, special: "snatch", unlock: { brain: 3, alliances: 1 } },
-  sawBeak: { tier: 3, bite: 1.1, rate: 1.0, social: 0.85, eat: { plant: 1.0, meat: 1.05 }, reach: 0, special: "stagger", unlock: { brain: 4, foods: 3, alliances: 1 } },
+/** How each row of mouths differs, by level 1..4: bite speed, small talk, eating, reach and a trick. */
+const TUNING = {
+  fang: { rate: [1.3, 1.3, 1.25, 1.2], reach: [0, 0, 0, 0], special: [null, null, null, null] },
+  hook: { rate: [1.0, 1.0, 0.9, 0.9], reach: [0, 0, 0.1, 0.2], special: [null, null, "stagger", "stagger"] },
+  mandible: { rate: [1.0, 1.05, 1.05, 1.1], reach: [0, 0, 0, 0.1], special: [null, null, "gulp", "gulp"] },
+  snuffler: { rate: [1.0, 1.0, 1.0, 1.0], reach: [0, 0, 0, 0], special: [null, "forage", "forage", "forage"] },
+  bill: { rate: [1.0, 1.0, 1.0, 1.0], reach: [0, 0, 0, 0], special: [null, null, null, "lure"] },
+  tongue: { rate: [1.1, 1.2, 1.2, 1.2], reach: [0.3, 0.6, 0.9, 1.2], special: [null, "snatch", "snatch", "snatch"] },
+  tusker: { rate: [0.9, 0.85, 0.85, 0.8], reach: [0, 0, 0.2, 0.3], special: [null, null, "stagger", "stagger"] },
+  nibbler: { rate: [1.0, 1.1, 1.2, 1.2], reach: [0, 0, 0, 0], special: [null, "forage", "forage", "forage"] },
+  millstone: { rate: [0.9, 0.9, 0.85, 0.8], reach: [0, 0, 0, 0], special: [null, "forage", "forage", "forage"] },
+  piper: { rate: [1.0, 1.0, 0.95, 0.9], reach: [0, 0, 0.3, 0.6], special: [null, "lure", "lure", "snatch"] },
 };
+const EAT = { plant: [1.0, 1.1, 1.2, 1.3], meat: [1.0, 1.1, 1.2, 1.3], omni: [0.8, 0.88, 0.96, 1.05] };
 
-export const MOUTH_IDS = Object.keys(MOUTH_STATS);
-/** The three mouths every creature starts with, one per diet. */
-export const STARTER_MOUTHS = MOUTH_IDS.filter((id) => MOUTH_STATS[id].tier === 0);
-export const TIER_NAME = ["Starter", "Basic", "Specialist", "Advanced"];
+/** @type {Record<string, MouthStats>} */
+export const MOUTH_STATS = {};
+/** Mouth ids in database order, and the first mouth of each row. */
+export const MOUTH_IDS = [];
+export const STARTER_MOUTHS = [];
+for (const p of PARTDB.filter((x) => x.slot === "mouth")) {
+  const t = TUNING[p.row],
+    i = p.level - 1;
+  const eat = EAT[p.diet][i];
+  MOUTH_STATS[p.id] = {
+    tier: i,
+    bite: 1, // damage comes from the bite level the part gives
+    rate: t.rate[i],
+    social: Math.round((0.8 + 0.1 * (p.abilities.sing || 1)) * 100) / 100,
+    eat: { plant: p.diet === "meat" ? 0 : eat, meat: p.diet === "plant" ? 0 : eat },
+    reach: t.reach[i],
+    special: t.special[i],
+  };
+  MOUTH_IDS.push(p.id);
+  if (i === 0) STARTER_MOUTHS.push(p.id);
+}
 
 export const isMouth = (id) => id in MOUTH_STATS;
 /** Stats for a mouth id, or null for anything that is not a mouth. */
-export const mouthStats = (id) => MOUTH_STATS[id] || null;
+export const mouthStats = (id) => MOUTH_STATS[id] || MOUTH_STATS[modernPartId(id)] || null;
 
 /** Diet a mouth allows: what it can feed on. */
 export function dietOfStats(s) {
@@ -78,46 +90,6 @@ export const feedsOn = (id, kind) => mouthStats(id)?.eat[kind === "meat" ? "meat
 
 /** Seconds between bites with this mouth, given the base cooldown. */
 export const biteCooldown = (id, base) => base / (mouthStats(id)?.rate || 1);
-
-/* ---- progression ------------------------------------------------------------------------- */
-
-const REQUIREMENT_LABEL = {
-  brain: (n) => "Reach brain level " + n,
-  alliances: (n) => "Ally with " + n + " species",
-  kills: (n) => "Defeat " + n + " creatures",
-  foods: (n) => "Taste " + n + " kinds of food",
-};
-
-/**
- * What you have achieved, in the terms mouths ask for.
- * @param {{brain?:number, alliances?:number, treated?:Record<string,{kills?:number}>, foods?:Iterable<string>|Set<string>|string[]}} save
- */
-export function progressOf(save = {}) {
-  const kills = Object.values(save.treated || {}).reduce((n, t) => n + (t?.kills || 0), 0);
-  const foods = save.foods ? (save.foods.size ?? [...save.foods].length) : 0;
-  return { brain: save.brain || 1, alliances: save.alliances || 0, kills, foods };
-}
-
-/** One requirement per line, with how far along you are: [{ key, text, have, need, done }]. */
-export function requirementsOf(id, progress) {
-  const need = mouthStats(id)?.unlock || {};
-  return Object.entries(need)
-    .filter(([k, n]) => n > 1 || k !== "brain")
-    .map(([key, n]) => {
-      const have = Math.min(n, progress?.[key] || 0);
-      return { key, text: REQUIREMENT_LABEL[key](n), have, need: n, done: have >= n };
-    });
-}
-export const mouthEarned = (id, progress) => requirementsOf(id, progress).every((r) => r.done);
-/** Every mouth the given progress has earned (starters always). */
-export const earnedMouths = (progress) => MOUTH_IDS.filter((id) => mouthEarned(id, progress));
-/** The mouths that were not earned before `before` but are by `after`: what just unlocked. */
-export const newlyEarned = (before, after) => MOUTH_IDS.filter((id) => !mouthEarned(id, before) && mouthEarned(id, after));
-/** A line for a locked mouth's card: its requirements in one sentence. */
-export const requirementText = (id, progress) =>
-  requirementsOf(id, progress)
-    .map((r) => (r.need > 1 && r.key !== "brain" ? `${r.text} (${r.have}/${r.need})` : r.text))
-    .join(" · ") || "Available from the start";
 
 /* ---- readouts ------------------------------------------------------------------------------- */
 

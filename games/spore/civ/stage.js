@@ -15,6 +15,8 @@ import * as THREE from "three";
 import { radialGlowTexture } from "../gfx/soft-textures.js";
 import { CUTSCENES, ease, mix, span } from "../cinematics.js";
 import { generateSpecies } from "../creature/species.js";
+import { dietOfParts } from "../creature/parts.js";
+import { armsOf, legsOf } from "../creature/format.js";
 import { regionById } from "../creature/regions.js";
 import { getHomeworld } from "../ecolib/homeworld.js";
 import { buildDesignMesh, designMaterials } from "../creations/mesh.js";
@@ -480,9 +482,9 @@ export function createCivStage(o) {
     if (!rec) return null;
     const xs = rec.spine?.map((s) => s.x) || [0, 3];
     const maxR = Math.max(0.3, ...(rec.spine || []).map((s) => s.r || 0.4));
-    const legLen = Math.max(0, ...(rec.legs || []).map((l) => l.length || 1));
-    const diet = (rec.parts || []).some((p) => ["jaws", "fangs", "snapper", "tuskMaw", "mandibles"].includes(p.id)) ? "meat" : (rec.parts || []).some((p) => ["beak", "grinder", "shears", "fluteBeak", "trunk"].includes(p.id)) ? "plant" : "omni";
-    return speciesStyle({ diet, dims: { length: Math.max(...xs) - Math.min(...xs), height: maxR * 2 + legLen }, arms: (rec.arms || []).length, parts: (rec.parts || []).map((p) => p.id), colors: rec.colors, legacy: [] });
+    const legLen = Math.max(0, ...legsOf(rec).map((l) => Math.max(0.5, -l.nodes.at(-1).y / 0.95)));
+    const diet = dietOfParts((rec.parts || []).map((p) => p.id));
+    return speciesStyle({ diet, dims: { length: Math.max(...xs) - Math.min(...xs), height: maxR * 2 + legLen }, arms: armsOf(rec).length, parts: (rec.parts || []).map((p) => p.id), colors: rec.colors, legacy: [] });
   })();
   /** The village's pieces as offsets from the chief's hut (tribal HOME was the nest, at 0, 178). */
   const heritage = (() => {

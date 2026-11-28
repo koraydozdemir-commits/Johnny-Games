@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CREATURE_CARDS, TRAIT_COLORS, creatureCard } from "../traits.js";
-import { LIMITS, creatureFromCell, creaturePartIds, validateCreature } from "../creature/format.js";
+import { LIMITS, creatureFromCell, creaturePartIds, legsOf, limbsOf, armsOf, validateCreature } from "../creature/format.js";
 import { abilitiesOf, creaturePart, dietOfParts } from "../creature/parts.js";
+import { limbFromPreset, limbRole } from "../creature/limbs.js";
 import { designCost } from "../creature/editor.js";
 
 test("the Creature card follows alliances versus extinctions", () => {
@@ -19,10 +20,10 @@ test("a cell crawls out with its diet's mouth, eyes, pads and two leg pairs", ()
   const cell = { name: "Zib", diet: "meat", colors: { base: 1, pattern: 2, accent: 3 }, body: { nodes: [{ x: -1, r: 0.4 }, { x: 0, r: 0.6 }, { x: 1, r: 0.4 }] }, parts: [{ id: "spike" }] };
   const c = creatureFromCell(cell);
   assert.equal(c.name, "Zib");
-  assert.equal(c.legs.length, 2);
-  assert.equal(c.foot, "pads");
+  assert.equal(legsOf(c).length, 2);
+  assert.ok(legsOf(c).every((l) => l.end === "foot_hoof_1"));
   assert.equal(dietOfParts(c.parts.map((p) => p.id)), "meat");
-  assert.ok(c.parts.some((p) => p.id === "spines"), "cell spikes become back spines");
+  assert.ok(c.parts.some((p) => p.id === "weapon_spines_1"), "cell spikes become back spines");
   assert.equal(c.spine.length, 5);
 });
 
@@ -30,14 +31,15 @@ test("validation repairs broken records", () => {
   const r = validateCreature({ spine: [{ x: 9, r: 5 }], legs: Array(9).fill({ t: 2, length: 9 }), parts: [{ id: "jaws" }, { id: "beak" }, { id: "nope" }], foot: "jaws" });
   assert.ok(r.spine.length >= LIMITS.minNodes);
   assert.ok(r.spine.every((n) => n.r <= LIMITS.maxR && n.x <= 3));
-  assert.equal(r.legs.length, LIMITS.maxLegPairs);
-  assert.ok(r.legs.every((l) => l.t <= 0.95 && l.length <= LIMITS.maxLeg));
+  assert.equal(r.limbs.length, 3, "old saves had three leg pairs at most");
+  assert.equal(validateCreature({ limbs: Array(9).fill({ t: 0.5 }) }).limbs.length, LIMITS.maxLimbs);
+  assert.ok(r.limbs.every((l) => l.t <= 1 && l.nodes.every((n) => Math.abs(n.x) <= 3.4 && Math.abs(n.y) <= 3.4)));
   assert.equal(r.parts.filter((p) => creaturePart(p.id).slot === "mouth").length, 1, "one mouth only");
-  assert.equal(r.foot, "pads", "a mouth cannot be a foot");
+  assert.ok(r.limbs.every((l) => l.end === "foot_hoof_1"), "a mouth cannot be a foot");
 });
 
 test("abilities take the best part, not the sum", () => {
-  const a = abilitiesOf(["claws", "pincers", "pads"], 2);
+  const a = abilitiesOf(["hand_blade_3", "hand_pincer_2", "foot_hoof_1"], 2);
   assert.equal(a.strike, 4);
   assert.ok(a.speed >= 1);
 });
@@ -45,15 +47,15 @@ test("abilities take the best part, not the sum", () => {
 test("DNA cost charges new parts, hands, limbs and vertebrae only", () => {
   const base = creatureFromCell({ diet: "plant" });
   assert.equal(designCost(base, base), 0);
-  const more = validateCreature({ ...base, parts: [...base.parts, { id: "spines", t: 0.5, angle: 0 }], legs: [...base.legs, { t: 0.5, length: 1 }] });
-  assert.equal(designCost(base, more), creaturePart("spines").cost + 8);
-  const armed = validateCreature({ ...base, arms: [{ t: 0.75, angle: 1.6, length: 1, hand: "claws" }] });
-  assert.equal(designCost(base, armed), 8 + creaturePart("claws").cost, "an arm pair plus its hands");
-  const pawed = validateCreature({ ...base, arms: [{ t: 0.75, angle: 1.6, length: 1, hand: "paw" }] });
-  assert.equal(designCost(base, pawed), 8, "paws are free");
+  const more = validateCreature({ ...base, parts: [...base.parts, { id: "weapon_spines_1", t: 0.5, angle: 0 }], limbs: [...base.limbs, limbFromPreset("walker", { t: 0.5 })] });
+  assert.equal(designCost(base, more), creaturePart("weapon_spines_1").cost + 8);
+  const armed = validateCreature({ ...base, limbs: [...base.limbs, limbFromPreset("arms", { end: "hand_claw_1" })] });
+  assert.equal(designCost(base, armed), 8 + creaturePart("hand_claw_1").cost, "an arm pair plus its hands");
+  const pawed = validateCreature({ ...base, limbs: [...base.limbs, limbFromPreset("arms")] });
+  assert.equal(designCost(base, pawed), 8, "the starting hand is free");
   const fewer = validateCreature({ ...base, parts: base.parts.slice(0, 1) });
   assert.equal(designCost(base, fewer), 0, "removing is free");
-  assert.deepEqual(creaturePartIds(base).sort(), ["beak", "eyes", "pads"]);
+  assert.deepEqual(creaturePartIds(base).sort(), ["foot_hoof_1", "mouth_nibbler_1", "sense_lantern_1"]);
 });
 
 import { atLevel, evolveSpecies, generateSpecies, socialNeed } from "../creature/species.js";
@@ -92,42 +94,37 @@ test("species level up and down with the player and keep their look", () => {
   assert.equal(socialNeed(atLevel(sp, 5), atLevel(sp, 5).favourite[0]), 4, "never more than one below the top");
 });
 
-test("arms are jointed limbs with a grasper or a foot on the end", () => {
+test("what a limb does comes from what is on its end", () => {
   const base = creatureFromCell({ diet: "meat" });
-  const r = validateCreature({
-    ...base,
-    arms: [
-      { t: 2, angle: -9, length: 99, bend: 4, hand: "pincers" },
-      { t: 0.5, angle: 1, length: 1, hand: "hooves" },
-      { t: 0.5, angle: 1, length: 1, hand: "pincers" },
-    ],
-  });
-  assert.equal(r.arms.length, 2, "two pairs at most");
-  assert.deepEqual(r.arms[0], { t: 0.95, angle: 2.5, length: 1.8, bend: 1, hand: "pincers" }, "clamped onto the flank");
-  assert.equal(r.arms[1].hand, "hooves", "feet can go on arms");
-  assert.equal(validateCreature({ ...base, arms: [{ hand: "spines" }] }).arms[0].hand, "paw", "only graspers and feet fit");
-  assert.equal(validateCreature({ ...base, arms: [{ hand: null }] }).arms[0].hand, null, "an arm may have no hand");
-  assert.ok(creaturePartIds(r).includes("pincers") && creaturePartIds(r).includes("hooves"));
-  const ab = abilitiesOf(creaturePartIds(r), r.legs.length, r.arms.length);
-  assert.equal(ab.strike, 4, "hands count once they are on an arm");
-  assert.ok(ab.charm >= 1 && ab.dance >= 1, "arms let you wave and hug");
-  assert.equal(abilitiesOf(["pincers"], 2, 0).strike, 4);
+  const arm = limbFromPreset("arms", { end: "hand_pincer_2" });
+  const r = validateCreature({ ...base, limbs: [...limbsOf(base), arm, limbFromPreset("tail"), limbFromPreset("walker", { end: "hand_claw_1" })] });
+  assert.deepEqual(r.limbs.map(limbRole), ["leg", "leg", "arm", "tail", "arm"], "a foot walks, a grasper reaches, nothing sways");
+  assert.equal(armsOf(r).length, 2);
+  assert.ok(creaturePartIds(r).includes("hand_pincer_2") && creaturePartIds(r).includes("hand_claw_1"));
+  const ab = abilitiesOf(creaturePartIds(r));
+  assert.equal(ab.strike, 3, "hands count once they are on a limb");
+  assert.ok(ab.pose >= 1, "hands let you pose");
+  const odd = validateCreature({ ...base, limbs: [{ t: 2, angle: -9, nodes: [{ x: 0, y: 0, r: 1 }, { x: 50, y: -50, r: 0 }], end: "spines" }] });
+  assert.equal(odd.limbs[0].t, 1, "clamped onto the body");
+  assert.ok(odd.limbs[0].nodes.every((n) => Math.abs(n.x) <= 3.4 && Math.abs(n.y) <= 3.4 && n.r > 0 && n.r <= 0.3), "joints stay in reach and keep a thickness");
+  assert.equal(odd.limbs[0].end, null, "only graspers and feet fit on an end");
+  assert.equal(validateCreature({ ...base, limbs: [limbFromPreset("tentacle")] }).limbs[0].end, null, "a limb may have nothing on the end");
 });
 
-test("old saves' single-piece arms become arm pairs holding the same hands", () => {
+test("old saves' legs, arms and single-piece arms become limbs with the same parts", () => {
   const base = creatureFromCell({ diet: "omni" });
   const old = validateCreature({
-    ...base,
-    parts: [...base.parts, { id: "arm", t: 0.6, angle: -1.4, scale: 1.2, bend: 0.5 }, { id: "bladeArms", t: 0.5, angle: 1.3 }],
+    spine: base.spine,
+    legs: [{ t: 0.3, length: 1.2 }],
+    foot: "foot_hoof_2",
+    arms: [{ t: 0.7, angle: 1.4, length: 1.1, bend: 0.5, hand: "hand_claw_1" }],
+    parts: [{ id: "bladeArms", t: 0.5, angle: 1.3 }],
   });
   assert.equal(old.parts.some((p) => ["arm", "bladeArms"].includes(p.id)), false, "no longer body parts");
-  assert.deepEqual(
-    old.arms.map((a) => a.hand),
-    ["paw", "bladeArms"],
-  );
-  assert.equal(old.arms[0].angle, 1.4, "mirrored pairs keep their flank");
-  assert.ok(Math.abs(old.arms[0].length - 1.08) < 1e-9, "size carries over as reach");
-  assert.equal(old.arms[0].bend, 0.5);
+  assert.deepEqual(legsOf(old).map((l) => l.end), ["foot_hoof_2"]);
+  assert.deepEqual(armsOf(old).map((l) => l.end), ["hand_claw_1", "hand_blade_3"]);
+  assert.equal(armsOf(old)[0].angle, 1.4, "mirrored pairs keep their flank");
+  assert.ok(legsOf(old)[0].nodes.length >= 3, "legs become joints you can move");
 });
 
 test("eyes left at the old default spot move up onto the head", () => {
