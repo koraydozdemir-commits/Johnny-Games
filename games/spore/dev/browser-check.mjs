@@ -64,7 +64,7 @@ async function newPage(size) {
   // three.js from node_modules; the soundtrack and other outside requests are answered with nothing.
   await page.route("https://cdn.jsdelivr.net/**", (r) => {
     const addon = r.request().url().split("three@0.160.0/")[1];
-    r.fulfill({ path: addon?.startsWith("examples/") ? join(dirname(THREE), "../..", addon) : THREE, contentType: "text/javascript" });
+    r.fulfill({ path: addon?.startsWith("examples/") ? join(dirname(THREE), "..", addon) : THREE, contentType: "text/javascript" });
   });
   await page.route(/r2\.dev/, (r) => r.fulfill({ status: 404, body: "" }));
   return { ctx, page, errors };
