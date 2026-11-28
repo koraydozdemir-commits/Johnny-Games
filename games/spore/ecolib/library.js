@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { mergePieces } from "../gfx/geom-utils.js";
 import { generateSpecies } from "../creature/species.js";
 import { validateCreature } from "../creature/format.js";
-import { creaturePart } from "../creature/parts.js";
+import { creaturePart, modernPartId } from "../creature/parts.js";
 import { ctxOf } from "./gen-util.js";
 import { PLANT_GENERATORS, TREE_GENERATORS } from "./gen-flora.js";
 import { AQUATIC_GENERATORS, FUNGUS_GENERATORS, GEO_GENERATORS, PROP_GENERATORS } from "./gen-nature.js";
@@ -219,7 +219,7 @@ export function faunaSpecies(asset) {
   const sp = generateSpecies(p.seed, p.diet, p.level || 2);
   const record = JSON.parse(JSON.stringify(sp.record));
   record.name = asset.name;
-  if (p.foot) record.foot = p.foot;
+  if (p.foot) record.limbs.forEach((l) => creaturePart(l.end)?.slot === "foot" && (l.end = modernPartId(p.foot)));
   for (const [id, t, angle] of p.add || []) {
     if (record.parts.some((x) => x.id === id)) continue;
     // A creature has one mouth: an added one replaces what it had.

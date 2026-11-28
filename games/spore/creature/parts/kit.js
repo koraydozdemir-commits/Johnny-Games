@@ -38,13 +38,14 @@ export const cone = (r, len, color, m, seg = 8) => ({ geometry: new THREE.ConeGe
 export const cyl = (r0, r1, len, color, m, seg = 12) => ({ geometry: new THREE.CylinderGeometry(r1, r0, len, seg).rotateZ(-Math.PI / 2).translate(len / 2, 0, 0), color, matrix: matrixOf(m || {}) });
 export const torus = (r, tube, color, m, arc = Math.PI * 2) => ({ geometry: new THREE.TorusGeometry(r, tube, 8, 18, arc), color, matrix: matrixOf(m || {}) });
 /** A fleshy socket so a head part blends into the body. */
-export const socket = (c, r = 0.21) => sphere(r, shade(c, 0.88), { sx: 0.6 });
+export const socket = (c, r = 0.21) => sphere(r, shade(c, 0.88), { sx: 0.6, sy: 1, sz: 1 });
 /** A glossy eye: white, iris, pupil, highlight. */
 export const eyeball = (r, iris, m = {}, pupil = 0x0d0d10) => [
   sphere(r, 0xfbfbf6, m),
-  sphere(r * 0.78, iris, { ...m, x: (m.x || 0) + r * 0.4, sx: 0.42 }),
-  sphere(r * 0.42, pupil, { ...m, x: (m.x || 0) + r * 0.66, sx: 0.32 }),
-  sphere(r * 0.16, 0xffffff, { ...m, x: (m.x || 0) + r * 0.8, y: (m.y || 0) + r * 0.3, z: (m.z || 0) + r * 0.22 }, 8),
+  // The iris and pupil are flat caps a little proud of the white, so they show from the front.
+  sphere(r * 0.62, iris, { ...m, x: (m.x || 0) + r * 0.9, sx: 0.3, sy: 1, sz: 1 }),
+  sphere(r * 0.3, pupil, { ...m, x: (m.x || 0) + r * 1.03, sx: 0.3, sy: 1, sz: 1 }),
+  sphere(r * 0.14, 0xffffff, { ...m, x: (m.x || 0) + r * 1.0, y: (m.y || 0) + r * 0.32, z: (m.z || 0) + r * 0.22 }, 8),
 ];
 /** `n` evenly spaced values from a to b. */
 export const spread = (n, a, b) => Array.from({ length: n }, (_, i) => (n === 1 ? (a + b) / 2 : a + ((b - a) * i) / (n - 1)));

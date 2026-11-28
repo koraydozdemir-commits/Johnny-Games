@@ -475,6 +475,20 @@ export function buildCreatureBody(record, opts = {}) {
       body.add(holder);
     } else body.add(mesh);
     partMeshes.push(mesh);
+    if (creaturePart(id)?.slot === "eye") {
+      // Baked eyes still blink (squash shut) and glance about (a small turn), like the rigged ones.
+      const base = mesh.quaternion.clone(),
+        k0 = mesh.scale.clone(),
+        q = new THREE.Quaternion(),
+        e = new THREE.Euler();
+      eyes.push({
+        mirror,
+        rig: {
+          setBlink: (k) => mesh.scale.set(k0.x, k0.y * (1 - 0.9 * k), k0.z),
+          setGaze: (yaw, pitch) => mesh.quaternion.copy(base).premultiply(q.setFromEuler(e.set(0, yaw * 0.5, pitch * 0.5, "YXZ"))),
+        },
+      });
+    }
     return mesh;
   };
   /** Where a part sits and which way it faces. Near the head tip parts face forward, near the tail backward. */

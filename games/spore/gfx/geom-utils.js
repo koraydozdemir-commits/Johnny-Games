@@ -64,8 +64,17 @@ export function mergePieces(pieces) {
         color.set([tmpColor.r, tmpColor.g, tmpColor.b], (v + k) * 3);
       } else color.set([base.r, base.g, base.b], (v + k) * 3);
     }
-    if (index) for (let k = 0; k < index.length; k++) indices[i++] = index[k] + v;
-    else for (let k = 0; k < count; k++) indices[i++] = v + k;
+    // A mirrored piece (negative scale) would draw inside out: swap two corners of every triangle.
+    const flip = m && m.determinant() < 0;
+    const len = index ? index.length : count;
+    for (let k = 0; k < len; k += 3) {
+      const a = index ? index[k] : k,
+        b = index ? index[k + 1] : k + 1,
+        c = index ? index[k + 2] : k + 2;
+      indices[i++] = a + v;
+      indices[i++] = (flip ? c : b) + v;
+      indices[i++] = (flip ? b : c) + v;
+    }
     v += count;
   }
   const merged = new THREE.BufferGeometry();

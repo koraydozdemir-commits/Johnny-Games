@@ -234,6 +234,7 @@ test("fauna come from the existing creature generator, with valid records", () =
   for (const a of fauna) {
     const sp = faunaSpecies(a);
     assert.equal(sp.name, a.name);
+    if (a.params.foot) assert.ok(sp.record.limbs.filter((l) => l.end?.startsWith("foot_")).every((l) => l.end === modernPartId(a.params.foot)), a.id + " keeps its feet");
     assert.ok(["plant", "meat", "omni"].includes(sp.diet) && sp.diet === a.params.diet, a.id);
     assert.deepEqual(validateCreature(sp.record), sp.record, a.id + " record is already valid");
     assert.ok(sp.record.parts.length >= 2 && sp.record.limbs.length >= 1, a.id);
