@@ -1537,11 +1537,17 @@ export function openCreatureEditor(o) {
     };
     rec.limbs.forEach((l, i) => {
       l.nodes.forEach((_, k) => {
-        if (k < 1 || (i !== selectedLimb && k !== l.nodes.length - 1)) return; // joints show on the selected limb, tips on all
+        if (k < 1) return;
         const tip = k === l.nodes.length - 1;
-        add(tip ? "foot" + (i === selectedLimb && k === selectedJoint ? " held" : "") : "knee", tip ? "✥" : "", tip ? "Drag to move the tip of this limb" : "Drag to move this joint", { limbIdx: i, node: k });
+        // Like the spine: a handle on every joint, the picked one lit.
+        add((tip ? "foot" : "knee") + (i === selectedLimb && k === selectedJoint ? " sel" : ""), tip ? "✥" : "", tip ? "Drag to move the tip of this limb" : "Drag to move this joint", { limbIdx: i, node: k });
       });
     });
+    if (rec.limbs[selectedLimb]) {
+      add("size lscale", "⤢", "Drag to make this limb longer or shorter", { limbIdx: selectedLimb, mode: "scale" });
+      add("turn root", "↔", "Drag along the body to move where it grows", { limbIdx: selectedLimb, mode: "root" });
+      if (selectedJoint >= 1) add("girth jgirth", "⇕", "Drag up or down to thicken or thin this joint", { limbIdx: selectedLimb, mode: "girth" });
+    }
     if (part) {
       add("size", "⤢", "Drag to resize", {});
       add("turn", "⟳", "Drag to turn", {});
@@ -1587,7 +1593,10 @@ export function openCreatureEditor(o) {
       if (g.limbIdx !== undefined) {
         if (showLegs) {
           const j = nearLimb(g.limbIdx);
-          if (j && j.nodes[g.node]) at = toScreen(j.nodes[g.node]);
+          if (j && !g.mode) at = j.nodes[g.node] ? toScreen(j.nodes[g.node]) : null;
+          else if (j && g.mode === "scale") at = toScreen(j.nodes.at(-1)).add(new THREE.Vector2(42, 30));
+          else if (j && g.mode === "root") at = toScreen(j.nodes[0]).add(new THREE.Vector2(-8, -34));
+          else if (j && g.mode === "girth" && j.nodes[selectedJoint]) at = toScreen(j.nodes[selectedJoint]).add(new THREE.Vector2(0, -50));
         }
       } else if (g.kind === "girth") {
         if (nodeS) at = nodeS.clone().add(new THREE.Vector2(0, -58));
@@ -1612,7 +1621,15 @@ export function openCreatureEditor(o) {
       e.stopPropagation();
       const pointer = new THREE.Vector2(e.clientX, e.clientY);
       d = { id: e.pointerId, start: pointer, moved: false };
-      if (g.limbIdx !== undefined) {
+      if (g.mode) {
+        const j = nearLimb(g.limbIdx);
+        const l = rec.limbs[g.limbIdx];
+        if (!j || !l) return (d = null);
+        d.base = l.nodes.map((n) => ({ ...n }));
+        d.root = toScreen(j.nodes[0]);
+        d.dist0 = Math.max(24, pointer.distanceTo(d.root));
+        d.r0 = l.nodes[selectedJoint]?.r;
+      } else if (g.limbIdx !== undefined) {
         const j = nearLimb(g.limbIdx);
         const l = rec.limbs[g.limbIdx];
         if (!j || !l) return (d = null);
@@ -1639,7 +1656,7 @@ export function openCreatureEditor(o) {
         d.dist0 = Math.max(12, pointer.distanceTo(d.centre));
         d.angle0 = Math.atan2(pointer.y - d.centre.y, pointer.x - d.centre.x);
       }
-      history.begin(g.limbIdx !== undefined ? "pose" : g.kind === "girth" ? "girth" : g.kind === "size" ? "resize" : "turn");
+      history.begin(g.mode === "scale" ? "limb size" : g.mode === "root" ? "limb position" : g.limbIdx !== undefined ? "pose" : g.kind === "girth" ? "girth" : g.kind === "size" ? "resize" : "turn");
       lowDetail = true;
       g.el.classList.add("held");
       try {
@@ -1655,7 +1672,20 @@ export function openCreatureEditor(o) {
       const delta = pointer.clone().sub(d.start);
       if (!d.moved && delta.length() < 3) return;
       d.moved = true;
-      if (g.limbIdx !== undefined) {
+      if (g.mode) {
+        const l = rec.limbs[g.limbIdx];
+        if (!l) return;
+        if (g.mode === "scale") l.nodes = scaleNodes(d.base, THREE.MathUtils.clamp(pointer.distanceTo(d.root) / d.dist0, 0.4, 2.4), 1);
+        else if (g.mode === "girth") {
+          if (l.nodes[selectedJoint]) l.nodes[selectedJoint].r = THREE.MathUtils.clamp(d.r0 * (1 - delta.y / 140), LIMB.minR, LIMB.maxR);
+        } else {
+          const hit = surfaceAt(e.clientX, e.clientY);
+          if (hit) {
+            l.t = THREE.MathUtils.clamp(hit.t, 0.03, 0.97);
+            if (limbPaired(l)) l.angle = THREE.MathUtils.clamp(Math.abs(hit.angle), 0.5, 2.7);
+          }
+        }
+      } else if (g.limbIdx !== undefined) {
         const l = rec.limbs[g.limbIdx];
         if (!l || Math.abs(d.det) < 1e-4) return;
         const x = THREE.MathUtils.clamp(d.node0.x + (delta.x * d.ay.y - delta.y * d.ay.x) / d.det, -LIMB.maxReach, LIMB.maxReach),
@@ -1683,7 +1713,7 @@ export function openCreatureEditor(o) {
       history.end();
       g.el.classList.remove("held");
       // Touching a limb's grip picks that limb (and joint) in the panel.
-      if (g.limbIdx !== undefined) {
+      if (g.limbIdx !== undefined && g.mode !== "scale" && g.mode !== "root" && g.mode !== "girth") {
         selectedLimb = g.limbIdx;
         selectedJoint = g.node;
         selectedPart = selectedNode = -1;

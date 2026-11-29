@@ -71,12 +71,13 @@ export function legNodes(length = 1.1, bend = 0, thick = 0.12) {
   ]);
 }
 /** An arm as drawn before: upper arm and forearm, raised and folded by `bend`. */
-export function armNodes(length = 1, bend = 0, thick = 0.08) {
+export function armNodes(length = 1, bend = 0, thick = 0.13) {
   const u = 0.3 + bend * 0.45,
-    k = 0.95 + bend * 0.55;
+    k = 0.95 + bend * 0.55,
+    L = length * 1.8; // a length of 1 is an arm about as long as a leg
   return chain(thick * 1.02, [
-    [length * 0.5, u, thick * 0.78],
-    [length * 0.42, u + k, thick * 0.56],
+    [L * 0.5, u, thick * 0.8],
+    [L * 0.46, u + k, thick * 0.62],
   ]);
 }
 
@@ -88,9 +89,9 @@ export const LIMB_PRESETS = [
   { id: "long", name: "Long Legs", desc: "Tall, slim legs that stride far.", end: "foot", t: 0.3, angle: LEG_ANGLE, splay: -0.1, nodes: () => legNodes(1.8, 0.1, 0.085) },
   { id: "spindly", name: "Spindly Legs", desc: "Knees held high, then straight down.", end: "foot", t: 0.3, angle: 1.9, splay: 0.35, nodes: () => chain(0.1, [[0.55, 2.2, 0.08], [0.8, 0.35, 0.06], [0.7, -0.05, 0.045]]) },
   { id: "arms", name: "Arms", desc: "Arms for reaching and holding.", end: "hand", t: 0.72, angle: ARM_ANGLE_DEFAULT, splay: 0.32, nodes: () => armNodes(1, 0) },
-  { id: "longArms", name: "Long Arms", desc: "A great reach, with a joint to spare.", end: "hand", t: 0.72, angle: ARM_ANGLE_DEFAULT, splay: 0.32, nodes: () => chain(0.09, [[0.55, 0.35, 0.075], [0.55, 1.2, 0.06], [0.45, 1.5, 0.05]]) },
-  { id: "stubArms", name: "Short Arms", desc: "Small arms held close.", end: "hand", t: 0.74, angle: ARM_ANGLE_DEFAULT, splay: 0.25, nodes: () => armNodes(0.6, 0.2, 0.075) },
-  { id: "tentacle", name: "Tentacle", desc: "A soft limb with no end part. Add one, or let it curl.", end: null, t: 0.74, angle: 1.2, splay: 0.4, nodes: () => chain(0.1, [[0.4, 0.4, 0.085], [0.4, 0.9, 0.07], [0.4, 1.4, 0.055], [0.4, 1.9, 0.04], [0.35, 2.4, 0.025]]) },
+  { id: "longArms", name: "Long Arms", desc: "A great reach, with a joint to spare.", end: "hand", t: 0.72, angle: ARM_ANGLE_DEFAULT, splay: 0.32, nodes: () => chain(0.13, [[0.8, 0.35, 0.11], [0.8, 1.2, 0.09], [0.65, 1.5, 0.075]]) },
+  { id: "stubArms", name: "Short Arms", desc: "Small arms held close.", end: "hand", t: 0.74, angle: ARM_ANGLE_DEFAULT, splay: 0.25, nodes: () => armNodes(0.7, 0.2, 0.12) },
+  { id: "tentacle", name: "Tentacle", desc: "A soft limb with no end part. Add one, or let it curl.", end: null, t: 0.74, angle: 1.2, splay: 0.4, nodes: () => chain(0.13, [[0.5, 0.4, 0.11], [0.5, 0.9, 0.09], [0.5, 1.4, 0.07], [0.5, 1.9, 0.05], [0.45, 2.4, 0.03]]) },
   { id: "tail", name: "Tail", desc: "A tail to balance and sway.", end: null, t: 0.02, angle: 0, splay: 0, nodes: () => chain(0.14, [[0.5, -1.7, 0.11], [0.5, -1.9, 0.08], [0.45, -2.2, 0.05], [0.35, -2.5, 0.03]]) },
   { id: "longTail", name: "Long Tail", desc: "A long whip of a tail.", end: null, t: 0.02, angle: 0, splay: 0, nodes: () => chain(0.13, [[0.55, -1.6, 0.1], [0.55, -1.8, 0.08], [0.55, -2.0, 0.065], [0.5, -2.2, 0.05], [0.45, -2.4, 0.035]]) },
 ];

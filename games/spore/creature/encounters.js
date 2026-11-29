@@ -55,11 +55,11 @@ export const OUTCOMES = {
 
 /** Timing, in seconds. Rare on purpose: a moment, not a chore. */
 export const ENCOUNTER_TIMING = {
-  first: [360, 540], // after arriving in a region
-  gap: [600, 960], // between encounters
+  first: [180, 270], // after arriving in a region
+  gap: [300, 480], // between encounters
   approach: 45, // how long a rival prowls before it gets to the larder
   decide: 60, // how long a choice stays open once you are there
-  neighbourSteal: 150, // a neighbour helps itself to one food this often (if the larder has some)
+  neighbourSteal: 100, // a neighbour helps itself to one food this often (if the larder has some)
 };
 
 const between = ([a, b], rand) => a + rand() * (b - a);

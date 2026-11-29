@@ -145,7 +145,25 @@ export function limbBoneGeometry(r0, r1, len, bulge = 0.14) {
  * @returns {{ root: THREE.Group, joints: THREE.Group[], tip: THREE.Group, segs: {len:number, heading:number}[], base: number[] }}
  *   root is the attach point (lean it out with rotation.x); tip sits at the far end, where a foot or hand goes
  */
-export function buildChain(nodes, material, disposables, { side = 1, paired = true } = {}) {
+/**
+ * Give a limb piece the body's own paint: its UVs sample the body texture around where the limb grows
+ * (u along the body at `u0`, v round the bone), and it has no belly tint of its own.
+ */
+function paintLikeBody(geo, u0, along = 0) {
+  const pos = geo.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i),
+      a = Math.atan2(z, x);
+    uv[i * 2] = THREE.MathUtils.clamp(u0 + 0.05 * Math.cos(a) - 0.05 * (y + along), 0.02, 0.98);
+    uv[i * 2 + 1] = 0.5 + 0.38 * Math.sin(a);
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute("aBelly", new THREE.BufferAttribute(new Float32Array(pos.count), 1));
+}
+export function buildChain(nodes, material, disposables, { side = 1, paired = true, u0 = 0.5 } = {}) {
   const root = new THREE.Group();
   const segs = [];
   for (let i = 1; i < nodes.length; i++) {
@@ -156,6 +174,7 @@ export function buildChain(nodes, material, disposables, { side = 1, paired = tr
   // The root mass: a rounded shoulder or haunch sunk into the flank so the limb grows out of the body.
   const r0 = nodes[0].r;
   const massGeo = new THREE.SphereGeometry(r0 * 1.5, 12, 9);
+  paintLikeBody(massGeo, u0);
   disposables.push(massGeo);
   const mass = new THREE.Mesh(massGeo, material);
   mass.scale.set(1, 1.15, 0.9);
@@ -173,6 +192,7 @@ export function buildChain(nodes, material, disposables, { side = 1, paired = tr
     base.push(joint.rotation.z);
     prev = g.heading;
     const geo = limbBoneGeometry(nodes[i].r, nodes[i + 1].r, g.len, i === 0 ? 0.2 : 0.1);
+    paintLikeBody(geo, u0, segs.slice(0, i).reduce((s, q) => s + q.len, 0));
     disposables.push(geo);
     joint.add(new THREE.Mesh(geo, material));
     parent.add(joint);
@@ -247,8 +267,7 @@ export function buildCreatureBody(record, opts = {}) {
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uBelly * vBelly * 0.3;");
   };
   skin.customProgramCacheKey = () => "creature-skin-belly2";
-  // Limbs are close to the body's own colour so they read as part of it, a touch darker like shaded skin.
-  const limbMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(vivid(colors.base)).multiplyScalar(0.86), roughness: 0.58, emissive: 0x000000 });
+  // Limbs wear the body's own skin and paint (see paintLikeBody), so painting the creature paints them too.
   const root = new THREE.Group(); // placed in the world
   const body = new THREE.Group(); // bobs, leans and plays abilities
   root.add(body);
@@ -262,7 +281,7 @@ export function buildCreatureBody(record, opts = {}) {
    * to meet the ground. Whatever a limb ends in decides how it moves: a foot walks, a hand reaches
    * and performs, nothing at all sways like a tail.
    */
-  const disposables = [sweep.geometry, skin, limbMat];
+  const disposables = [sweep.geometry, skin];
   const sides = (l) => (limbPaired(l) ? [1, -1] : [0]);
   const attachOf = (l, side) => {
     if (l.t <= 0.03 && !limbPaired(l)) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), normal: sweep.tail.tan.clone().negate(), r: sweep.tail.r };
@@ -292,7 +311,7 @@ export function buildCreatureBody(record, opts = {}) {
       const k = (lift + rig.at.point.y - 0.04) / (drop(rig) || 1);
       nodes = nodes.map((n) => ({ ...n, y: n.y * k }));
     }
-    const chain = buildChain(nodes, limbMat, disposables, { side: rig.side, paired: rig.side !== 0 });
+    const chain = buildChain(nodes, skin, disposables, { side: rig.side, paired: rig.side !== 0, u0: rig.l.t });
     chain.root.position.copy(rig.at.point);
     chain.root.rotation.x = -rig.side * rig.l.splay;
     if (rig.l.end) {
@@ -743,7 +762,7 @@ export function buildCreatureBody(record, opts = {}) {
     /** See-through while sneaking. */
     setGhost(on) {
       const opacity = on ? 0.42 : 1;
-      for (const mat of [skin, limbMat]) {
+      for (const mat of [skin]) {
         mat.transparent = on;
         mat.opacity = opacity;
         mat.needsUpdate = true;

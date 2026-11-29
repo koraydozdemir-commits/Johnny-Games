@@ -585,11 +585,62 @@ export function createIsland(scene, quality = "medium", regionId = "coast", opts
         z = n.z + Math.sin(a) * (8 + rng() * 6);
       if (isOpen(x, z, 1.5, ISLAND.beach + 12)) bushes.push({ x, z });
     }
-  instanced(new THREE.IcosahedronGeometry(1.2, 1), new THREE.MeshStandardMaterial({ color: look.bush, flatShading: true }), bushes, (o) => {
-    p.set(o.x, heightAt(o.x, o.z) + 0.6, o.z);
-    q.identity();
-    s.set(1.2, 0.9, 1.2);
+  /* Each region grows its own kind of fruit bush, shaded dark at the root and bright at the tips. */
+  const shadeGeo = (geo, base, top) => {
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox,
+      c = new THREE.Color(),
+      lo = new THREE.Color(base),
+      hi = new THREE.Color(top),
+      pos = geo.attributes.position,
+      col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const k = THREE.MathUtils.clamp((pos.getY(i) - min.y) / Math.max(0.001, max.y - min.y), 0, 1);
+      c.copy(lo).lerp(hi, k * k * (3 - 2 * k));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return geo;
+  };
+  const bushKind = REGION.bushKind || REGION.id;
+  const bushBase = mixHex(look.bush, 0x0a1a10, 0.45),
+    bushTop = mixHex(look.bush, 0xffffe0, 0.28);
+  let bushGeo;
+  let bushScale = [1.2, 0.9, 1.2];
+  if (bushKind === "forest") {
+    // Tall, layered shrub with a thin stem: berries hang in the lower tier.
+    bushGeo = mergeGeometries([new THREE.IcosahedronGeometry(1, 1).scale(1.1, 0.8, 1.1).translate(0, 0.8, 0), new THREE.IcosahedronGeometry(0.8, 1).scale(1, 0.85, 1).translate(0.15, 1.7, 0.1), new THREE.CylinderGeometry(0.08, 0.14, 0.9, 5).translate(0, 0.45, 0)].map((g) => g.toNonIndexed()));
+    bushScale = [1.15, 1.15, 1.15];
+  } else if (bushKind === "swamp") {
+    // Low, drooping tangle of fronds trailing to the mud.
+    bushGeo = mergeGeometries([0, 1, 2, 3, 4, 5].map((k) => new THREE.SphereGeometry(0.55, 6, 5).scale(1.7, 0.35, 0.6).rotateY((k / 6) * Math.PI).rotateZ(0.25 * (k % 2 ? 1 : -1)).translate(0, 0.45 + (k % 3) * 0.12, 0).toNonIndexed()));
+    bushScale = [1.15, 1, 1.15];
+  } else if (bushKind === "badlands") {
+    // Prickly pear: a stack of flat pads.
+    bushGeo = mergeGeometries([new THREE.SphereGeometry(0.7, 7, 6).scale(1, 1.15, 0.28).translate(0, 0.75, 0), new THREE.SphereGeometry(0.5, 7, 6).scale(1, 1.1, 0.28).rotateY(1.1).translate(0.55, 1.45, 0.1), new THREE.SphereGeometry(0.45, 7, 6).scale(1, 1.1, 0.28).rotateY(-0.8).translate(-0.5, 1.35, -0.05)].map((g) => g.toNonIndexed()));
+    bushScale = [1.05, 1, 1.05];
+  } else if (bushKind === "volcanic") {
+    // Charred thorn bramble: a spray of dark spikes.
+    bushGeo = mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((k) => new THREE.ConeGeometry(0.2, 1.7, 4).translate(0, 0.85, 0).rotateZ(((k % 3) - 1) * 0.5).rotateY(k * 0.9).toNonIndexed()));
+    bushScale = [1.1, 0.95, 1.1];
+  } else {
+    // Coast: a plump round berry bush.
+    bushGeo = new THREE.IcosahedronGeometry(1.2, 1).toNonIndexed();
+  }
+  shadeGeo(bushGeo, bushBase, bushTop);
+  instanced(bushGeo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }), bushes, (o) => {
+    const v = ((Math.round(o.x * 7) ^ Math.round(o.z * 13)) & 7) / 7; // a little variety bush to bush
+    p.set(o.x, heightAt(o.x, o.z) + (bushKind === "coast" ? 0.6 : 0), o.z);
+    q.setFromAxisAngle(yAxis, v * TAU);
+    s.set(bushScale[0] * (0.85 + v * 0.35), bushScale[1] * (0.85 + v * 0.4), bushScale[2] * (0.85 + v * 0.35));
   });
+  // A soft contact shadow under each, so they sit in the ground instead of floating on it.
+  const bushShadow = new THREE.MeshBasicMaterial({ color: 0x06100a, transparent: true, opacity: 0.28, depthWrite: false });
+  instanced(new THREE.CircleGeometry(1.7, 16).rotateX(-Math.PI / 2), bushShadow, bushes, (o) => {
+    p.set(o.x, heightAt(o.x, o.z) + 0.05, o.z);
+    q.identity();
+    s.setScalar(1);
+  }).renderOrder = 1;
   const fruits = [];
   let growth = 1; // how fast eaten fruit grows back: a season of plenty, or a lean one
   bushes.forEach((b) => {
@@ -597,7 +648,7 @@ export function createIsland(scene, quality = "medium", regionId = "coast", opts
       const a = (f / 3) * TAU + rng();
       const x = b.x + Math.cos(a) * 1.1,
         z = b.z + Math.sin(a) * 1.1;
-      fruits.push({ x, z, y: heightAt(b.x, b.z) + 0.9 + rng() * 0.5, alive: true, regrow: 0 });
+      fruits.push({ x, z, y: heightAt(b.x, b.z) + (bushKind === "badlands" ? 1.5 : bushKind === "swamp" ? 0.7 : bushKind === "forest" ? 0.7 + rng() * 0.8 : 0.9) + rng() * 0.5, alive: true, regrow: 0 });
     }
   });
   // Fruit up in two trees of every three, as in Spore: knock it down (charge, bite or strike the
