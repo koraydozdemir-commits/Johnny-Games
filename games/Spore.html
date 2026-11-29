@@ -899,8 +899,11 @@ body.growthPullback #gameHUD,body.growthPullback #radarWrap,body.growthPullback 
 /* ==== Editor grips ==== */
 .crEditor .ceGrips{position:absolute;inset:0;pointer-events:none}
 .crEditor .ceGrip{position:fixed;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #0b1820;background:#fff;color:#132532;font-size:16px;font-weight:800;line-height:1;display:grid;place-items:center;pointer-events:auto;touch-action:none;padding:0;box-shadow:0 2px 8px #0009,inset 0 -3px #0002;cursor:grab;transition:transform .12s}
-.crEditor .ceGrip.knee,.crEditor .ceGrip.elbow{width:26px;height:26px;margin:-13px 0 0 -13px;background:#ffd25e}
-.crEditor .ceGrip.foot{background:#7ff5e6}
+.crEditor .ceGrip.knee,.crEditor .ceGrip.elbow{box-sizing:border-box;width:30px;height:30px;margin:-15px 0 0 -15px;background:#7ff5e6;border:6px solid #0b1820a6;background-clip:padding-box}
+.crEditor .ceGrip.foot{box-sizing:border-box;width:36px;height:36px;margin:-18px 0 0 -18px;background:#7ff5e6;border:6px solid #0b1820a6;background-clip:padding-box;font-size:11px}
+.crEditor .ceGrip.knee.sel,.crEditor .ceGrip.foot.sel{background:#ffc23a;box-shadow:0 0 0 3px #ffffff66}
+.crEditor .ceGrip.root{width:26px;height:26px;margin:-13px 0 0 -13px;background:#ffd9b0}
+.crEditor #ceLimbKind{min-height:40px;border:2px solid #7896a5;border-radius:18px;background:linear-gradient(#456878,#203e52 55%,#132d40);color:var(--text);padding:0 12px;font-size:16px;flex:1;min-width:0}
 .crEditor .ceGrip.held{transform:scale(1.22);cursor:grabbing;box-shadow:0 0 0 4px #ffffff55,0 2px 8px #0009}
 .crEditor.testing .ceGrips,.crEditor.placing .ceGrips{display:none}
 @media (pointer:coarse){.crEditor .ceGrip{width:40px;height:40px;margin:-20px 0 0 -20px}.crEditor .ceGrip.knee,.crEditor .ceGrip.elbow{width:32px;height:32px;margin:-16px 0 0 -16px}}

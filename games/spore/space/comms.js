@@ -73,7 +73,7 @@ const ask = (k) => `“${(ASK[PLAYER.archetype] || ASK.Diplomat)[k]}”`;
 const PLAYER = { archetype: "Explorer" };
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
-export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat }) {
+export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat, homeJobs }) {
   const player = loadPlayer();
   PLAYER.archetype = S.archetype || player.archetype;
   const world = makeEmpires(galaxy, homeId);
@@ -148,7 +148,7 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
       if (id === emp.home || id === here?.home || id === S.starId) continue;
       if (Math.hypot(s.x - h.x, s.y - h.y) < 0.16) near.push(id);
     }
-    const list = [];
+    const list = emp.own ? [...(homeJobs?.()?.offers() || [])] : [];
     const n1 = 8 + Math.floor(rng() * 4) * 4, n2 = 1 + Math.floor(rng() * 3);
     list.push({ kind: "ore", n: n1, base: n1 * 5 });
     list.push({ kind: "spec", n: n2, base: n2 * 40 });
@@ -156,7 +156,7 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
     list.push({ kind: "hunt", n: 3, base: 150 });
     return list;
   }
-  const describe = (m) => (m.kind === "hunt" ? `Destroy ${m.n} hostile ships (${Math.min(m.progress || 0, m.n)}/${m.n})` : m.kind === "ore" ? `Bring ${m.n} ore` : m.kind === "spec" ? `Bring ${m.n} specimen${m.n > 1 ? "s" : ""}` : `Survey ${galaxy.stars[m.target].name}`);
+  const describe = (m) => (m.kind === "home" ? homeJobs().describe(m.id) : m.kind === "hunt" ? `Destroy ${m.n} hostile ships (${Math.min(m.progress || 0, m.n)}/${m.n})` : m.kind === "ore" ? `Bring ${m.n} ore` : m.kind === "spec" ? `Bring ${m.n} specimen${m.n > 1 ? "s" : ""}` : `Survey ${galaxy.stars[m.target].name}`);
 
   function setView(v) { view = v; render(); }
   function render() {
@@ -215,7 +215,7 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
     } else if (view === "missions") {
       const m = r.mission;
       if (m) {
-        const have = m.kind === "hunt" ? (m.progress || 0) >= m.n : m.kind === "ore" ? S.ore >= m.n : m.kind === "spec" ? S.specimens >= m.n : false;
+        const have = m.kind === "home" ? homeJobs().isDone(m.id) : m.kind === "hunt" ? (m.progress || 0) >= m.n : m.kind === "ore" ? S.ore >= m.n : m.kind === "spec" ? S.specimens >= m.n : false;
         add(`“${describe(m)}.”`, turnIn, { cls: "row reply", sub: m.kind === "visit" ? "go there" : have ? "Turn in" : `${fmtReward(m.base)}`, dis: m.kind === "visit" || !have });
         add("“I cannot do this after all.”", () => { r.mission = null; say("Another time, then."); save(); render(); }, { cls: "row reply" });
       } else {
@@ -278,6 +278,7 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
   function turnIn() {
     const r = rel(), m = r.mission;
     if (!m) return;
+    if (m.kind === "home") homeJobs().complete(m.id);
     if (m.kind === "ore") S.ore -= m.n; else if (m.kind === "spec") S.specimens -= m.n;
     const pay = fmtReward(m.base);
     rewardFx(pay);

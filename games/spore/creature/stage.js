@@ -407,7 +407,9 @@ export function createCreatureStage(o) {
       ...away,
       ...Array.from({ length: Math.max(0, FAMILY_SIZE - away.length) }, (_, k) => {
         const a = (k / FAMILY_SIZE) * TAU + 0.4;
-        return spawnNPC(sp, nestAt.x + Math.cos(a) * 6, nestAt.z + Math.sin(a) * 6, { family: true, trek: !!P.migration });
+        // Mid-migration the family is already at the new nest site, waiting for you.
+        const at = P.migration && !P.migration.to ? P.migration : nestAt;
+        return spawnNPC(sp, at.x + Math.cos(a) * 6, at.z + Math.sin(a) * 6, { family: true, waitAt: at === nestAt ? undefined : { x: at.x, z: at.z } });
       }),
     ];
   }
@@ -502,7 +504,7 @@ export function createCreatureStage(o) {
      Once your brain has grown a little, carnivores come for your family. A few hunters run in from
      the wild and go for the creatures at your nest; drive them off or lose your kin. */
   let raid = null,
-    raidClock = 300 + Math.random() * 150;
+    raidClock = 150 + Math.random() * 80;
   /** Raiders are the nearest meat eaters, a level below you so a raid is a fight you can win. */
   function raidSpecies() {
     const level = Math.max(1, P.brain - 1);
@@ -536,7 +538,7 @@ export function createCreatureStage(o) {
     if (!raid) {
       if (P.brain >= 2 && !intro && !courtship && (raidClock -= dt) <= 0) {
         // Only when you are near enough to come back and defend; otherwise check again soon.
-        if (Math.hypot(P.pos.x - nestAt.x, P.pos.z - nestAt.z) < 90 && startRaid()) raidClock = (300 + Math.random() * 150) / mods.raidRate;
+        if (Math.hypot(P.pos.x - nestAt.x, P.pos.z - nestAt.z) < 90 && startRaid()) raidClock = (150 + Math.random() * 80) / mods.raidRate;
         else raidClock = 30;
       }
       return;
@@ -867,15 +869,7 @@ export function createCreatureStage(o) {
       P.larder = fx.larder === "all" ? 0 : Math.max(0, P.larder + fx.larder);
       syncLarder();
     }
-    if (fx.migrate && atHome && !P.migration) {
-      const to = pickMigrationSite();
-      if (to) {
-        P.migration = to;
-        showBeacon();
-        family.forEach((k) => (k.trek = true));
-        tipOnce("migrate", "Follow the 🐾. Family nearby come too.");
-      }
-    }
+    if (fx.migrate && atHome && !P.migration) P.migrateDue = true; // takes effect at your next respawn
     if (fx.neighbour) {
       const a = Math.atan2(e.n.pos.z - nestAt.z, e.n.pos.x - nestAt.x);
       const spot = world.resolve(nestAt.x + Math.cos(a) * 22, nestAt.z + Math.sin(a) * 22, 2);
@@ -2097,7 +2091,7 @@ export function createCreatureStage(o) {
   function gainXp(amount) {
     if (tribeReady) return;
     P.xp = Math.min(xpNeed(), P.xp + amount);
-    if (P.xp < xpNeed() || brainFx || intro || cine || P.deadTimer > 0) return; // checked again once free
+    if (P.xp < xpNeed() || brainFx || intro || cine || moment || P.deadTimer > 0) return; // checked again once free
     if (P.brain < 5) growBrain();
     else {
       tribeReady = true;
@@ -2617,31 +2611,20 @@ export function createCreatureStage(o) {
     return i + 1 < REGIONS.length && P.brain - 1 > i ? REGIONS[i + 1] : null;
   };
   function startMigration() {
-    P.migrateDue = false;
     const next = nextRegion();
     if (next) {
+      P.migrateDue = false;
       // On to a new region: the way out is across the island, on the far shore.
       P.migration = { x: world.exitSpot.x, z: world.exitSpot.z, to: next.id };
       showBeacon();
-      family.forEach((n) => (n.trek = true));
-      o.sfx("friend");
-      toast("Your species is ready to migrate to " + next.name + "! Lead your family to the far shore", 5);
-      tipOnce("migrateRegion", "Follow the 🐾 to new land.");
-      saveState();
-      return;
+      return true;
     }
     const to = pickMigrationSite();
-    if (!to) {
-      saveState();
-      return;
-    }
+    if (!to) return false;
+    P.migrateDue = false;
     P.migration = to;
     showBeacon();
-    family.forEach((n) => (n.trek = true));
-    o.sfx("friend");
-    toast("Your species is migrating! Lead your family to the new nest", 4.5);
-    tipOnce("migrate", "Follow the 🐾. Family nearby come too.");
-    saveState();
+    return true;
   }
   function finishMigration() {
     note("migrations");
@@ -2653,28 +2636,22 @@ export function createCreatureStage(o) {
     showBeacon();
     playerNest.position.set(nestAt.x, heightAt(nestAt.x, nestAt.z) + 0.2, nestAt.z);
     // Family who kept up settle in; any left far behind find their own way to the new nest.
-    family.forEach((n, k) => {
+    family.forEach((n) => {
       n.trek = false;
-      if (!n.dead && !n.following && Math.hypot(n.pos.x - nestAt.x, n.pos.z - nestAt.z) > 30) {
-        const a = (k / FAMILY_SIZE) * TAU + 0.4;
-        n.pos.set(nestAt.x + Math.cos(a) * 6, 0, nestAt.z + Math.sin(a) * 6);
-        n.pos.y = heightAt(n.pos.x, n.pos.z);
-      }
+      n.waitAt = undefined;
     });
     dust(nestAt.x, nestAt.z, 10, eggMat);
     o.sfx("friend");
-    pop(P, "🏠", "good");
-    toast("You've settled a new nest", 3);
-    gainXp(20);
     P.dna += 10;
-    saveState();
+    startDance(() => {
+      pop(P, "🏠", "good");
+      gainXp(20);
+      saveState();
+    });
   }
   function updateMigration() {
     if (!atHome || leaving) return; // migrations start and end in your home region
-    if (!P.migration) {
-      if (P.migrateDue && !paused && !courtship && !raid && !brainFx && !cine && P.deadTimer <= 0) startMigration();
-      return;
-    }
+    if (!P.migration) return; // the family sets off when you next wake at the nest (see respawn)
     if (Math.hypot(P.pos.x - P.migration.x, P.pos.z - P.migration.z) < 10) finishMigration();
   }
   function recordGeneration() {
@@ -2739,6 +2716,7 @@ export function createCreatureStage(o) {
     P.invulnerable = 3;
     P.target = null;
     saveState();
+    startLeave(); // a migration is owed: the family sets off, and you hatch
   }
 
   /* ---- saving ---------------------------------------------------------- */
@@ -2973,7 +2951,7 @@ export function createCreatureStage(o) {
     streamClock = 0,
     hudClock = 0,
     saveClock = 20,
-    migrateClock = 150 + Math.random() * 90,
+    migrateClock = 70 + Math.random() * 45,
     paused = false;
   camPos.set(P.pos.x - Math.cos(camYaw) * 12, heightAt(P.pos.x, P.pos.z) + 9, P.pos.z + Math.sin(camYaw) * 12);
   const tmp = new THREE.Vector3();
@@ -3584,6 +3562,196 @@ export function createCreatureStage(o) {
     }
   }
 
+  /* ---- the family moves on -----------------------------------------------------
+     Migration waits for your next respawn. Then a short cutscene: your family sets off for the new
+     nest, one stays back by the egg you hatch from, and you make your own way there. Arriving, you and
+     your family dance together, and the new nest is where you wake from then on. Tap to skip. */
+  let moment = null;
+  const lookHeading = (from, to) => Math.atan2(-(to.z - from.z), to.x - from.x);
+  /** Drive a cutscene-controlled creature: walk to a spot, face a spot, or just stand. */
+  function runScript(n, dt) {
+    const sc = n.script;
+    let moving = 0;
+    if (sc.to) {
+      const dx = sc.to.x - n.pos.x,
+        dz = sc.to.z - n.pos.z,
+        d = Math.hypot(dx, dz);
+      if (d > 0.4) {
+        const step = Math.min(d, sc.speed * dt);
+        n.heading = Math.atan2(-dz, dx);
+        n.pos.x += (dx / d) * step;
+        n.pos.z += (dz / d) * step;
+        moving = sc.speed;
+      }
+    }
+    if (!moving && sc.face) n.heading = lookHeading(n.pos, sc.face);
+    n.pos.y = heightAt(n.pos.x, n.pos.z);
+    n.speed = moving;
+    n.body.root.position.copy(n.pos);
+    n.body.root.rotation.y = n.heading;
+    n.body.update(dt, moving);
+  }
+  function momentOverlay(caption) {
+    const el = document.createElement("div");
+    el.className = "stageIntro";
+    el.innerHTML = `<i class="lbTop"></i><i class="lbBottom"></i><div class="siTitle"><small></small></div><button class="siSkip">Skip ▸</button>`;
+    el.querySelector("small").textContent = caption || "";
+    document.body.appendChild(el);
+    hud.classList.add("intro");
+    el.querySelector(".siSkip").onclick = () => moment && (moment.t = moment.dur);
+    el.addEventListener("pointerdown", (e) => e.target === el && moment && (moment.t = moment.dur));
+    requestAnimationFrame(() => el.classList.add("show"));
+    return el;
+  }
+  let eggMesh = null;
+  /** After you wake at the nest with a migration owed: the family leaves, you hatch. */
+  function startLeave() {
+    if (moment || !atHome || P.migration || !P.migrateDue || !startMigration()) return false;
+    const site = P.migration,
+      live = family.filter((n) => !n.dead && !n.following);
+    const dir = Math.atan2(site.z - P.pos.z, site.x - P.pos.x);
+    const dx = Math.cos(dir),
+      dz = Math.sin(dir);
+    live.forEach((n, k) => {
+      const out = 30 + k * 2;
+      const side = (k - (live.length - 1) / 2) * 3;
+      n.script =
+        k === 0
+          ? { to: null, face: P.pos, speed: 0 } // this one stays back with the egg
+          : { to: { x: P.pos.x + dx * out - dz * side, z: P.pos.z + dz * out + dx * side }, speed: 3.6 };
+    });
+    P.invulnerable = 99;
+    P.body.root.visible = false;
+    if (!eggMesh) eggMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), eggMat);
+    const es = Math.max(0.8, P.scale) * 0.9;
+    eggMesh.scale.set(es * 0.8, es * 1.1, es * 0.8);
+    eggMesh.position.set(P.pos.x, heightAt(P.pos.x, P.pos.z) + es * 0.9, P.pos.z);
+    eggMesh.rotation.set(0, 0, 0);
+    scene.add(eggMesh);
+    P.heading = lookHeading(P.pos, site);
+    moment = { kind: "leave", t: 0, dur: 11, live, dir, es, hatched: false, scale0: P.body.root.scale.x, overlay: momentOverlay("Your family moves on") };
+    setTimeout(() => moment?.overlay.classList.add("titled"), 700);
+    o.sfx("friend");
+    return true;
+  }
+  /** You and your family dance together at the new nest. */
+  function startDance(after) {
+    if (moment) return;
+    const centre = { x: nestAt.x, z: nestAt.z };
+    const live = family.filter((n) => !n.dead && !n.following);
+    const r = 4.5 + P.scale * 2;
+    live.forEach((n, k) => {
+      const a = (k / Math.max(1, live.length)) * TAU;
+      n.pos.set(centre.x + Math.cos(a) * r, 0, centre.z + Math.sin(a) * r);
+      n.script = { to: null, face: centre, speed: 0 };
+    });
+    P.pos.set(centre.x, heightAt(centre.x, centre.z), centre.z);
+    P.invulnerable = 99;
+    moment = { kind: "dance", t: 0, dur: 7, live, centre, after, beat: 0, overlay: momentOverlay("") };
+    o.sfx("friend");
+  }
+  function updateMoment(dt) {
+    const m = moment;
+    m.t += dt;
+    const k = Math.min(1, m.t / m.dur);
+    if (m.kind === "leave") {
+      // The egg wobbles, then cracks open and you climb out.
+      const wob = THREE.MathUtils.clamp((m.t - 5.2) / 2.8, 0, 1);
+      if (!m.hatched) {
+        eggMesh.rotation.z = Math.sin(m.t * 17) * 0.16 * wob;
+        eggMesh.rotation.x = Math.sin(m.t * 13 + 1) * 0.1 * wob;
+        if (m.t > 5.2 && m.t - dt <= 5.2) m.live[0] && act(m.live[0], "charm");
+        if (m.t >= 8) {
+          m.hatched = true;
+          dust(P.pos.x, P.pos.z, 12, eggMat);
+          scene.remove(eggMesh);
+          P.body.root.visible = true;
+          o.sfx("friend");
+        }
+      }
+      if (m.hatched) P.body.root.scale.setScalar(m.scale0 * (0.35 + 0.65 * Math.min(1, (m.t - 8) / 1.3)));
+      P.body.root.position.copy(P.pos);
+      P.body.root.rotation.y = P.heading;
+      P.body.update(dt, 0);
+      // Camera: behind the egg, watching the family walk off into the distance, then swinging round behind you.
+      const dx = Math.cos(m.dir),
+        dz = Math.sin(m.dir);
+      const sway = Math.sin(m.t * 0.4) * 3;
+      tmp.set(P.pos.x - dx * 13 - dz * sway, P.pos.y + 5.5 + k * 1.5, P.pos.z - dz * 13 + dx * sway);
+      const behind = Math.min(1, Math.max(0, (m.t - 9) / 2));
+      if (behind > 0) {
+        const dist = (10 + P.scale * 2.5) * 0.85;
+        tmp.lerp(new THREE.Vector3(P.pos.x - Math.cos(P.heading) * dist, P.pos.y + 6 + P.scale * 1.6, P.pos.z + Math.sin(P.heading) * dist), behind);
+      }
+      tmp.y = Math.max(tmp.y, heightAt(tmp.x, tmp.z) + 2);
+      camera.position.copy(tmp);
+      camera.lookAt(P.pos.x + dx * 6 * (1 - behind), P.pos.y + 1.6, P.pos.z + dz * 6 * (1 - behind));
+      camPos.copy(camera.position);
+      if (m.t > 10) m.overlay.classList.remove("titled");
+    } else {
+      // Everyone dances in a ring round you, the camera circling slowly.
+      m.beat -= dt;
+      if (m.beat <= 0) {
+        m.beat = 1.35;
+        const move = ["dance", "charm"][Math.floor(m.t / 1.35) % 2];
+        act(P, move);
+        m.live.forEach((n, i) => act(n, i % 2 ? move : move === "dance" ? "charm" : "dance"));
+      }
+      P.body.root.position.copy(P.pos);
+      P.body.root.rotation.y = P.heading;
+      P.body.update(dt, 0);
+      const a = m.t * 0.38 + 0.6,
+        rad = 12 + P.scale * 3;
+      tmp.set(m.centre.x + Math.cos(a) * rad, P.pos.y + 4.6 + P.scale, m.centre.z + Math.sin(a) * rad);
+      tmp.y = Math.max(tmp.y, heightAt(tmp.x, tmp.z) + 2);
+      camera.position.copy(tmp);
+      camera.lookAt(m.centre.x, P.pos.y + 1.4, m.centre.z);
+      camPos.copy(camera.position);
+      P.heading = lookHeading(P.pos, { x: m.centre.x + Math.cos(a), z: m.centre.z + Math.sin(a) });
+    }
+    if (m.t >= m.dur) endMoment();
+  }
+  function endMoment() {
+    const m = moment;
+    if (!m) return;
+    moment = null;
+    const el = m.overlay;
+    el.classList.remove("show", "titled");
+    setTimeout(() => el.remove(), 700);
+    hud.classList.remove("intro");
+    if (m.kind === "leave") {
+      if (eggMesh?.parent) scene.remove(eggMesh);
+      P.body.root.visible = true;
+      P.body.root.scale.setScalar(m.scale0);
+      // The family is already at the new nest; the one who stayed back trails along behind you.
+      const site = P.migration;
+      m.live.forEach((n, k) => {
+        n.script = null;
+        if (k === 0) {
+          n.trek = true;
+          return;
+        }
+        const a = (k / FAMILY_SIZE) * TAU + 0.4;
+        n.pos.set(site.x + Math.cos(a) * 5, 0, site.z + Math.sin(a) * 5);
+        n.pos.y = heightAt(n.pos.x, n.pos.z);
+        n.waitAt = { x: site.x, z: site.z };
+      });
+      P.invulnerable = 3;
+      camYaw = P.heading;
+      camPos.copy(camera.position);
+      saveState();
+    } else {
+      m.live.forEach((n) => (n.script = null));
+      // You wake here from now on; step out of the nest itself.
+      const at = world.resolve(nestAt.x, nestAt.z - 7, 1.2);
+      P.pos.set(at.x, 0, at.z);
+      P.invulnerable = 3;
+      camYaw = P.heading;
+      toast("You've settled a new nest", 2.4);
+      m.after?.();
+    }
+  }
+
   /* ---- crawl-out cinematic -------------------------------------------------
      The new creature wades out of the surf onto the beach below its nest while the camera swings
      from in front of it, low over the water, round to its usual place behind. Tap to skip. */
@@ -4174,6 +4342,10 @@ export function createCreatureStage(o) {
         continue;
       }
       if (n.abducted) continue; // the UFO has it
+      if (n.script) {
+        runScript(n, dt); // a cutscene is directing it
+        continue;
+      }
       if (n.temporary !== undefined && (n.temporary -= dt) <= 0) {
         n.dead = true;
         despawnNPC(n);
@@ -4199,7 +4371,7 @@ export function createCreatureStage(o) {
       const home = n.nest
         ? n.nest.site
         : n.family || n.raider
-          ? nestAt
+          ? n.waitAt || nestAt
           : n.epic
             ? epicHome(n.epic)
             : n.rogue
@@ -4766,7 +4938,7 @@ export function createCreatureStage(o) {
       !atHome
         ? "Visiting " + REGION.name + ". Your nest is in " + regionById(homeRegion).name + ": open the map to travel home."
         : P.migration
-          ? (P.migration.to ? "Migrate to " + regionById(P.migration.to).name + ": lead your family to the far shore · " : "Migrate: lead your family to the new nest · ") +
+          ? (P.migration.to ? "Make your way to the far shore of " + REGION.name + " · " : "Make your way to the new nest · ") +
             Math.round(Math.hypot(P.migration.x - P.pos.x, P.migration.z - P.pos.z)) +
             "m" +
             (tribeReady ? ". Then mate there." : "")
@@ -5172,7 +5344,7 @@ export function createCreatureStage(o) {
           P.dna += 25;
           gainXp(30, true);
           pop(P, "🧭", "good");
-          tipOnce("newRegion_" + regionId, REGION.name);
+          setTimeout(() => !moment && !leaving && startDance(), 600);
         }
         saveState(); // clears the arrival
       }, 900);
@@ -5247,6 +5419,13 @@ export function createCreatureStage(o) {
         updateNPCs(dt, timeUniform.value);
         return;
       }
+      if (moment) {
+        updateMoment(dt);
+        updateDust(dt);
+        emotes.update(dt);
+        updateNPCs(dt, timeUniform.value);
+        return;
+      }
       if (cine) {
         updateStickThrow(dt);
         if (disposed) return; // handed over to the Tribal Stage
@@ -5276,7 +5455,7 @@ export function createCreatureStage(o) {
       leanPulse = Math.max(0, leanPulse - dt);
       if (arcState.win > 0 && (arcState.win -= dt) <= 0) arcState.winEnc = null;
       if ((migrateClock -= dt) <= 0) {
-        migrateClock = 150 + Math.random() * 90;
+        migrateClock = 70 + Math.random() * 45;
         migrateNests(1);
       }
       // Camera trails behind and above, swinging round slowly.

@@ -22,7 +22,7 @@ test("every choice has an outcome, and every outcome is real", () => {
 
 test("encounters wait their turn, respect the moment, and alternate", () => {
   const s = readEncounters(null, () => 0);
-  assert.ok(s.clock >= 360, "a quiet start");
+  assert.ok(s.clock >= 180, "a quiet start");
   assert.equal(pickEncounter(s, ctx()), null);
   s.clock = 0;
   assert.equal(pickEncounter(s, ctx({ busy: true })), null, "not during a raid or migration");
@@ -31,7 +31,7 @@ test("encounters wait their turn, respect the moment, and alternate", () => {
   assert.equal(pickEncounter(s, ctx({ strayNear: false, atHome: false })), null, "rivals come to your nest");
   const first = pickEncounter(s, ctx());
   encounterDone(s, first, () => 0.5);
-  assert.ok(s.clock >= 600);
+  assert.ok(s.clock >= 300);
   s.clock = 0;
   assert.notEqual(pickEncounter(s, ctx()), first, "the other kind next");
   s.neighbour = { kind: "nest", index: 2, x: 1, z: 2 };
