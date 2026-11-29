@@ -9,6 +9,7 @@ import { makeGalaxy, makeSystem, STAR_KINDS } from "./galaxy/gen.js";
 import { makePlanet, makeRings, bakeLog, PALETTES } from "./planets.js";
 import { createStarView } from "./starview.js";
 import { createComms } from "./comms.js";
+import { createHome } from "./home.js";
 import { makeSky, makeSun, makeBelt, makeComet, Particles, glowSprite, rockGeos, rockMat } from "./space.js";
 import { makeShip, Trail, MUZZLES } from "./ship.js";
 import { addCities, makeCritter } from "./cities.js";
@@ -634,8 +635,10 @@ async function boot() {
   const renderPass = composer.passes[0];
   const starView = createStarView({ renderer, galaxy, sky, environment: scene.environment, homeId: HOME, onArrive: (star) => arrive(star), onEnter: () => closeStars(), toast, sound, S });
   starView.setCurrent(startStar.id);
-  comms = createComms({ galaxy, S, homeId: HOME, toast, sound, starView, retreat: (id) => { starView.setCurrent(id); arrive(galaxy.stars[id]); } });
+  let home = null;
+  comms = createComms({ galaxy, S, homeId: HOME, toast, sound, starView, retreat: (id) => { starView.setCurrent(id); arrive(galaxy.stars[id]); }, homeJobs: () => home });
   comms.refresh(startStar.id, "close");
+  home = createHome({ S, comms, homeId: HOME, toast, sound });
   starView.addSignals(comms.world.empires);
   const save = () => {
     try {
@@ -828,6 +831,7 @@ async function boot() {
     S.pos.addScaledVector(dirOf(S.yaw, S.pitch), S.speed * dt);
     // Close in, autopilot eases the last stretch so it can't circle the spot.
     if (S.auto && S.pos.distanceTo(S.auto.arrive) < 60) S.pos.lerp(S.auto.arrive, Math.min(1, dt * 1.4));
+    home?.update(sys, S.orbiting);
     if (S.orbiting && !S.beam) {
       const rel = S.pos.clone().sub(body.group.position);
       rel.applyAxisAngle(V(0, 1, 0), dt * 0.018);
