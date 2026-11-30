@@ -14,6 +14,9 @@ import { makeSky, makeSun, makeBelt, makeComet, Particles, glowSprite, rockGeos,
 import { makeShip, Trail, MUZZLES } from "./ship.js";
 import { addCities, makeCritter } from "./cities.js";
 import { sound } from "./sound.js";
+import { loadWorld, readSpace, SPACE_KEY } from "./world.js";
+import { loadPlayer } from "./player.js";
+import { addEvent, readChronicle, CHRONICLE_KEY } from "../lineage.js";
 
 const $ = (id) => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -40,12 +43,13 @@ async function boot() {
   };
 
   await step("Charting the galaxy", 4);
-  const galaxy = makeGalaxy(77);
-  const HOME = 1046; // Peis, your home system
-  let saved = null;
-  try {
-    saved = JSON.parse(localStorage.getItem("johnny-spore-space-test") || "null");
-  } catch {}
+  const world = await loadWorld();
+  const galaxy = makeGalaxy(world.seed);
+  const HOME = galaxy.stars[world.homeStar] ? world.homeStar : galaxy.starts[0]; // your home system
+  const APPROVED = galaxy.seed === 77 && HOME === 1046; // the hand-placed layout of the first look test
+  const player = loadPlayer();
+  const saved = readSpace(localStorage.getItem(SPACE_KEY), galaxy.seed);
+  let launched = !!saved?.launched;
   const startStar = galaxy.stars[saved?.star ?? HOME] || galaxy.stars[HOME];
 
   await step("Painting the galaxy", 12);
@@ -69,7 +73,7 @@ async function boot() {
   /* ---------- a star system, built on demand ---------- */
   const LABEL = (type) => (PALETTES[type]?.atmo && !type.startsWith("gas") ? PALETTES[type].atmo : PALETTES[type]?.a || "#ccc");
   const TYPE_OF = (info, i, star) => {
-    if (info.type === "gas") return (star.id === HOME ? i === 3 : hash01(star.id * 31 + i) < 0.4) ? "gasBlue" : "gas";
+    if (info.type === "gas") return (APPROVED && star.id === HOME ? i === 3 : hash01(star.id * 31 + i) < 0.4) ? "gasBlue" : "gas";
     if (info.type === "volcanic") return "lava";
     return PALETTES[info.type] ? info.type : "barren";
   };
@@ -84,6 +88,9 @@ async function boot() {
   async function buildSystem(star, say = step) {
     const system = makeSystem(galaxy.seed, star);
     const pl = system.planets;
+    const hand = APPROVED && star.id === HOME;
+    // The world your species was born on keeps its cities, whichever kind of star it circles.
+    if (star.id === HOME && world.homeIndex !== null && pl[world.homeIndex]) pl.forEach((p, i) => (p.homeworld = i === world.homeIndex));
     const rts = [];
     bakeLog.list = rts;
     const group = new THREE.Group();
@@ -112,13 +119,13 @@ async function boot() {
     const right0 = fwd0.clone().cross(V(0, 1, 0)).normalize();
     const up0 = right0.clone().cross(fwd0);
     const sizeOf = (p) => (p.type === "gas" ? 120 + p.radius * 9 : clamp(22 + p.radius * 32, 24, 95));
-    const heroR = star.id === HOME ? 60 : sizeOf(pl[heroIdx]);
+    const heroR = hand ? 60 : star.id === HOME ? Math.max(60, sizeOf(pl[heroIdx])) : sizeOf(pl[heroIdx]);
     const inView = (rightDeg, upDeg, dist) => SPOT.clone().addScaledVector(viewFromPlanet, heroR * 3.33).addScaledVector(fwd0.clone().addScaledVector(right0, Math.tan(rightDeg / 57.3)).addScaledVector(up0, Math.tan(upDeg / 57.3)).normalize(), dist);
-    const layout = star.id === HOME
+    const layout = hand
       ? [{ radius: 60, position: SPOT, atmo: 0.15 }, { radius: 72, position: polar(1350, 2.3, 20) }, { radius: 40, position: polar(2300, 3.9, -30) }, { radius: 170, position: polar(3100, 1.7, 40) }, { radius: 150, position: inView(9, 23, 2300) }, { radius: 26, position: polar(4800, 5.2, 60) }]
       : pl.map((p, i) => (i === heroIdx ? { radius: heroR, position: SPOT, atmo: 0.15 } : { radius: sizeOf(p), position: polar(orbitDist(p.orbit), 0.9 + hash01(star.id * 7 + i) * 4.6, (hash01(i * 3 + star.id) - 0.5) * 120) }));
     // The ringed giant gets a place in your first view if there is one.
-    if (star.id !== HOME) {
+    if (!hand) {
       const ringed = pl.findIndex((p, i) => p.rings && i !== heroIdx);
       if (ringed >= 0) layout[ringed].position = inView(9, 23, Math.max(1800, layout[ringed].position.distanceTo(SPOT) * 0.8));
     }
@@ -144,11 +151,11 @@ async function boot() {
     let cityDirs = [];
     if (pl[heroIdx].homeworld) {
       await say("Founding cities", 78);
-      cityDirs = addCities(home, 6, star.id === HOME ? V(-0.42, 0.12, 0.9).normalize() : viewFromPlanet.clone().lerp(toSun, 0.3).normalize());
+      cityDirs = addCities(home, 6, hand ? V(-0.42, 0.12, 0.9).normalize() : viewFromPlanet.clone().lerp(toSun, 0.3).normalize());
     }
 
     await say("Scattering moons and rocks", 84);
-    const moonProto = makePlanet(renderer, { type: "moon", radius: 1, seed: star.id === HOME ? 4.2 : 4.2 + (star.id % 7), position: V(), quality: 0.5 });
+    const moonProto = makePlanet(renderer, { type: "moon", radius: 1, seed: hand ? 4.2 : 4.2 + (star.id % 7), position: V(), quality: 0.5 });
     const moons = [];
     bodies.forEach((p, i) => {
       const count = Math.min(pl[i].moons, 4);
@@ -163,8 +170,8 @@ async function boot() {
 
     // An asteroid belt in the widest gap past your world.
     const dists = layout.map((L) => Math.hypot(L.position.x, L.position.z)).sort((a, b) => a - b);
-    let beltR = star.id === HOME ? 1830 : dists.at(-1) + 700;
-    if (star.id !== HOME)
+    let beltR = hand ? 1830 : dists.at(-1) + 700;
+    if (!hand)
       for (let i = 0; i < dists.length - 1; i++)
         if (dists[i] >= heroD && dists[i + 1] - dists[i] > 900) {
           beltR = (dists[i] + dists[i + 1]) / 2;
@@ -636,14 +643,24 @@ async function boot() {
   const starView = createStarView({ renderer, galaxy, sky, environment: scene.environment, homeId: HOME, onArrive: (star) => arrive(star), onEnter: () => closeStars(), toast, sound, S });
   starView.setCurrent(startStar.id);
   let home = null;
-  comms = createComms({ galaxy, S, homeId: HOME, toast, sound, starView, retreat: (id) => { starView.setCurrent(id); arrive(galaxy.stars[id]); }, homeJobs: () => home });
+  comms = createComms({ galaxy, S, player, homeId: HOME, toast, sound, starView, retreat: (id) => { starView.setCurrent(id); arrive(galaxy.stars[id]); }, homeJobs: () => home });
   comms.refresh(startStar.id, "close");
   home = createHome({ S, comms, homeId: HOME, toast, sound });
   starView.addSignals(comms.world.empires);
   const save = () => {
     try {
-      localStorage.setItem("johnny-spore-space-test", JSON.stringify({ star: sys.star.id, ore: S.ore, specimens: S.specimens }));
+      // Another tab may have switched universes: never write this flight into someone else's.
+      if (world.universeId && localStorage.getItem("johnny-spore-universe") !== world.universeId) return;
+      localStorage.setItem(SPACE_KEY, JSON.stringify({ v: 1, seed: galaxy.seed, launched, star: sys.star.id, ore: S.ore, specimens: S.specimens }));
+      comms?.save();
     } catch {}
+  };
+  setInterval(() => launched && save(), 10000);
+  addEventListener("pagehide", () => launched && save());
+  document.addEventListener("visibilitychange", () => document.hidden && launched && save());
+  $("bMenu").onclick = () => {
+    save();
+    location.href = "../Spore.html";
   };
   function setMode(m) {
     mode = m;
@@ -981,6 +998,15 @@ async function boot() {
     sound.start(); startMusic();
     $("title").classList.add("gone");
     document.body.classList.add("live");
+    // From here on, a species that has united its world continues in Space.
+    if (player.unified) {
+      launched = true;
+      try {
+        const chronicle = readChronicle(localStorage.getItem(CHRONICLE_KEY));
+        if (addEvent(chronicle, { key: "space:launch", stage: "space", icon: "🚀", major: true, text: player.name + " left its homeworld for the stars." })) localStorage.setItem(CHRONICLE_KEY, JSON.stringify(chronicle));
+      } catch {}
+    }
+    save();
     setTimeout(() => $("hint").classList.add("gone"), 9000);
   };
   if (!window.__manual) requestAnimationFrame(frame); // tests step the loop by hand

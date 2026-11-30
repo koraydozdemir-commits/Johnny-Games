@@ -3000,7 +3000,7 @@ export function createCivStage(o) {
     el.querySelector("#cvKeep").onclick = hideVictory;
     el.querySelector("#cvSpace").onclick = () => {
       saveState();
-      location.href = "Spore Space.html";
+      location.href = "spore/space.html";
     };
     el.querySelector("#cvStory").onclick = () => {
       hideVictory();
@@ -3517,7 +3517,8 @@ export function createCivStage(o) {
     void pill.offsetWidth;
     pill.classList.add(delta > 0 ? "bump" : "dip");
   }
-  let nationsHtml = "",
+  let goalHtml = "",
+    nationsHtml = "",
     unitsHtml = "";
   function updateHUD() {
     const money = Math.floor(T.money),
@@ -3530,7 +3531,17 @@ export function createCivStage(o) {
     $h("#cvCities").textContent = yourCities().length + "/" + T.cities.length;
     $h("#cvVeh").textContent = vehiclesOf(YOU).length + "/" + vehicleCap(YOU);
     const left = T.cities.length - yourCities().length;
-    $h("#cvGoal").innerHTML = T.won ? `${CIV_CARDS[T.card]?.icon || "✦"} The world is united` : left ? `<span class="cvGoalBar"><i style="width:${Math.round((yourCities().length / T.cities.length) * 100)}%"></i></span>Unite the planet: ${left} ${left === 1 ? "city" : "cities"} to go` : "";
+    // Rewritten only when it changes, so the button isn't replaced under a finger.
+    const goal = T.won ? `${CIV_CARDS[T.card]?.icon || "✦"} The world is united <button class="cvToSpace" data-space>🚀 To space</button>` : left ? `<span class="cvGoalBar"><i style="width:${Math.round((yourCities().length / T.cities.length) * 100)}%"></i></span>Unite the planet: ${left} ${left === 1 ? "city" : "cities"} to go` : "";
+    if (goal !== goalHtml) {
+      $h("#cvGoal").innerHTML = goalHtml = goal;
+      const space = $h("#cvGoal [data-space]");
+      if (space)
+        space.onclick = () => {
+          saveState();
+          location.href = "spore/space.html";
+        };
+    }
     // The rival leaders, as faces: their mood, your relations (the ring), and a message waiting.
     const nh = T.nations
       .map((n) => {

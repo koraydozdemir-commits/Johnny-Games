@@ -552,6 +552,7 @@ function devActions() {
     { group: "Jump to stage", label: "🦎 Creature", run: () => devJump?.("creature") },
     { group: "Jump to stage", label: "🛖 Tribe", run: () => devJump?.("tribe") },
     { group: "Jump to stage", label: "🏛 Civilization", run: () => devJump?.("civ") },
+    { group: "Jump to stage", label: "🚀 Space", run: () => devJump?.("space") },
   ];
   if (creatureStage) {
     const d = creatureStage.debug;
@@ -5495,6 +5496,12 @@ function bindUI() {
       updateHUD();
     };
     const jumpTo = (stage) => {
+      // Space is a page of its own: save what's running and fly there.
+      if (stage === "space") {
+        saveRunningGame();
+        universe?.session.flush();
+        return void setTimeout(() => (location.href = "spore/space.html"), 150);
+      }
       if (state.runStarted && stage === currentStage()) return;
       clearScreens();
       if (civStage) stopCivStage();
@@ -5748,6 +5755,14 @@ function bindUI() {
       };
       $("#intro .options").prepend(tb);
     }
+  }
+  if (summarize(currentKeys(localStorage)).stage === "Space") {
+    const sb = document.createElement("button");
+    sb.id = "contSpace";
+    sb.textContent = "Continue in space";
+    sb.className = "primary";
+    sb.onclick = () => (location.href = "spore/space.html");
+    $("#intro .options").prepend(sb);
   }
   if (resumeExists) {
     const rb = document.createElement("button");
@@ -6449,7 +6464,7 @@ function backToTitle() {
 }
 /** Resume the furthest stage saved in this universe. */
 function continueGame() {
-  for (const id of ["contCiv", "contTribe", "contLand", "contCell"]) {
+  for (const id of ["contSpace", "contCiv", "contTribe", "contLand", "contCell"]) {
     const b = document.getElementById(id);
     if (b) return b.click();
   }
@@ -6772,7 +6787,7 @@ function syncPedia() {
   const traits = [progress.cellStageComplete && progress.dietCard ? DIET_CARDS[progress.dietCard]?.title : null, cs?.instinct && INSTINCTS[cs.instinct] ? INSTINCTS[cs.instinct].title : cs?.card ? CREATURE_CARDS[cs.card]?.title : null, ts?.path ? { peace: "Diplomatic", balance: "Industrious", conquest: "Warlike" }[ts.path] : null].filter(Boolean);
   const cv = loadCivSave();
   if (cv?.won && CIV_CARDS[cv.card]) traits.push(CIV_CARDS[cv.card].name);
-  const stage = civStage || cv ? "Civilization" : tribeStage || ts ? "Tribal" : creatureStage || cs ? "Creature" : "Cell";
+  const stage = summarize(currentKeys(localStorage)).stage === "Space" ? "Space" : civStage || cv ? "Civilization" : tribeStage || ts ? "Tribal" : creatureStage || cs ? "Creature" : "Cell";
   const lastThumb = [...progress.history].reverse().find((g) => g.thumb)?.thumb || null;
   S.record({
     id: "species:player",

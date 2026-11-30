@@ -4,6 +4,7 @@ import { ARCHETYPES, BANDS, band, makeEmpires, createRelations, score, addReason
 import { rng32 } from "../galaxy/names.js";
 import { createPortrait } from "./portrait.js";
 import { loadPlayer } from "./player.js";
+import { EMPIRES_KEY } from "./world.js";
 import { speak, stopSpeech, preloadVoice, duckMusic } from "./voice.js";
 
 const css = `
@@ -73,15 +74,15 @@ const ask = (k) => `“${(ASK[PLAYER.archetype] || ASK.Diplomat)[k]}”`;
 const PLAYER = { archetype: "Explorer" };
 const pick = (arr, seed) => arr[Math.abs(seed) % arr.length];
 
-export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat, homeJobs }) {
-  const player = loadPlayer();
+export function createComms({ galaxy, S, player = loadPlayer(), homeId, toast, sound, starView, retreat, homeJobs }) {
   PLAYER.archetype = S.archetype || player.archetype;
   const world = makeEmpires(galaxy, homeId);
   // Your own empire: always on your side. Same species every time.
-  const own = { id: "own", own: true, home: homeId, archetype: PLAYER.archetype, name: player.record ? `${player.name} Empire` : "Your Empire", short: "Home", color: "#5cf0c8", seed: 1046 * 7919 + 13, mood: 0, record: player.record };
-  const KEY = "johnny-spore-empires-test";
+  const own = { id: "own", own: true, home: homeId, archetype: PLAYER.archetype, name: player.name !== "Your species" ? `${player.name} Empire` : "Your Empire", short: "Home", color: "#5cf0c8", seed: 1046 * 7919 + 13, mood: 0, record: player.record };
+  const KEY = EMPIRES_KEY;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch {}
+  if (saved.seed !== galaxy.seed) saved = {}; // empires belong to one galaxy
   const rels = {};
   for (const e of [...world.empires, own]) rels[e.id] = Object.assign(createRelations(e), saved.rel?.[e.id] || {});
   S.credits = saved.credits ?? 40;
@@ -89,7 +90,7 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
   S.charge ??= saved.charge ?? 100;
   S.drive = saved.drive ?? 0;
   starView?.setDrive?.(S.drive);
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ rel: rels, credits: S.credits, hull: S.hull, charge: S.charge, drive: S.drive })); } catch {} };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ seed: galaxy.seed, rel: rels, credits: S.credits, hull: S.hull, charge: S.charge, drive: S.drive })); } catch {} };
 
   const style = document.createElement("style");
   style.textContent = css;
@@ -414,5 +415,5 @@ export function createComms({ galaxy, S, homeId, toast, sound, starView, retreat
   for (const e of world.empires) if (rels[e.id].met && !e.keis) starView?.addEmpire?.(e, world.empires.length);
 
   const onKill = () => { for (const x of [...world.empires, own]) { const m = rels[x.id].mission; if (m?.kind === "hunt" && (m.progress || 0) < m.n) { m.progress = (m.progress || 0) + 1; if (m.progress >= m.n) toast(`Job done. Report back to ${x.short}`, 4); } } save(); };
-  return { onKill, onArrive, refresh, world, rels, own, open: (e, v) => open(e, v), showCredits, save, portrait };
+  return { seed: galaxy.seed, onKill, onArrive, refresh, world, rels, own, open: (e, v) => open(e, v), showCredits, save, portrait };
 }
