@@ -78,6 +78,7 @@ export function makeEmpires(galaxy, homeId) {
     });
     owner[s] = best;
   }
+  owner[homeId] = -1; // your own sun is never anyone else's
   const all = [...empires, keis];
   return { empires: all, owner, of: (starId) => (owner[starId] >= 0 ? all[owner[starId]] : null) };
 }

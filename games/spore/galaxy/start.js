@@ -166,7 +166,7 @@ export function createGalaxyStart(o) {
   const tex = { cloud: keep(cloudTexture(77)), glow: keep(glowTexture()), ring: keep(ringTexture()) };
   // Saved species (each its own universe and galaxy), and the ring colour of each stage.
   const speciesList = (o.species || []).map((x) => ({ ...x }));
-  const STAGE_COLORS = { Cell: 0x5fc8ff, Creature: 0x6fe08a, Tribal: 0xffc35a, Civilization: 0xd59bff };
+  const STAGE_COLORS = { Cell: 0x5fc8ff, Creature: 0x6fe08a, Tribal: 0xffc35a, Civilization: 0xd59bff, Space: 0x7ff0e0 };
 
   /* ---- the galaxy's look -------------------------------------------------------------------- */
   let G = null; // the built galaxy: { seed, galaxy, group, starWorld(id), ... }
@@ -519,7 +519,7 @@ export function createGalaxyStart(o) {
 
   /* ---- saved species, chosen in the galaxy -------------------------------------------------------- */
   const evolved = speciesList.filter((x) => x.stage !== "New");
-  const STAGE_ICON = { Cell: "◉", Creature: "🦎", Tribal: "⛺", Civilization: "🏛" };
+  const STAGE_ICON = { Cell: "◉", Creature: "🦎", Tribal: "⛺", Civilization: "🏛", Space: "🚀" };
   const ago = (t) => {
     if (!t) return "";
     const m = Math.round((Date.now() - t) / 60000);
@@ -577,7 +577,7 @@ export function createGalaxyStart(o) {
         <p>${STAGE_ICON[sp.stage] || ""} ${esc(sp.stage)} Stage · ${esc(sp.detail || "")}</p></div>
         <button class="gsRound" id="gsClose" aria-label="Back to the galaxy">✕</button>
       </div>
-      <div class="gsProg" role="img" aria-label="Evolution ${pct}% of the way to the stars"><i style="width:${pct}%"></i><span>Cell</span><span>Creature</span><span>Tribal</span><span>Civ</span></div>
+      <div class="gsProg" role="img" aria-label="Evolution ${pct}% of the way to the stars"><i style="width:${pct}%"></i><span>Cell</span><span>Creature</span><span>Tribal</span><span>Civ</span><span>Space</span></div>
       ${sp.tags?.length ? `<div class="gsTags">${sp.tags.map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
       <dl class="gsSpFacts">
         ${sp.home ? `<div><dt>Homeworld</dt><dd>${esc(sp.home.planet)} · ${esc(sp.home.star)}</dd></div>` : star ? `<div><dt>Home star</dt><dd>${esc(star.name)}</dd></div>` : ""}

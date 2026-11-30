@@ -79,6 +79,9 @@ export function summarize(keys) {
   const tribe = parse(keys["johnny-spore-tribe-stage"]);
   const creature = parse(keys["johnny-spore-creature-stage"]);
   const cell = parse(keys["johnny-spore-cell-stage"]);
+  if (parse(keys["johnny-spore-space-stage"])?.launched) {
+    return { stage: "Space", icon: "🚀", species: tribe?.look?.name || creature?.record?.name || "Your species", detail: "Exploring the galaxy", progress: 1 };
+  }
   if (civ && Array.isArray(civ.cities) && civ.cities.length) {
     const yours = civ.cities.filter((c) => c?.owner === "you").length;
     return { stage: "Civilization", icon: "🏛", species: tribe?.look?.name || creature?.record?.name || "Your nation", detail: civ.won ? "The world is united" : yours + " / " + civ.cities.length + " cities", progress: civ.won ? 1 : yours / civ.cities.length };
@@ -141,7 +144,7 @@ export function validateImport(text) {
     keys[k] = v;
   }
   // Every stage save inside must at least be valid JSON.
-  for (const k of ["johnny-spore-cell-stage", "johnny-spore-creature-stage", "johnny-spore-tribe-stage", "johnny-spore-civ-stage"])
+  for (const k of ["johnny-spore-cell-stage", "johnny-spore-creature-stage", "johnny-spore-tribe-stage", "johnny-spore-civ-stage", "johnny-spore-space-stage"])
     if (k in keys && parse(keys[k]) === null) return { ok: false, error: "Part of the save is damaged (" + k.replace(PREFIX, "") + ")." };
   const u = d.universe && typeof d.universe === "object" ? d.universe : {};
   return {

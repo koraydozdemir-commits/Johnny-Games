@@ -1,4 +1,6 @@
 // Small synthesised sounds; no files needed.
+import { loadSettings } from "../settings.js";
+const loud = () => 0.5 * (loadSettings(localStorage).sfx / 0.85);
 let ctx, master, engineGain, engineFilter, engineOsc, noiseBuf, beamGain;
 export const sound = {
   muted: false,
@@ -10,7 +12,7 @@ export const sound = {
       return;
     }
     master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : 0.5;
+    master.gain.value = this.muted ? 0 : loud();
     master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -63,7 +65,7 @@ export const sound = {
   },
   mute(m) {
     this.muted = m;
-    if (master) master.gain.value = m ? 0 : 0.5;
+    if (master) master.gain.value = m ? 0 : loud();
   },
   engine(v) {
     if (!ctx) return;

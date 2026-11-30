@@ -1,4 +1,8 @@
 // Alien speech and the space music, streamed from the game's sound bucket.
+import { loadSettings } from "../settings.js";
+// The game's own sliders, as multipliers of their defaults.
+const level = (key, normal) => (typeof localStorage === "undefined" ? 1 : loadSettings(localStorage)[key] / normal);
+const vol = (v) => Math.max(0, Math.min(1, v));
 const BASE = "https://pub-c7061cceb949469685093ccc3a5dd0ba.r2.dev/Spore%20OST/";
 const url = (n) => BASE + encodeURIComponent(n + ".mp3");
 // Archetypes with no recording of their own borrow the closest one.
@@ -18,7 +22,7 @@ export function speak(archetype, text, seed = 0) {
   const begin = () => {
     const d = a.duration && isFinite(a.duration) ? a.duration : 40;
     a.currentTime = ((Math.abs(seed * 9301 + text.length * 49297) % 1000) / 1000) * Math.max(0, d - sec - 1);
-    a.volume = 0.9;
+    a.volume = vol(0.9 * level("sfx", 0.85));
     a.play().catch(() => {});
     clearTimeout(fadeT);
     fadeT = setTimeout(() => { if (cur === a) fadeOut(a); }, sec * 1000);
@@ -41,10 +45,10 @@ export function startMusic() {
   const names = ["SpaceTheme1", "SpaceTheme2"];
   const next = () => {
     music = new Audio(url(names[mi++ % 2]));
-    music.volume = duck ? 0.18 : 0.5;
+    music.volume = vol((duck ? 0.18 : 0.5) * level("music", 0.55));
     music.onended = next;
     music.play().catch(() => (started = false));
   };
   next();
 }
-export function duckMusic(on) { duck = on; if (music) music.volume = on ? 0.18 : 0.5; }
+export function duckMusic(on) { duck = on; if (music) music.volume = vol((on ? 0.18 : 0.5) * level("music", 0.55)); }

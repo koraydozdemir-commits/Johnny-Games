@@ -68,7 +68,7 @@ export const STAGE_TRACK = [
   { id: "creature", title: "Creature", status: "playable", icon: "🦎" },
   { id: "tribe", title: "Tribe", status: "playable", icon: "⛺" },
   { id: "civ", title: "Civilization", status: "playable", icon: "🏛" },
-  { id: "space", title: "Space", status: "future", icon: "🪐" },
+  { id: "space", title: "Space", status: "playable", icon: "🪐" },
 ];
 
 /** Creature Stage consequence traits, from how the island's species were handled. */

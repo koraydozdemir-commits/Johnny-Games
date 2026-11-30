@@ -1,7 +1,7 @@
 /* Missions from home. Ask your own empire for work (Missions in the comm screen) and, like any other
    giver, it offers jobs: the first steps of the game, each paid in credits. They are turned in at home.
    Also: colonies. Hold above a living world and you can settle it; it pays while you play. */
-const KEY = "johnny-spore-home-test";
+import { HOME_KEY as KEY } from "./world.js";
 
 /** Each step: what home hopes for, how we know it happened, and the thank-you. */
 export const STEPS = [
@@ -23,11 +23,12 @@ export const COLONY_PAY = 3; // credits for each colony every few seconds
 export function createHome({ S, comms, homeId, toast, sound }) {
   let st = { done: [], colonies: [], maxOre: 0, maxSpecimens: 0 };
   try {
-    st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+    const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
+    if (raw.seed === comms.seed) st = { ...st, ...raw };
   } catch {}
   const save = () => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(st));
+      localStorage.setItem(KEY, JSON.stringify({ ...st, seed: comms.seed }));
     } catch {}
   };
 
