@@ -42,3 +42,5 @@ jobs:
         run: CHROME=$(which google-chrome || which chromium) node dev/browser-check.mjs
       - name: Editor checks (touch gestures at phone, landscape, tablet and desktop sizes)
         run: CHROME=$(which google-chrome || which chromium) node dev/editor-check.mjs
+      - name: Space landing check (orbit, land, fly, mine, beam, take off; phone, landscape, tablet)
+        run: CHROME=$(which google-chrome || which chromium) node dev/space-landing-check.mjs
