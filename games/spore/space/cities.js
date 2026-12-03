@@ -7,7 +7,7 @@ const roof = new THREE.MeshStandardMaterial({ color: 0x12b5c9, roughness: 0.4, m
 const pad = new THREE.MeshStandardMaterial({ color: 0x59636f, roughness: 0.8 });
 const lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.0, 0.4) });
 
-function makeCity(scale) {
+export function makeCity(scale) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.35, 24), pad);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.03, 8, 32).rotateX(Math.PI / 2), lit);

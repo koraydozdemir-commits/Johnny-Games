@@ -37,7 +37,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .act.on{background:linear-gradient(180deg,#38d8ff,#1668b0);color:#fff;transform:scale(.94)}
 #toast{position:fixed;left:50%;bottom:calc(142px + env(safe-area-inset-bottom));transform:translate(-50%,8px);padding:8px 18px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap;opacity:0;transition:.25s;pointer-events:none}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#hint{position:fixed;left:16px;right:16px;margin:auto;max-width:360px;top:calc(80px + env(safe-area-inset-top));padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.5;text-align:center;transition:opacity .8s;pointer-events:none}
+#hint{position:fixed;left:16px;right:16px;margin:auto;max-width:360px;top:calc(122px + env(safe-area-inset-top));padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.5;text-align:center;transition:opacity .8s;pointer-events:none}
 #hint.gone{opacity:0!important}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .label{position:absolute;left:0;top:0;margin:-22px 0 0 -22px;height:44px;display:flex;align-items:center;gap:6px;text-shadow:0 1px 4px #000,0 0 8px #000;white-space:nowrap}
@@ -62,6 +62,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 .pill svg{width:22px;height:22px}
 #slabels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .live #slabels .label,.live #labels .label{pointer-events:auto}
+#bLand{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));height:46px;padding:0 22px 0 14px;border-radius:23px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;white-space:nowrap;z-index:6;color:#eafff6;background:linear-gradient(180deg,rgba(60,205,150,.92),rgba(18,105,88,.96));border:1px solid rgba(170,255,225,.65);box-shadow:0 0 24px rgba(60,230,170,.4),0 6px 18px rgba(0,0,0,.4)}
+.live #bLand{pointer-events:auto}
+#bLand svg{width:22px;height:22px;flex:none}
+#bLand.off{filter:grayscale(.9);opacity:.55!important}
+.stars #bLand{display:none!important}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:15}
+.surface #labels,.surface #bStars,.surface #bSettle{display:none!important}
 .stars #labels,body:not(.stars) #slabels,.stars #console,.stars #bPhoto,.stars #fps{display:none!important}
 .label.keis b{color:#ffd24a}
 #starCard{position:fixed;z-index:5;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));padding:16px 18px 16px;border-radius:20px;max-width:420px;margin:0 auto}
@@ -95,7 +102,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
   #console::before{display:none}
   #stats{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;flex-direction:row;gap:14px}
   #toast{bottom:40px}
-  #hint{top:60px}
+  #hint{top:116px}
 }
 </style>
 </head>
@@ -111,9 +118,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
   <button id="bPhoto" class="sq glass" aria-label="Photo mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button id="bMute" class="sq glass" aria-label="Sound on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16 9c1.5 1.8 1.5 4.2 0 6M18.5 6.5c3 3 3 8 0 11"/></svg></button>
 </div>
+<button id="bLand" class="hud" hidden aria-label="Land on the planet below"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M7 10l5 5 5-5M5 20h14"/></svg><span id="landText">Land</span></button>
 <div id="fps" class="hud"></div>
-<div id="hint" class="hud glass"><b>Hold anywhere</b> to fly towards your finger.<br>Two fingers to look around and pinch to zoom.<br><b>Tap a planet</b> on the map to fly there.</div>
+<div id="hint" class="hud glass"><b>Hold anywhere</b> to fly towards your finger.<br>Two fingers to look around and pinch to zoom.<br><b>Tap a planet</b> on the map to fly there.<br>Close to a planet, tap <b>Land</b> to touch down.</div>
 <div id="toast" class="glass"></div>
+<div id="fade"></div>
 <div id="console" class="hud">
   <canvas id="map" width="200" height="200" aria-label="System map"></canvas>
   <div id="stats"><span>Speed <b id="speed">0</b></span><span>Ore <b id="ore">0</b></span><span>Life <b id="spec">0</b></span></div>

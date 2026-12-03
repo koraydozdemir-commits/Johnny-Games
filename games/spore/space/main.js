@@ -8,6 +8,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { makeGalaxy, makeSystem, STAR_KINDS } from "./galaxy/gen.js";
 import { makePlanet, makeRings, bakeLog, PALETTES } from "./planets.js";
 import { createStarView } from "./starview.js";
+import { createSurface } from "./surface.js";
+import { canLand } from "./terrain.js";
 import { createComms } from "./comms.js";
 import { createHome } from "./home.js";
 import { makeSky, makeSun, makeBelt, makeComet, Particles, glowSprite, rockGeos, rockMat } from "./space.js";
@@ -263,6 +265,8 @@ async function boot() {
     S.pitch = a.pitch - (innerWidth > innerHeight ? 0.08 : 0.19);
     S.speed = 0;
     S.auto = S.orbiting = null;
+    S.landing = null;
+    $("fade").style.opacity = "0";
     S.idle = 9;
     S.hover = 0;
     camReady = false;
@@ -297,7 +301,7 @@ async function boot() {
   let comms = null;
   canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (mode !== "close") return;
+    if (mode === "stars") return;
     canvas.setPointerCapture?.(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, look: e.button === 2 });
     if (pointers.size === 2) {
@@ -307,7 +311,7 @@ async function boot() {
   });
   canvas.addEventListener("pointermove", (e) => {
     const p = pointers.get(e.pointerId);
-    if (!p || mode !== "close") return;
+    if (!p || mode === "stars") return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
@@ -327,7 +331,7 @@ async function boot() {
   let outPush = 0;
   // Pulling out past the widest zoom opens the star map.
   function zoomClose(f) {
-    if (look.zoom * f > 4 && f > 1 && !S.auto) {
+    if (mode === "close" && look.zoom * f > 4 && f > 1 && !S.auto) {
       outPush += Math.log(f);
       if (outPush > 0.4) (outPush = 0), openStars();
     }
@@ -342,11 +346,14 @@ async function boot() {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    if (mode === "close") zoomClose(e.deltaY > 0 ? 1.1 : 0.9);
+    if (mode !== "stars") zoomClose(e.deltaY > 0 ? 1.1 : 0.9);
   }, { passive: false });
   // Labels sit over the view: scrolling on one still zooms.
   for (const id of ["labels", "slabels"]) $(id).addEventListener("wheel", (e) => canvas.dispatchEvent(new WheelEvent("wheel", e)), { passive: true });
-  addEventListener("keydown", (e) => keys.add(e.code));
+  addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (e.code === "KeyL" && !e.repeat && !$("bLand").hidden) $("bLand").click();
+  });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => (keys.clear(), pointers.clear(), (S.fire = S.beam = S.boost = false)));
 
@@ -646,6 +653,7 @@ async function boot() {
   comms = createComms({ galaxy, S, player, homeId: HOME, toast, sound, starView, retreat: (id) => { starView.setCurrent(id); arrive(galaxy.stars[id]); }, homeJobs: () => home });
   comms.refresh(startStar.id, "close");
   home = createHome({ S, comms, homeId: HOME, toast, sound });
+  const surface = createSurface({ sky, environment: scene.environment, ship, sound, toast, S, pointers, keys, look });
   starView.addSignals(comms.world.empires);
   const save = () => {
     try {
@@ -664,19 +672,22 @@ async function boot() {
   };
   function setMode(m) {
     mode = m;
-    if (comms) comms.refresh(starView.state.current, m);
+    if (comms) comms.refresh(starView.state.current, m === "surface" ? "stars" : m);
     starView.active = m === "stars";
     bloom.threshold = m === "stars" ? 1.3 : 1.0;
     bloom.strength = m === "stars" ? 0.3 : 0.55;
-    renderPass.scene = m === "stars" ? starView.scene : scene;
-    renderPass.camera = m === "stars" ? starView.camera : camera;
+    renderPass.scene = m === "stars" ? starView.scene : m === "surface" ? surface.scene : scene;
+    renderPass.camera = m === "stars" ? starView.camera : m === "surface" ? surface.camera : camera;
     document.body.classList.toggle("stars", m === "stars");
+    document.body.classList.toggle("surface", m === "surface");
+    if (m === "stars") $("bLand").hidden = true;
+    if (m === "surface") ($("bLand").hidden = false), ($("landText").textContent = "Take off"), $("bLand").classList.remove("off");
     pointers.clear();
     S.beam = S.fire = S.boost = false;
     for (const id of ["bBeam", "bFire", "bBoost"]) $(id).classList.remove("on");
     sound.engine(0);
     sound.beam(false);
-    $("place").querySelector("b").textContent = m === "stars" ? "Star map" : sys.star.name + " system";
+    $("place").querySelector("b").textContent = m === "stars" ? "Star map" : m === "surface" ? surface.state.info.name : sys.star.name + " system";
     if (m === "stars") $("where").textContent = sys.star.name + " · " + sys.star.sector;
     $("bStars").querySelector("span").textContent = m === "stars" ? "System" : "Star map";
   }
@@ -740,6 +751,7 @@ async function boot() {
 
   function resize() {
     starView.resize(ratio);
+    surface.resize(ratio);
     renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setPixelRatio(ratio);
@@ -787,13 +799,14 @@ async function boot() {
     sys.cluster.instanceMatrix.needsUpdate = true;
 
     /* flying */
-    const p = pointers.size === 1 && !gesture ? [...pointers.values()][0] : null;
+    const landing = S.landing;
+    const p = !landing && pointers.size === 1 && !gesture ? [...pointers.values()][0] : null;
     if (pointers.size >= 2) gesture = true;
     const kx = (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0);
     const ky = (keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0);
     const thrust = keys.has("KeyW");
     const boost = S.boost || keys.has("Space") || keys.has("ShiftLeft");
-    const manual = (p && !p.look) || kx || ky || thrust || boost;
+    const manual = !landing && ((p && !p.look) || kx || ky || thrust || boost);
     if (manual) (S.auto = null), (S.orbiting = null), (S.idle = 0);
     else S.idle += dt;
     const { body, alt } = nearest();
@@ -842,12 +855,27 @@ async function boot() {
       }
     }
     // Left alone near a planet, the ship settles into orbit.
-    S.orbiting = !manual && !S.auto && S.idle > 1.5 && alt < body.radius * (body.ringed ? 3.8 : 2.6) && !pointers.size ? body : null;
+    S.orbiting = !manual && !landing && !S.auto && S.idle > 1.5 && alt < body.radius * (body.ringed ? 3.8 : 2.6) && !pointers.size ? body : null;
     const k = target > S.speed ? 1.6 : 2.6;
     S.speed += (target - S.speed) * Math.min(1, dt * k);
     S.pos.addScaledVector(dirOf(S.yaw, S.pitch), S.speed * dt);
     // Close in, autopilot eases the last stretch so it can't circle the spot.
     if (S.auto && S.pos.distanceTo(S.auto.arrive) < 60) S.pos.lerp(S.auto.arrive, Math.min(1, dt * 1.4));
+    if (landing) {
+      // Down through the atmosphere: nose to the planet, the screen fading out at the end.
+      landing.k = Math.min(1, landing.k + dt / landing.dur);
+      const e = landing.k * landing.k * (3 - 2 * landing.k);
+      S.pos.lerpVectors(landing.from, landing.to, e);
+      const a = aimAt(landing.body.group.position.clone().sub(S.pos).normalize());
+      steer(a.yaw, a.pitch, 2.2, dt);
+      S.speed = 90 * (1 - landing.k);
+      if (landing.k > 0.35) {
+        const f = dirOf(S.yaw, S.pitch);
+        for (let i = 0; i < 3; i++) particles.spawn(S.pos.clone().addScaledVector(f, 2 + Math.random() * 3).add(V().randomDirection().multiplyScalar(1.5)), f.clone().multiplyScalar(-30), i % 2 ? 0xff7a30 : 0xffd090, 0.7, 0.5);
+      }
+      $("fade").style.opacity = landing.k > 0.82 ? String((landing.k - 0.82) / 0.18) : "0";
+      if (landing.k >= 1) enterSurface(landing);
+    }
     home?.update(sys, S.orbiting);
     if (S.orbiting && !S.beam) {
       const rel = S.pos.clone().sub(body.group.position);
@@ -954,8 +982,89 @@ async function boot() {
         tg.dist.textContent = Math.round(d - tg.radius);
       }
     }
+    // (Not once the descent has swapped the scene: then the button belongs to the ground.)
+    if (mode === "close") {
+      landTarget = !S.landing && !warping && canLand(here.body.info) && here.alt < here.body.radius * 2.6 ? here.body : null;
+      $("bLand").hidden = !landTarget;
+      if (landTarget) {
+        $("landText").textContent = "Land on " + landTarget.name;
+        $("bLand").classList.toggle("off", raiders.count > 0);
+      }
+    }
     mapT -= dt;
     if (mapT <= 0) drawMap(), (mapT = 0.1);
+  }
+
+  /* ---------- landing on a world, and taking off again ---------- */
+  let landTarget = null, landedOn = null;
+  function startLanding() {
+    const body = landTarget;
+    if (!body || S.landing || warping || mode !== "close") return;
+    if (raiders.count) return toast("Hostile ships are close. Clear them first.", 3);
+    const from = S.pos.clone(), dir = from.clone().sub(body.group.position).normalize();
+    const to = body.group.position.clone().addScaledVector(dir, body.radius * 1.16 + 2);
+    S.landing = { body, from, to, dirWorld: dir, k: 0, dur: clamp(from.distanceTo(to) / 160, 2.6, 5.5) };
+    S.auto = S.orbiting = null;
+    S.beam = S.fire = S.boost = false;
+    $("fade").style.transition = "none";
+    toast("Descending to " + body.name, 3);
+    sound.tone(200, 90, 1.6, "sawtooth", 0.08);
+  }
+  function enterSurface(l) {
+    S.landing = null;
+    landedOn = l;
+    surface.enter({ body: l.body, star: sys.star, dir: l.body.surface.worldToLocal(l.from.clone()).normalize(), seed: galaxy.seed });
+    setMode("surface");
+    $("fade").style.transition = "opacity .9s";
+    $("fade").style.opacity = "0";
+    mapT = 0;
+  }
+  let leaving = false;
+  function takeOff() {
+    if (mode !== "surface" || leaving) return;
+    leaving = true;
+    sound.tone(120, 700, 1, "sawtooth", 0.08);
+    $("fade").style.transition = "opacity .55s";
+    $("fade").style.opacity = "1";
+    setTimeout(() => {
+      const { yaw } = surface.exit();
+      const b = landedOn.body, d = landedOn.dirWorld;
+      scene.add(ship.group);
+      S.pos.copy(b.group.position).addScaledVector(d, b.radius * 1.6 + 8);
+      S.yaw = yaw;
+      S.pitch = -0.1;
+      S.speed = 0;
+      S.hover = 0;
+      S.auto = S.orbiting = null;
+      S.idle = 9;
+      camReady = false;
+      look.yaw = look.pitch = 0;
+      look.zoom = 1.6;
+      trails.forEach((tr) => tr.clear());
+      setMode("close");
+      update(0.016);
+      $("fade").style.opacity = "0";
+      toast("Back in orbit around " + b.name, 3);
+      leaving = false;
+    }, 600);
+  }
+  $("bLand").onclick = () => (mode === "surface" ? takeOff() : startLanding());
+
+  /** One frame on the ground: the scene moves itself; this keeps the shared interface in step. */
+  function surfaceFrame(dt) {
+    $("where").textContent = surface.update(dt);
+    $("speed").textContent = Math.round(S.speed);
+    $("ore").textContent = S.ore;
+    $("spec").textContent = S.specimens;
+    toastTimer -= dt;
+    if (toastTimer <= 0) $("toast").classList.remove("show");
+    if ((hudT += dt) > 0.5) (hudT = 0), comms?.showCredits();
+    mapT -= dt;
+    if (mapT <= 0) {
+      mx.clearRect(0, 0, 200, 200);
+      surface.drawRadar(mx);
+      mapT = 0.1;
+    }
   }
 
   function frame(now) {
@@ -967,7 +1076,8 @@ async function boot() {
       $("where").textContent = starView.state.travel ? "Travelling" : cur.name + " · " + cur.sector;
       toastTimer -= raw;
       if (toastTimer <= 0) $("toast").classList.remove("show");
-    } else update(Math.min(raw, 0.05));
+    } else if (mode === "surface") surfaceFrame(Math.min(raw, 0.05));
+    else update(Math.min(raw, 0.05));
     composer.render();
     frames++;
     fpsT += raw;
@@ -1015,8 +1125,9 @@ async function boot() {
     S, bloom, scene, look, flyTo, camera, renderer, starView, galaxy, openStars, closeStars, arrive, get comms() { return comms; },
     get sys() { return sys; }, get mode() { return mode; }, get warping() { return warping; },
     get bodies() { return sys.bodies; }, get targets() { return sys.targets; }, get home() { return sys.home; }, get cityDirs() { return sys.cityDirs; }, get rocks() { return sys.rocks; },
+    get surface() { return surface; }, startLanding, takeOff, get landTarget() { return landTarget; },
     step: (n, dt = 1 / 30) => {
-      for (let i = 0; i < n; i++) mode === "stars" ? starView.update(dt) : update(dt);
+      for (let i = 0; i < n; i++) mode === "stars" ? starView.update(dt) : mode === "surface" ? surfaceFrame(dt) : update(dt);
       composer.render();
     },
   };
