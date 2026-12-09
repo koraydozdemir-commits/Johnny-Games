@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#0b0b14">
 <link rel="apple-touch-icon" href="images/Wallpaper.jpg">
 <title>Johnny Games — The Browser Arcade</title>
+<script src="doom-theme.js"></script>
 <meta name="description" content="Play free unblocked games online with no download: Minecraft-style builders, Cookie Clicker, Subway Surfers, Retro Bowl and more. Works on iPad Safari, Chromebooks and phones.">
 <meta name="keywords" content="unblocked games, free online games, browser games, school games, iPad games, no download games">
 <meta property="og:type" content="website"><meta property="og:title" content="Johnny Games - Free Unblocked Games">
@@ -718,7 +719,7 @@ body.jg-gridview #selectedGameInfo{display:none}
  (function(){
   // 10:00 Dublin time on 10 Dec 2026 = 10:00 UTC (Ireland is on GMT in winter)
   var TARGET=Date.UTC(2026,11,10,10,0,0), START=Date.UTC(2026,11,9,21,30,0);
-  var el=document.getElementById('jg-doom'); if(!el) return;
+  var el=document.getElementById('jg-doom'); if(!el||document.documentElement.classList.contains('jg-horror')) return;
   var h=document.getElementById('doom-h'),m=document.getElementById('doom-m'),s=document.getElementById('doom-s'),
       fill=document.getElementById('doom-fill'),foot=document.getElementById('doom-foot'),title=el.querySelector('.doom-title');
   var lines=['THERE IS NO STOPPING IT.','IT IS ALREADY TOO LATE.','PREPARE YOURSELF.','THE CLOCK DOES NOT LIE.','NO ONE IS COMING TO SAVE YOU.'];
