@@ -42,7 +42,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;col
   }
   // The upstream webclient expects its stock texture pack at /static/default.zip.
   // Rewrite only that one asset request to the project's published texture pack.
-  var texturePack='https://classicube.net/static/default.zip';
+  var texturePack='minecraft/default.zip';
   var nativeOpen=XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open=function(method,url){
     if(typeof url==='string' && /(^|\/)static\/default\.zip(?:[?#].*)?$/.test(url)) url=texturePack;
@@ -84,7 +84,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;col
   window.addEventListener('resize',resize,{passive:true});
   resize();
   var script=document.createElement('script');
-  script.src='https://cs.classicube.net/client/latest/ClassiCube.js';
+  script.src='minecraft/ClassiCube.js';
   script.async=true;
   script.onerror=function(){fail('The ClassiCube client could not be downloaded. Check your connection and refresh.');};
   document.head.appendChild(script);

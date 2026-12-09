@@ -50,7 +50,7 @@ function loadScript(url,onload,onerror){
   s.onerror=function(){s.remove();if(onerror)onerror();};
   document.body.appendChild(s);
 }
-var _azerionIntegration={
+window._azerionIntegration={
   gdId:"d1362abc246f43bdb5c26643aec2b61b",
   advType:"gd",
   alxType:"std",
@@ -61,9 +61,9 @@ var _azerionIntegration={
   playBtn:true,
   cp:false
 };
-var libs=[];
-var azDefaultLanguage;
-var gameName="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/pou.min.js";
+window.libs=[];
+window.azDefaultLanguage=undefined;
+var gameName=window.gameName="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/pou.min.js";
 function startGame(){
   loadScript(gameName+"?v="+encodeURIComponent(window.version||Date.now()),function(){
     clearTimeout(timeout);

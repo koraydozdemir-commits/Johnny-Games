@@ -101,6 +101,9 @@
        YOUTUBE PLAYABLES API
        ===================================================== -->
 
+  <!-- Johnny Games fix: ytgame.js waits forever for a YouTube host when it is inside an iframe.
+       Make it run in standalone mode so the game loads inside the player. -->
+  <script>try{Object.defineProperty(window,'parent',{value:window,configurable:true,writable:true})}catch(e){try{window.parent=window}catch(_){}}</script>
   <script
     src="https://cdn.jsdelivr.net/gh/bubbls/youtube-playables@main/ytgame.js">
   </script>
