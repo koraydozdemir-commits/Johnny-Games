@@ -632,12 +632,14 @@ body.jg-light #cbtn{background:rgba(255,255,255,.92);color:#302849;border-color:
 @media(max-width:600px){#jg-banner-ad img{max-height:84px}#jg-ad-admin .jg-ad-admin-card{padding:15px}}
 
 
-/* Temporary browser availability notice */
-#jg-browser-warning{display:flex;align-items:center;gap:12px;width:min(980px,100%);margin:0 auto;padding:14px 18px;border:1px solid rgba(255,190,92,.48);border-radius:14px;background:linear-gradient(110deg,rgba(80,48,17,.86),rgba(40,30,24,.88));box-shadow:0 12px 32px rgba(0,0,0,.22);color:#fff4df}
-#jg-browser-warning .warning-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:rgba(255,188,77,.17);color:#ffd184;font-size:19px;font-weight:900}
-#jg-browser-warning strong{display:block;color:#ffe0a8;font-size:13px;letter-spacing:.02em}
-#jg-browser-warning span{display:block;margin-top:2px;color:#e7d9c2;font-size:12px}
-@media(max-width:760px){#jg-browser-warning{gap:10px;padding:12px 13px}#jg-browser-warning strong{font-size:12px}#jg-browser-warning span{font-size:11px}}
+/* Grid view (default) */
+body.jg-gridview #grid.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px;height:auto;min-height:0;padding:18px 4px 8px;overflow:visible;scroll-snap-type:none;mask-image:none;-webkit-mask-image:none}
+body.jg-gridview #grid.grid>.card,body.jg-gridview #grid.grid>.card.is-selected,body.jg-gridview #grid.grid>.card.is-prev,body.jg-gridview #grid.grid>.card.is-next,body.jg-gridview #grid.grid>.card.is-far{flex:none;width:auto;height:auto;min-height:0;aspect-ratio:3/4;transform:none;opacity:1;filter:none;z-index:auto;border-color:#ffffff26;box-shadow:0 12px 30px #0007;transition:transform .2s,border-color .2s,box-shadow .2s}
+body.jg-gridview #grid.grid>.card:hover{transform:translateY(-4px);border-color:#b49eff;box-shadow:0 16px 38px #000a,0 0 24px #8e72ff40}
+body.jg-gridview #grid.grid>.jg-cycle-clone{display:none!important}
+body.jg-gridview #selectedGameInfo{display:none}
+@media(max-width:760px){body.jg-gridview #grid.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 10px 6px}body.jg-gridview #grid.grid>.card{height:auto;min-height:0}}
+@media(min-width:1400px){body.jg-gridview #grid.grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"></head>
 <body>
@@ -735,7 +737,6 @@ body.jg-light #cbtn{background:rgba(255,255,255,.92);color:#302849;border-color:
   if(tick()){var id=setInterval(function(){if(!tick())clearInterval(id)},1000)}
  })();
  </script>
- <div id="jg-browser-warning" role="status" aria-live="polite"><span class="warning-icon" aria-hidden="true">!</span><div><strong>Browser temporarily unavailable</strong><span>The browser is currently down. I will try to get it back up shortly.</span></div></div>
  <div id="jg-banner-ad" aria-label="Sponsored advertisement"></div>
  <div class="bar">
   <label class="search-shell"><span>⌕</span><input id="q" type="search" placeholder="Search the library..." aria-label="Search games" autocomplete="off"></label>
@@ -744,6 +745,7 @@ body.jg-light #cbtn{background:rgba(255,255,255,.92);color:#302849;border-color:
    <button id="jg-feature" type="button" aria-label="Play today’s pick">✦ &nbsp; Today’s Pick</button>
    <select id="jg-category" aria-label="Filter by category"><option value="">All categories</option></select>
    <select id="jg-sort" aria-label="Sort games"><option value="az">A–Z</option><option value="za">Z–A</option><option value="most">Most played</option><option value="new">Recently played</option></select>
+   <button id="jg-view" type="button" aria-label="Switch to carousel view">⇆ &nbsp; Carousel</button>
    <button id="jg-settings" type="button">⚙ &nbsp; Settings</button>
    <a class="jg-popular" href="analytics.html">↗ &nbsp; Popular</a>
    <details id="jg-feedback"><summary>✉ &nbsp; Feedback</summary><a href="https://forms.gle/5QXE8RFMUHAxRxx16" target="_blank" rel="noopener noreferrer">Share feedback with us&nbsp; ↗</a></details>
@@ -985,9 +987,15 @@ enhance();apply();
 var grid=document.getElementById('grid'),info=document.getElementById('selectedGameInfo'),play=document.getElementById('jg-play-selected');
 if(!grid||!info||!play)return;
 var active=null,baseCount=0,signature='',timer=0;
+function isGrid(){return document.body.classList.contains('jg-gridview')}
+var viewBtn=document.getElementById('jg-view');
+function setView(v,persist){document.body.classList.toggle('jg-gridview',v==='grid');if(viewBtn){viewBtn.innerHTML=v==='grid'?'⇆ &nbsp; Carousel':'▦ &nbsp; Grid';viewBtn.setAttribute('aria-label',v==='grid'?'Switch to carousel view':'Switch to grid view')}if(persist){try{localStorage.setItem('jg_view',v)}catch(e){}}if(v!=='grid'&&active)requestAnimationFrame(function(){center(active,'auto')})}
+var savedView='grid';try{savedView=localStorage.getItem('jg_view')||'grid'}catch(e){}
+setView(savedView==='carousel'?'carousel':'grid',false);
+if(viewBtn)viewBtn.addEventListener('click',function(){setView(isGrid()?'carousel':'grid',true)});
 function originals(){return [].slice.call(grid.querySelectorAll(':scope > .card:not(.jg-cycle-clone)'))}
 function visibleCards(){return [].slice.call(grid.querySelectorAll(':scope > .card')).filter(function(c){return getComputedStyle(c).display!=='none'})}
-function center(card,behavior){if(!card)return;var left=card.offsetLeft-(grid.clientWidth-card.clientWidth)/2;grid.scrollTo({left:left,behavior:behavior||'auto'})}
+function center(card,behavior){if(!card||isGrid())return;var left=card.offsetLeft-(grid.clientWidth-card.clientWidth)/2;grid.scrollTo({left:left,behavior:behavior||'auto'})}
 function updateClasses(card){var list=visibleCards(),i=list.indexOf(card);list.forEach(function(c){c.classList.remove('is-selected','is-prev','is-next','is-far')});if(i<0)return;card.classList.add('is-selected');if(list[i-1])list[i-1].classList.add('is-prev');if(list[i+1])list[i+1].classList.add('is-next');if(list[i-2])list[i-2].classList.add('is-far');if(list[i+2])list[i+2].classList.add('is-far')}
 function normalize(card){var list=visibleCards(),n=visibleCards().filter(function(c){return!c.classList.contains('jg-cycle-clone')}).length,i=list.indexOf(card);if(n<1)return card;if(i<Math.floor(n/2))return list[i+n]||card;if(i>=Math.ceil(n*2.5))return list[i-n]||card;return card}
 function choose(card,scroll,behavior){if(!card)return;card=normalize(card);active=card;updateClasses(card);var p=card.querySelector('p'),link=card.querySelector('a');if(p){info.querySelector('strong').textContent=p.textContent;info.querySelector('span').textContent='Selected · press Play when you are ready';play.disabled=!link;play.setAttribute('aria-label','Play '+p.textContent)}if(scroll)center(card,behavior||'smooth')}
@@ -999,10 +1007,10 @@ function build(){var base=originals();if(!base.length)return;var sig=base.map(fu
 window.addEventListener('jg-library-updated',build);
 var observer=new MutationObserver(build);observer.observe(grid,{childList:true});
 grid.addEventListener('focusin',function(e){var c=e.target.closest('.card');if(c)choose(c,true)});
-grid.addEventListener('pointerover',function(e){var c=e.target.closest('.card');if(c&&c!==active&&e.pointerType==='mouse')choose(c,true)});
-grid.addEventListener('click',function(e){var c=e.target.closest('.card');if(!c)return;var fav=e.target.closest('.fav');if(fav)return;var link=e.target.closest('a');if(link&&!window.jgCarouselLaunching){e.preventDefault();e.stopPropagation()}choose(c,true,'smooth')});
+grid.addEventListener('pointerover',function(e){if(isGrid())return;var c=e.target.closest('.card');if(c&&c!==active&&e.pointerType==='mouse')choose(c,true)});
+grid.addEventListener('click',function(e){var c=e.target.closest('.card');if(!c)return;var fav=e.target.closest('.fav');if(fav)return;var link=e.target.closest('a');if(link&&!window.jgCarouselLaunching){e.preventDefault();e.stopPropagation()}choose(c,true,'smooth');if(isGrid()&&link&&!window.jgCarouselLaunching)launch()});
 grid.addEventListener('scroll',function(){clearTimeout(timer);timer=setTimeout(function(){var r=grid.getBoundingClientRect(),centerX=r.left+r.width/2,best=null,distance=Infinity;visibleCards().forEach(function(c){var b=c.getBoundingClientRect(),d=Math.abs((b.left+b.width/2)-centerX);if(d<distance){distance=d;best=c}});if(best&&best!==active)choose(best,false)},110)},{passive:true});
-grid.addEventListener('wheel',function(e){if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){grid.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+grid.addEventListener('wheel',function(e){if(isGrid())return;if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){grid.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 document.addEventListener('keydown',function(e){if(e.defaultPrevented||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Enter'&&active&&grid.contains(active)&&!e.target.closest('.fav')){e.preventDefault();launch();return}if(!['ArrowLeft','ArrowRight'].includes(e.key))return;if(e.target!==document.body&&e.target!==document.documentElement&&!grid.contains(e.target))return;e.preventDefault();move(e.key==='ArrowRight'?1:-1)});
 var latch=false;setInterval(function(){var pads=navigator.getGamepads?navigator.getGamepads():[],p=pads&&pads[0];if(!p){latch=false;return}var x=p.axes&&p.axes.length?p.axes[0]:0,left=p.buttons&&p.buttons[14]&&p.buttons[14].pressed,right=p.buttons&&p.buttons[15]&&p.buttons[15].pressed,confirm=p.buttons&&p.buttons[0]&&p.buttons[0].pressed;if(!latch&&(x<-.65||left))move(-1);else if(!latch&&(x>.65||right))move(1);else if(!latch&&confirm&&active)launch();latch=!!(Math.abs(x)>.65||left||right||confirm)},140);
 build()
