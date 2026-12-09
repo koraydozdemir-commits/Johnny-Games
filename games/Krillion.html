@@ -6,172 +6,34 @@
 <meta name="theme-color" content="#07131c">
 <title>Krillion · Johnny Games</title>
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;color:#f4f8fb;font:15px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-body{padding:clamp(12px,2vw,24px);background:radial-gradient(ellipse at 50% 0%,#123447 0,transparent 55%),#07131c;transition:background .8s}
-main{width:min(100%,760px);margin:0 auto}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}
-.brand{flex:1;min-width:150px}
-h1{margin:0;font-size:clamp(24px,5vw,36px);letter-spacing:-.04em}
-.sub{margin:3px 0 0;color:#a8c2ce;font-size:12px}
-.modes{display:flex;gap:8px}
-button{min-height:44px;padding:0 16px;border:1px solid #355465;border-radius:11px;background:#102b3a;color:#d9edf5;font:inherit;font-weight:750;cursor:pointer;touch-action:manipulation}
-button:hover{border-color:#64c9d7}
-button.active,button.primary{background:#1c6071;border-color:#64c9d7;color:#fff;box-shadow:0 0 0 2px #64c9d733}
-.card{border:1px solid #315366;border-radius:16px;background:#061019cc;box-shadow:0 20px 55px #0007;padding:clamp(16px,4vw,28px)}
-.top{display:flex;justify-content:space-between;align-items:center;color:#8eabb8;font-size:13px;margin-bottom:10px}
-.depth{font-weight:800;color:#9ce4ee}
-.prompt{font-size:clamp(24px,6vw,38px);font-weight:850;letter-spacing:-.03em;margin:4px 0 16px}
-.timer{height:8px;border-radius:9px;background:#14303f;overflow:hidden;margin-bottom:16px}
-.timer i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#64c9d7,#2fa3c0);transition:width .1s linear}
-.timer.low i{background:linear-gradient(90deg,#ff7a6b,#d9473a)}
-form{display:flex;gap:8px}
-input{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:11px;border:1px solid #355465;background:#0b2230;color:#fff;font:inherit;font-size:18px;outline:none}
-input:focus{border-color:#64c9d7}
-.msg{min-height:24px;margin:10px 2px 0;color:#a8c2ce;font-size:14px}
-.msg.bad{color:#ff9a8f}.msg.good{color:#9cf0b0}
-.msg button{min-height:32px;padding:0 10px;margin-left:6px}
-.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.tierpop{text-align:center;padding:26px 0}
-.tierpop .t{font-size:clamp(28px,7vw,44px);font-weight:900}
-.tierpop .p{color:#9ce4ee;font-weight:800;font-size:20px}
-table{width:100%;border-collapse:collapse;margin:14px 0}
-td{padding:9px 6px;border-bottom:1px solid #1d3a4a;font-size:14px}
-td:last-child{text-align:right;font-weight:800;color:#9ce4ee}
-.muted{color:#8eabb8;font-size:13px}
-.big{font-size:clamp(34px,9vw,56px);font-weight:900;letter-spacing:-.04em;color:#9ce4ee;margin:6px 0}
-footer{margin:12px 2px;color:#8eabb8;font-size:11px}
-.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-top:12px}
-.legend div{background:#0b2230;border-radius:9px;padding:7px 10px;font-size:13px}
-@media(max-width:520px){.modes{width:100%}.modes button{flex:1}}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07131c;color:#cfe6ee;font:15px system-ui,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#07131c}
+#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 </style>
 </head>
 <body>
-<main>
-<header>
- <div class="brand"><h1>KRILLION</h1><p class="sub">Find the rare answer. Dive deeper.</p></div>
- <nav class="modes" aria-label="Game mode">
-  <button type="button" class="active" data-mode="daily">Daily Dive</button>
-  <button type="button" data-mode="unlimited">Unlimited ∞</button>
- </nav>
-</header>
-<div class="card" id="app"></div>
-<footer>Seven prompts. 25 seconds each. Rarer answers score more. Works offline — no outside servers.</footer>
-</main>
+<div id="msg">Loading Krillion…</div>
 <script>
-// Answers are listed most common → rarest. "a/b" = alternative spellings of one answer.
-var P=[
-["Name a bird","eagle,robin,pigeon,sparrow,crow,owl,parrot,penguin,flamingo,hawk,seagull/gull,duck,swan,ostrich,chicken,hummingbird,peacock,falcon,blue jay,magpie,cardinal,blackbird,woodpecker,pelican,toucan,emu,goose,starling,vulture,heron,kingfisher,wren,raven,turkey,finch,puffin,stork,swallow,kiwi,albatross,cockatoo,budgie/budgerigar,crane,condor,lark,jackdaw,rook,kestrel,nightingale,osprey,cuckoo,dodo,roadrunner,kookaburra,cassowary,hoopoe,oystercatcher,shoebill,quetzal,nuthatch,bittern,lapwing,goldcrest,wagtail"],
-["Name a fruit","apple,banana,orange,strawberry,grape,mango,pineapple,watermelon,pear,cherry,peach,kiwi,lemon,blueberry,raspberry,plum,melon,lime,coconut,grapefruit,apricot,pomegranate,papaya,nectarine,blackberry,fig,passion fruit/passionfruit,cranberry,lychee/litchi,date,tangerine,clementine,guava,avocado,tomato,dragon fruit/dragonfruit,persimmon,gooseberry,quince,durian,jackfruit,starfruit/carambola,rhubarb,kumquat,mangosteen,rambutan,loquat,elderberry,mulberry,damson,tamarind,ackee,salak,cloudberry"],
-["Name a country","france,usa/america/united states,china,ireland,spain,germany,italy,japan,canada,brazil,australia,england,mexico,russia,india,portugal,greece,egypt,turkey,sweden,poland,norway,argentina,netherlands/holland,scotland,switzerland,south africa,wales,belgium,new zealand,nigeria,denmark,finland,austria,south korea/korea,iceland,peru,chile,kenya,cuba,thailand,vietnam,colombia,morocco,croatia,ukraine,pakistan,iran,iraq,israel,jamaica,ghana,hungary,romania,indonesia,philippines,bolivia,ecuador,nepal,mongolia,madagascar,ethiopia,uruguay,paraguay,latvia,estonia,lithuania,slovenia,slovakia,malta,cyprus,luxembourg,albania,moldova,belarus,georgia,armenia,azerbaijan,kazakhstan,uzbekistan,laos,cambodia,myanmar/burma,bhutan,brunei,fiji,samoa,tonga,vanuatu,tuvalu,nauru,kiribati,palau,andorra,liechtenstein,san marino,monaco,eritrea,djibouti,comoros,lesotho,eswatini/swaziland,burkina faso,suriname,guyana,belize,honduras,nicaragua,el salvador"],
-["Name a colour","red,blue,green,yellow,purple,orange,pink,black,white,brown,grey/gray,gold,silver,turquoise,violet,indigo,beige,navy,maroon,teal,cyan,magenta,lilac,lavender,cream,crimson,scarlet,peach,burgundy,olive,coral,mint,lime,khaki,tan,mauve,ochre,amber,aquamarine,cerulean,vermilion,chartreuse,ultramarine,taupe,fuchsia,sepia,periwinkle,puce,viridian,cobalt,saffron,celadon,heliotrope,gamboge,smaragdine"],
-["Name an animal that lives in the sea","shark,whale,dolphin,octopus,jellyfish,fish,starfish,crab,seal,turtle,squid,lobster,clownfish,stingray,seahorse,eel,orca/killer whale,shrimp/prawn,walrus,sea lion,manta ray,pufferfish,coral,sea urchin,swordfish,tuna,cod,barracuda,blue whale,narwhal,anglerfish,krill,oyster,clam,mussel,sea cucumber,hammerhead,plankton,anemone,manatee,dugong,beluga,sardine,mackerel,marlin,cuttlefish,nautilus,lionfish,sunfish,moray,porpoise,hagfish,oarfish,sea slug/nudibranch,barnacle,limpet,coelacanth,isopod,dumbo octopus,blobfish,sea pen"],
-["Name a sport","football/soccer,basketball,tennis,rugby,swimming,golf,hurling,cricket,baseball,hockey,volleyball,boxing,gaelic football,badminton,athletics,cycling,gymnastics,skiing,surfing,table tennis/ping pong,running,netball,handball,karate,judo,snooker,darts,wrestling,rowing,sailing,skateboarding,snowboarding,climbing,fencing,archery,lacrosse,polo,water polo,triathlon,squash,bowling,curling,diving,horse racing,camogie,kayaking,taekwondo,bobsleigh,luge,skeleton,biathlon,korfball,sepak takraw,kabaddi,hurdles,shot put,pelota,bandy,shinty,sumo,dressage,canoe polo,underwater hockey"],
-["Name a vegetable","carrot,broccoli,potato,lettuce,cucumber,onion,pea,cabbage,spinach,tomato,corn/sweetcorn,cauliflower,pepper,celery,mushroom,courgette/zucchini,garlic,bean,sprout/brussels sprout,parsnip,leek,aubergine/eggplant,turnip,beetroot/beet,kale,radish,sweet potato,asparagus,pumpkin,squash,artichoke,swede,okra,fennel,chard,rocket/arugula,watercress,shallot,butternut squash,pak choi/bok choy,celeriac,kohlrabi,yam,cassava,endive,chicory,salsify,samphire,jicama,romanesco,mangetout,daikon,taro,burdock,fiddlehead"],
-["Name a capital city","london,paris,dublin,madrid,rome,berlin,washington,tokyo,moscow,beijing,ottawa,canberra,lisbon,athens,amsterdam,brussels,cardiff,edinburgh,vienna,cairo,stockholm,oslo,copenhagen,helsinki,warsaw,prague,budapest,bern,new delhi/delhi,seoul,bangkok,mexico city,buenos aires,brasilia,lima,santiago,nairobi,kyiv/kiev,ankara,reykjavik,wellington,belfast,havana,bogota,caracas,tehran,baghdad,riyadh,jakarta,manila,hanoi,islamabad,kabul,doha,abu dhabi,valletta,tallinn,riga,vilnius,ljubljana,zagreb,bratislava,bucharest,sofia,belgrade,tirana,skopje,chisinau,minsk,tbilisi,yerevan,baku,astana,tashkent,ulaanbaatar,kathmandu,thimphu,canberra,suva,apia,nuku'alofa,ouagadougou,antananarivo,windhoek,gaborone,maseru,mbabane,asmara,djibouti,moroni,paramaribo,georgetown,belmopan,tegucigalpa,managua,vaduz,andorra la vella,naypyidaw,dodoma"],
-["Name a dog breed","labrador,golden retriever,german shepherd,poodle,bulldog,chihuahua,husky,beagle,pug,dachshund/sausage dog,border collie,jack russell,cocker spaniel,rottweiler,dalmatian,boxer,staffordshire bull terrier/staffy,great dane,shih tzu,yorkshire terrier/yorkie,french bulldog,corgi,greyhound,collie,doberman,pomeranian,springer spaniel,cavapoo,cockapoo,labradoodle,schnauzer,bichon frise,saint bernard,bernese mountain dog,whippet,irish setter,irish wolfhound,akita,shiba inu,maltese,pit bull,newfoundland,samoyed,malamute,bloodhound,basset hound,weimaraner,vizsla,mastiff,afghan hound,borzoi,saluki,kerry blue terrier,bedlington terrier,basenji,komondor,puli,xoloitzcuintli,lagotto romagnolo,otterhound,glen of imaal terrier"],
-["Name a musical instrument","guitar,piano,drums,violin,flute,trumpet,saxophone,cello,harp,clarinet,bass,ukulele,keyboard,trombone,tin whistle,recorder,accordion,tuba,harmonica,xylophone,triangle,bagpipes,banjo,oboe,french horn,double bass,viola,tambourine,bodhran,mandolin,organ,bongos,bassoon,cymbals,harpsichord,sitar,glockenspiel,fiddle,didgeridoo,maracas,piccolo,timpani,marimba,cornet,euphonium,concertina,uilleann pipes,kazoo,lute,theremin,balalaika,steel drum,cajon,koto,shamisen,erhu,oud,zither,hurdy-gurdy,ocarina,dulcimer,sousaphone,celesta,contrabassoon"],
-["Name a pizza topping","pepperoni,cheese,ham,pineapple,mushroom,sausage,chicken,onion,pepper,olive,bacon,tomato,jalapeno,sweetcorn/corn,beef,spinach,salami,anchovy,tuna,mozzarella,basil,chorizo,barbecue sauce,garlic,prawn,meatball,feta,egg,rocket,artichoke,goats cheese,red onion,chilli,pesto,parmesan,ricotta,nduja,prosciutto,gorgonzola,capers,courgette,aubergine,sundried tomato,truffle,pulled pork,kebab meat,doner,potato,figs,clams,honey,brussels sprouts"],
-["Name a car brand","bmw,ford,toyota,audi,mercedes,tesla,volkswagen/vw,ferrari,lamborghini,honda,nissan,porsche,hyundai,kia,volvo,fiat,peugeot,renault,mazda,skoda,jaguar,land rover,range rover,bentley,rolls royce,aston martin,mclaren,bugatti,mini,chevrolet/chevy,jeep,citroen,seat,subaru,lexus,dacia,suzuki,mitsubishi,opel,vauxhall,alfa romeo,maserati,dodge,cadillac,polestar,byd,cupra,lotus,genesis,koenigsegg,pagani,lancia,rimac,smart,ssangyong,saab,lada,tata,proton,trabant,de lorean/delorean"],
-["Name a planet or moon","earth,mars,jupiter,saturn,venus,mercury,neptune,uranus,the moon/moon,pluto,titan,europa,io,ganymede,callisto,phobos,deimos,enceladus,triton,charon,mimas,rhea,iapetus,dione,tethys,oberon,titania,miranda,ariel,umbriel,hyperion,phoebe,nereid,proteus,amalthea,ceres,eris,makemake,haumea,sedna,metis,thebe,pandora,prometheus,janus,epimetheus,larissa,despina"],
-["Name a part of the body","hand,head,arm,leg,foot,eye,nose,heart,mouth,finger,ear,toe,knee,elbow,brain,stomach,shoulder,neck,hair,back,chest,lungs,liver,skin,teeth,tongue,lips,chin,ankle,wrist,hip,thumb,kidney,cheek,forehead,eyebrow,bone,belly button,heel,thigh,calf,spine,skull,rib,eyelash,knuckle,palm,nail,shin,armpit,jaw,throat,bladder,pancreas,spleen,appendix,gallbladder,tonsils,uvula,larynx,diaphragm,femur,tibia,fibula,clavicle,scapula,sternum,patella,coccyx,cornea,retina,cochlea,philtrum,hallux,lunula,septum"],
-["Name something you find in a kitchen","fridge,oven,sink,microwave,kettle,toaster,knife,fork,spoon,plate,cup,pan,table,chair,cooker,dishwasher,bowl,mug,freezer,cupboard,glass,pot,spatula,whisk,chopping board,blender,bin,tap,tea towel,frying pan,saucepan,grater,colander,ladle,rolling pin,peeler,tin opener/can opener,sieve,scales,oven glove,apron,teapot,air fryer,food processor,mixer,tongs,corkscrew,measuring jug,baking tray,wok,slow cooker,pestle and mortar,garlic press,mandoline,salad spinner,zester,ramekin,trivet,cafetiere,bain marie,larder,mezzaluna"],
-["Name a Premier League club (any season)","manchester united/man united/man utd,liverpool,arsenal,chelsea,manchester city/man city,tottenham/spurs,newcastle,aston villa,west ham,everton,leeds,brighton,wolves/wolverhampton,leicester,crystal palace,fulham,southampton,nottingham forest/forest,brentford,bournemouth,burnley,sunderland,sheffield united,watford,norwich,west brom,stoke,swansea,middlesbrough,blackburn,bolton,wigan,ipswich,luton,cardiff,hull,birmingham,portsmouth,reading,qpr,derby,charlton,blackpool,huddersfield,coventry,wimbledon,oldham,swindon,bradford,barnsley"],
-["Name an element on the periodic table","oxygen,hydrogen,carbon,gold,iron,helium,nitrogen,silver,sodium,copper,calcium,lithium,chlorine,neon,aluminium/aluminum,zinc,magnesium,potassium,uranium,lead,mercury,platinum,sulfur/sulphur,silicon,phosphorus,titanium,tin,fluorine,argon,iodine,plutonium,cobalt,nickel,radium,boron,chromium,manganese,tungsten,bromine,krypton,xenon,radon,beryllium,arsenic,barium,cadmium,caesium/cesium,francium,germanium,gallium,selenium,strontium,vanadium,zirconium,palladium,osmium,iridium,bismuth,polonium,thorium,scandium,yttrium,niobium,molybdenum,technetium,ruthenium,rhodium,indium,antimony,tellurium,lanthanum,cerium,neodymium,europium,gadolinium,hafnium,tantalum,rhenium,thallium,astatine,actinium,protactinium,americium,einsteinium,nobelium,lawrencium,rutherfordium,dubnium,seaborgium,bohrium,hassium,meitnerium,darmstadtium,roentgenium,copernicium,nihonium,flerovium,moscovium,livermorium,tennessine,oganesson,praseodymium,promethium,samarium,terbium,dysprosium,holmium,erbium,thulium,ytterbium,lutetium,berkelium,californium,fermium,mendelevium,curium,neptunium,rubidium"],
-["Name a type of tree","oak,pine,birch,willow,maple,palm,apple,cherry,ash,christmas tree,beech,elm,sycamore,redwood,fir,spruce,chestnut,cedar,yew,holly,hazel,poplar,eucalyptus,sequoia,baobab,larch,rowan,horse chestnut,olive,lime,alder,hawthorn,magnolia,cypress,bamboo,mahogany,teak,juniper,banyan,acacia,aspen,walnut,hornbeam,dogwood,monkey puzzle,ginkgo,jacaranda,blackthorn,elder,whitebeam,wych elm,dragon tree,bristlecone pine,wollemi pine,kauri,tamarack,sweetgum,tupelo,catalpa"],
-["Name a dinosaur","t rex/tyrannosaurus/tyrannosaurus rex,triceratops,velociraptor/raptor,stegosaurus,brachiosaurus,diplodocus,pterodactyl,spinosaurus,ankylosaurus,brontosaurus,iguanodon,allosaurus,parasaurolophus,pachycephalosaurus,indominus rex,dilophosaurus,apatosaurus,giganotosaurus,carnotaurus,mosasaurus,compsognathus,gallimimus,argentinosaurus,baryonyx,therizinosaurus,oviraptor,deinonychus,microraptor,archaeopteryx,plesiosaurus,maiasaura,protoceratops,edmontosaurus,styracosaurus,utahraptor,megalosaurus,kentrosaurus,hadrosaurus,corythosaurus,dracorex,amargasaurus,irritator,nigersaurus,yutyrannus,sinosauropteryx,mamenchisaurus,tarbosaurus,minmi,pentaceratops,quetzalcoatlus"],
-["Name a flower","rose,daisy,tulip,sunflower,lily,daffodil,orchid,poppy,lavender,dandelion,bluebell,carnation,buttercup,violet,lotus,iris,jasmine,marigold,hibiscus,chrysanthemum,dahlia,peony,lilac,pansy,snowdrop,crocus,hydrangea,geranium,petunia,primrose,magnolia,cherry blossom,forget-me-not,foxglove,camellia,azalea,begonia,gardenia,poinsettia,daisy,freesia,gerbera,anemone,cornflower,snapdragon,sweet pea,honeysuckle,clematis,heather,gladiolus,zinnia,amaryllis,protea,edelweiss,hellebore,ranunculus,alstroemeria,agapanthus,bird of paradise,anthurium,lupin,delphinium,larkspur,cyclamen,aster,cosmos,verbena,celosia,rafflesia,corpse flower,bleeding heart,columbine,scabious,campion,cowslip,ragwort,tansy"],
-["Name an animated film","frozen,shrek,toy story,finding nemo,the lion king/lion king,moana,cars,up,encanto,inside out,coco,the incredibles/incredibles,monsters inc,despicable me,minions,kung fu panda,zootopia/zootropolis,ratatouille,tangled,aladdin,how to train your dragon,madagascar,ice age,wall-e/wall e,spider-man into the spider-verse/into the spider-verse,brave,the little mermaid/little mermaid,beauty and the beast,cinderella,snow white,bambi,dumbo,pinocchio,mulan,hercules,tarzan,lilo and stitch/lilo & stitch,big hero 6,wreck-it ralph/wreck it ralph,bolt,a bugs life,luca,soul,onward,turning red,elemental,wish,the bad guys,the croods,trolls,sing,the lego movie,spirited away,my neighbor totoro/totoro,howl's moving castle,kiki's delivery service,princess mononoke,ponyo,the iron giant,coraline,fantastic mr fox,chicken run,wallace and gromit,the secret of kells,song of the sea,wolfwalkers,paprika,akira,persepolis,the triplets of belleville,isle of dogs,flow"],
-["Name a job","teacher,doctor,nurse,police officer/garda,firefighter,chef,builder,lawyer,vet,dentist,farmer,pilot,engineer,scientist,actor,shop assistant,plumber,electrician,mechanic,accountant,artist,singer,soldier,footballer,hairdresser,waiter,cleaner,carpenter,baker,butcher,postman/postwoman,taxi driver,bus driver,journalist,architect,programmer/software developer,designer,judge,pharmacist,banker,librarian,photographer,astronaut,surgeon,paramedic,receptionist,cashier,gardener,painter,secretary,musician,writer/author,youtuber,influencer,lifeguard,zookeeper,dj,tailor,optician,physiotherapist,translator,economist,locksmith,blacksmith,cartographer,sommelier,actuary,taxidermist,farrier,cooper,thatcher,chimney sweep,glazier,falconer,ombudsman,stenographer,luthier,horologist,milliner"],
-["Name a chocolate bar or sweet","mars bar/mars,snickers,twix,kit kat/kitkat,dairy milk,maltesers,crunchie,aero,galaxy,toblerone,bounty,milky way,wispa,twirl,flake,double decker,boost,starbar,picnic,timeout,yorkie,lion bar,turkish delight,freddo,buttons,smarties,m&ms/m and ms,skittles,haribo,jelly babies,fruit pastilles,wine gums,starburst,chupa chups,drumstick,refreshers,love hearts,fudge,toffee crisp,caramac,munchies,rolo,dime,tunnocks,milky bar/milkybar,curly wurly,chomp,crunchie,moro,cadbury snack,golden crisp,squashies,jelly tots,sherbet lemons,parma violets,flying saucers,gobstopper,rhubarb and custard,fruit salad,black jacks,cola bottles,fizzy laces,pear drops,kola kubes,highland toffee,macaroon bar,cough candy"],
-["Name a Pokémon","pikachu,charizard,eevee,bulbasaur,squirtle,charmander,mewtwo,mew,jigglypuff,snorlax,gengar,lucario,psyduck,meowth,gyarados,dragonite,greninja,magikarp,rayquaza,togepi,ditto,vaporeon,umbreon,sylveon,arcanine,blastoise,venusaur,lugia,ho-oh,piplup,chikorita,cyndaquil,totodile,mudkip,torchic,treecko,garchomp,blaziken,gardevoir,mimikyu,rowlet,litten,popplio,sprigatito,fuecoco,quaxly,zubat,geodude,onix,machamp,alakazam,abra,slowpoke,cubone,marowak,lapras,articuno,zapdos,moltres,celebi,jirachi,deoxys,arceus,darkrai,shaymin,victini,zekrom,reshiram,kyurem,xerneas,yveltal,zygarde,necrozma,zacian,zamazenta,eternatus,koraidon,miraidon,wooper,smeargle,shuckle,spinda,luvdisc,bidoof,stunfisk,garbodor,klefki,dhelmise,falinks,wiglett"],
-["Name an insect","bee,ant,butterfly,fly,ladybird/ladybug,spider,wasp,mosquito,beetle,grasshopper,dragonfly,moth,cockroach,cricket,caterpillar,flea,termite,stick insect,praying mantis,bumblebee,firefly,locust,earwig,centipede,woodlouse,midge,gnat,hornet,louse/lice,aphid,silverfish,cicada,weevil,stag beetle,daddy long legs/crane fly,horsefly,bluebottle,dung beetle,scarab,mayfly,damselfly,lacewing,leafhopper,thrips,bedbug,hercules beetle,goliath beetle,water boatman,pond skater,katydid,mealworm,wetas/weta,antlion,caddisfly,stonefly,springtail,scorpionfly,booklouse"],
-["Name a famous painter","picasso,van gogh,leonardo da vinci/da vinci,monet,michelangelo,rembrandt,banksy,salvador dali/dali,frida kahlo,andy warhol,vermeer,raphael,matisse,cezanne,turner,constable,renoir,degas,klimt,munch,botticelli,jackson pollock,caravaggio,goya,rubens,titian,edward hopper,georgia o'keeffe,magritte,kandinsky,mondrian,bob ross,francis bacon,jack b yeats,hockney,manet,seurat,gauguin,toulouse-lautrec,el greco,velazquez,hokusai,bosch,bruegel,durer,holbein,gainsborough,whistler,sargent,basquiat,rothko,lichtenstein,haring,miro,chagall,modigliani,schiele,kahlo,artemisia gentileschi,paul henry,sean scully,hilma af klint,caspar david friedrich,canaletto,tintoretto,giotto,fra angelico,uccello,mantegna,piero della francesca,arcimboldo,watteau,fragonard,chardin,delacroix,gericault,ingres,courbet,millet,pissarro,sisley,morisot,cassatt,vuillard,bonnard,redon,ensor,hammershoi"],
-["Name a cheese","cheddar,mozzarella,brie,parmesan,feta,gouda,camembert,edam,stilton,swiss,halloumi,goats cheese,blue cheese,cream cheese,red leicester,emmental,gruyere,ricotta,mascarpone,cottage cheese,roquefort,gorgonzola,manchego,wensleydale,double gloucester,jarlsberg,havarti,provolone,monterey jack,pecorino,burrata,paneer,raclette,comte,taleggio,dubliner,cashel blue,gubbeen,durrus,coolea,ardrahan,port salut,leerdammer,red windsor,lancashire,caerphilly,cheshire,stinking bishop,epoisses,reblochon,munster,limburger,vacherin,manouri,graviera,queso fresco,cotija,oaxaca,scamorza,caciocavallo,casu marzu,mimolette,tete de moine,brunost,stracchino,mizithra"],
-["Name a language","english,french,spanish,irish/gaelic,german,italian,chinese/mandarin,japanese,portuguese,russian,arabic,polish,hindi,korean,dutch,greek,turkish,swedish,latin,welsh,cantonese,urdu,bengali,norwegian,danish,finnish,hebrew,ukrainian,romanian,hungarian,czech,vietnamese,thai,swahili,punjabi,tagalog,indonesian,malay,persian/farsi,icelandic,croatian,serbian,bulgarian,lithuanian,latvian,estonian,slovak,slovenian,maltese,albanian,basque,catalan,galician,scots gaelic,breton,cornish,manx,esperanto,sanskrit,tamil,telugu,marathi,gujarati,kannada,malayalam,nepali,sinhala,burmese,khmer,lao,mongolian,tibetan,amharic,yoruba,igbo,hausa,zulu,xhosa,afrikaans,somali,quechua,guarani,nahuatl,maori,hawaiian,inuktitut,navajo,cherokee,klingon,elvish,yiddish,armenian,georgian,kazakh,uzbek,pashto,kurdish,faroese,frisian,romansh,sorbian"],
-["Name a board game","monopoly,chess,scrabble,cluedo/clue,snakes and ladders,checkers/draughts,risk,uno,trivial pursuit,ludo,connect 4/connect four,guess who,battleship,jenga,operation,catan/settlers of catan,pictionary,mouse trap,game of life/the game of life,backgammon,kerplunk,hungry hippos,articulate,frustration,dominoes,go,ticket to ride,carcassonne,cranium,mastermind,stratego,othello,boggle,pandemic,codenames,taboo,dixit,azul,splendor,munchkin,dungeons and dragons,mahjong,cribbage,mancala,chinese checkers,pandemic,wingspan,gloomhaven,terraforming mars,agricola,twilight imperium,root,scythe,puerto rico,power grid,brass,carrom,nine mens morris,hnefatafl,senet,shogi,xiangqi,crokinole"],
-["Name a US state","california,texas,florida,new york,hawaii,alaska,washington,nevada,arizona,ohio,georgia,colorado,michigan,illinois,massachusetts,new jersey,louisiana,tennessee,virginia,pennsylvania,oregon,utah,montana,kentucky,alabama,mississippi,north carolina,south carolina,minnesota,wisconsin,indiana,missouri,kansas,oklahoma,new mexico,idaho,wyoming,iowa,nebraska,arkansas,maine,vermont,new hampshire,connecticut,rhode island,delaware,maryland,west virginia,north dakota,south dakota"],
-["Name a breakfast food","cereal,toast,eggs,pancakes,bacon,porridge/oatmeal,sausages,waffles,croissant,yoghurt/yogurt,beans,fry up/full irish/full english,fruit,muffin,bagel,hash browns,omelette,french toast,cornflakes,coco pops,weetabix,granola,muesli,smoothie,avocado toast,black pudding,white pudding,crumpet,scrambled eggs,boiled egg,brioche,cinnamon roll,doughnut,pain au chocolat,rashers,mushrooms,tomatoes,potato farl,soda bread,kippers,kedgeree,grits,huevos rancheros,shakshuka,congee,dosa,idli,poha,natto,miso soup,churros,arepa,chilaquiles,eggs benedict,bircher,ackee and saltfish,laverbread,eggy bread"],
-["Name a mythical creature","dragon,unicorn,mermaid,phoenix,vampire,werewolf,fairy,centaur,griffin,pegasus,minotaur,troll,goblin,elf,yeti,bigfoot,loch ness monster/nessie,leprechaun,banshee,medusa,cyclops,hydra,kraken,zombie,ghost,dwarf,giant,ogre,sphinx,siren,kelpie,gnome,pixie,basilisk,chimera,cerberus,harpy,golem,genie/djinn,wendigo,chupacabra,thunderbird,manticore,selkie,pooka/puca,dullahan,changeling,kitsune,tengu,kappa,oni,naga,garuda,anansi,bunyip,taniwha,jorogumo,nuckelavee,cockatrice,wyvern,hippogriff,jackalope,mothman,kirin/qilin,baku,simurgh,roc,lamia,strigoi,rusalka,domovoi,ammit,bakeneko,tikbalang"],
-["Name a shape","circle,square,triangle,rectangle,star,heart,oval,pentagon,hexagon,octagon,diamond,cube,sphere,pyramid,cylinder,cone,rhombus,trapezium/trapezoid,parallelogram,crescent,heptagon,nonagon,decagon,kite,cuboid,prism,semicircle,ellipse,dodecagon,dodecahedron,tetrahedron,octahedron,icosahedron,torus,spiral,cross,arrow,quadrilateral,polygon,hendecagon,trefoil,annulus,deltoid,lune,rhombicosidodecahedron,mobius strip,klein bottle,hexahedron,frustum,obelisk,ellipsoid,paraboloid,hyperboloid,tesseract"],
-["Name a social media app","tiktok,instagram,snapchat,youtube,facebook,whatsapp,twitter/x,reddit,pinterest,discord,threads,bereal,linkedin,twitch,telegram,tumblr,messenger,bluesky,vine,myspace,mastodon,wechat,quora,signal,clubhouse,flickr,vsco,lemon8,weibo,kik,yik yak,houseparty,bebo,friendster,google plus/google+,periscope,ask.fm,orkut,tagged,hi5,habbo,club penguin,musically/musical.ly"],
-["Name something that is cold","ice,snow,ice cream,fridge,freezer,winter,the north pole,antarctica,penguin,ice cube,glacier,iceberg,frost,igloo,snowman,water,the arctic,ice lolly,milkshake,slushie,hail,wind,a polar bear,space,the fridge,metal,a cold drink,mint,feet,hands,a corpse,dry ice,liquid nitrogen,permafrost,sleet,icicle,frozen peas,gazpacho,cucumber,the moon,pluto,a cold shoulder,absolute zero,the sea,a lake,stone,marble,a cave,a crypt,a morgue,a walk-in freezer,a blizzard,a ski slope,greenland,siberia,the himalayas,everest,a frozen yoghurt"]
-];
-var TIERS=[["Plankton",10],["Shrimp",25],["Jellyfish",40],["Octopus",60],["Anglerfish",80],["One in a Krillion",100]];
-var CUT=[.12,.28,.48,.68,.88]; // position in list → tier
-function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,'and').replace(/^(the|a|an) /,'').replace(/[^a-z0-9+]/g,'');}
-var DATA=P.map(function(p){var seen={},ans=[];p[1].split(',').forEach(function(a){a=a.trim();var ks=a.split('/').map(norm).filter(Boolean);if(ks.some(function(k){return seen[k]}))return;ks.forEach(function(k){seen[k]=1});ans.push({name:a.split('/')[0].replace(/(^|[\s-])([a-z])/g,function(m,s,c){return s+c.toUpperCase()}),keys:ks})});return {q:p[0],ans:ans}});
-function tierFor(i,n){var f=i/Math.max(1,n-1);for(var t=0;t<CUT.length;t++)if(f<CUT[t])return t;return 5;}
-function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;var d=[];for(var i=0;i<=a.length;i++){d[i]=[i]}for(var j=1;j<=b.length;j++)d[0][j]=j;for(i=1;i<=a.length;i++)for(j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length];}
-function find(p,txt){var k=norm(txt);if(!k)return null;var alt=k.replace(/s$/,''),alt2=k.replace(/es$/,'');for(var i=0;i<p.ans.length;i++){var ks=p.ans[i].keys;if(ks.indexOf(k)>=0||ks.indexOf(alt)>=0||ks.indexOf(alt2)>=0||ks.indexOf(k+'s')>=0)return {i:i,exact:true};}
- if(k.length<4)return null;var best=null,bd=9;for(i=0;i<p.ans.length;i++)p.ans[i].keys.forEach(function(x){var d=lev(k,x);var lim=k.length>=7?2:1;if(d<=lim&&d<bd){bd=d;best=i}});return best===null?null:{i:best,exact:false};}
-function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function pick(r){var idx=DATA.map(function(_,i){return i});for(var i=idx.length-1;i>0;i--){var j=Math.floor(r()*(i+1));var t=idx[i];idx[i]=idx[j];idx[j]=t}return idx.slice(0,7);}
-function today(){return new Date().toISOString().slice(0,10)}
-function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
-
-var app=document.getElementById('app'),mode='daily',G=null,timer=null;
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function setBg(depth){var f=Math.min(1,depth/7000);var l=Math.round(28-22*f);document.body.style.background='radial-gradient(ellipse at 50% 0%,hsl(200,60%,'+l+'%) 0,transparent 55%),hsl(205,60%,'+Math.max(3,7-4*f)+'%)';}
-
-function intro(){
- clearInterval(timer);setBg(0);
- if(mode==='daily'){var saved=store('krillion_daily');if(saved&&saved.day===today()){G=saved.game;return results(true);}}
- app.innerHTML='<div class="muted">'+(mode==='daily'?'Daily Dive · '+today()+' · one go per day':'Unlimited · fresh prompts every round')+'</div>'+
- '<div class="prompt">Seven prompts. Find the answer nobody else would.</div>'+
- '<p class="muted">Every prompt has loads of right answers. Obvious ones barely get you wet; rare ones sink you deep. Wrong answers just cost you time. 25 seconds each.</p>'+
- '<div class="legend">'+TIERS.map(function(t){return '<div>'+t[0]+' · <b>'+t[1]+'</b></div>'}).join('')+'</div>'+
- '<div class="row"><button class="primary" id="go">Dive in</button></div>';
- document.getElementById('go').onclick=start;
-}
-function start(){
- var r=mode==='daily'?rng(hash('krillion'+today())):rng((Math.random()*1e9)|0);
- G={day:today(),list:pick(r),n:0,depth:0,res:[]};ask();
-}
-function ask(){
- clearInterval(timer);
- if(G.n>=7)return finish();
- var p=DATA[G.list[G.n]],left=25,used={};
- app.innerHTML='<div class="top"><span>Prompt '+(G.n+1)+' / 7</span><span class="depth">'+G.depth+' m</span></div>'+
- '<div class="prompt">'+esc(p.q)+'</div><div class="timer" id="tm"><i></i></div>'+
- '<form id="f" autocomplete="off"><input id="in" placeholder="Type an answer…" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="primary">Dive</button></form>'+
- '<div class="msg" id="msg"></div><div class="row"><button type="button" id="pass">Pass</button></div>';
- var inp=document.getElementById('in'),msg=document.getElementById('msg'),bar=document.querySelector('#tm i'),tm=document.getElementById('tm');
- setTimeout(function(){inp.focus()},50);
- var end=Date.now()+25000;
- timer=setInterval(function(){var ms=end-Date.now();bar.style.width=Math.max(0,ms/250)+'%';tm.classList.toggle('low',ms<6000);if(ms<=0){clearInterval(timer);done(null,'Time\'s up')}},100);
- function done(i,why){clearInterval(timer);var t=i===null?-1:tierFor(i,p.ans.length),pts=t<0?0:TIERS[t][1];
-  G.res.push({q:p.q,a:i===null?null:p.ans[i].name,t:t,pts:pts});G.depth+=pts*10;setBg(G.depth);
-  app.innerHTML='<div class="tierpop">'+(t<0?'<div class="t">'+esc(why)+'</div><div class="p">+0 m</div>':'<div class="muted">'+esc(p.ans[i].name)+'</div><div class="t">'+TIERS[t][0]+'</div><div class="p">+'+pts+' pts · +'+pts*10+' m</div>')+'</div>'+
-  '<div class="row" style="justify-content:center"><button class="primary" id="nx">'+(G.n<6?'Next prompt':'See your dive')+'</button></div>';
-  G.n++;var nx=document.getElementById('nx');nx.focus();nx.onclick=ask;}
- function accept(i){done(i)}
- document.getElementById('pass').onclick=function(){done(null,'Passed')};
- document.getElementById('f').onsubmit=function(e){e.preventDefault();var v=inp.value;if(!v.trim())return;var m=find(p,v);
-  if(!m){msg.className='msg bad';msg.textContent='“'+v.trim()+'” isn\'t on the list — try another.';inp.value='';return;}
-  if(used[m.i]){msg.className='msg bad';msg.textContent='Already tried that one.';inp.value='';return;}
-  if(m.exact)return accept(m.i);
-  msg.className='msg';msg.innerHTML='Did you mean <b>'+esc(p.ans[m.i].name)+'</b>?<button type="button" id="yes">Yes</button><button type="button" id="no">No</button>';
-  document.getElementById('yes').onclick=function(){accept(m.i)};
-  document.getElementById('no').onclick=function(){used[m.i]=1;msg.textContent='';inp.value='';inp.focus()};
- };
-}
-function finish(){
- if(mode==='daily')store('krillion_daily',{day:today(),game:G});
- var best=store('krillion_best_'+mode)||0;if(G.depth>best)store('krillion_best_'+mode,G.depth);
- results(false,best);
-}
-function results(again,best){
- setBg(G.depth);if(best===undefined)best=store('krillion_best_'+mode)||0;
- app.innerHTML='<div class="muted">'+(mode==='daily'?'Daily Dive · '+G.day:'Unlimited')+'</div><div class="big">'+G.depth.toLocaleString()+' m</div>'+
- '<div class="muted">'+(G.depth>=best&&!again?'New personal best!':'Best: '+Math.max(best,G.depth).toLocaleString()+' m')+' · Max 7,000 m</div>'+
- '<table>'+G.res.map(function(r){return '<tr><td>'+esc(r.q)+'<br><span class="muted">'+(r.a?esc(r.a)+' · '+TIERS[r.t][0]:'—')+'</span></td><td>'+r.pts+'</td></tr>'}).join('')+'</table>'+
- '<div class="row">'+(mode==='daily'?'<span class="muted">Come back tomorrow for a new dive — or try Unlimited.</span>':'<button class="primary" id="again">Dive again</button>')+'</div>';
- var a=document.getElementById('again');if(a)a.onclick=start;
-}
-document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){mode=b.getAttribute('data-mode');document.querySelectorAll('[data-mode]').forEach(function(x){x.classList.toggle('active',x===b)});intro();}});
-intro();
+// The real Krillion, served through the Johnny Games proxy so it still loads where krillion.cc is blocked.
+// Falls back to krillion.cc directly if the proxy can't be reached on this network.
+(function(){
+  var hosts=['https://krillion.johnnygames.workers.dev','https://krillion.cc'];
+  function reachable(h){
+    return Promise.race([
+      fetch(h+'/favicon.ico?'+Date.now(),{mode:'no-cors',cache:'no-store'}).then(function(){return true},function(){return false}),
+      new Promise(function(r){setTimeout(function(){r(false)},5000)})
+    ]);
+  }
+  function show(h){
+    var f=document.createElement('iframe');
+    f.src=h+'/embed/';f.title='Krillion';f.allow='fullscreen; autoplay; clipboard-write';f.allowFullscreen=true;
+    document.body.appendChild(f);document.getElementById('msg').remove();
+  }
+  (function next(i){
+    if(i>=hosts.length){document.getElementById('msg').textContent='Krillion is blocked on this network.';return;}
+    reachable(hosts[i]).then(function(ok){ok?show(hosts[i]):next(i+1)});
+  })(0);
+})();
 </script>
 </body>
 </html>
