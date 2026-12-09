@@ -9,7 +9,7 @@
 <title>Minecraft Classic · Johnny Games</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;color:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:none;touch-action:none}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;width:100%;height:100%;overflow:hidden;background:#111820;color:#fff;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overscroll-behavior:none;touch-action:none}
 #stage{position:fixed;inset:0;background:#111820;display:flex;align-items:center;justify-content:center}
 #canvas{display:block;width:100%;height:100%;border:0;padding:0;background:#000;outline:0;touch-action:none}
 #status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;max-width:min(90vw,520px);padding:16px 20px;border:1px solid #ffffff2b;border-radius:14px;background:#111820ed;text-align:center;box-shadow:0 14px 50px #0009;font-size:14px;line-height:1.5}
@@ -17,8 +17,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;col
 #status small{display:block;color:#b8c5ce;margin-top:7px}
 #status.hidden{display:none}
 #logmsg{position:fixed;left:10px;bottom:8px;z-index:4;color:#fff;background:#111820b8;padding:5px 8px;border-radius:7px;font-size:11px;max-width:90vw;pointer-events:none}
-#home{position:fixed;right:10px;top:10px;z-index:8;border:1px solid #ffffff40;background:#111820d9;color:#fff;border-radius:10px;padding:9px 12px;font-weight:700;text-decoration:none;font-size:13px;backdrop-filter:blur(8px)}
-@media(orientation:landscape){#home{top:max(10px,env(safe-area-inset-top))}}
+#home{position:fixed;left:max(8px,env(safe-area-inset-left));top:calc(max(0px,env(safe-area-inset-top)) + 44px);z-index:8;border:1px solid #ffffff40;background:#111820d9;color:#fff;border-radius:10px;padding:9px 12px;font-weight:700;text-decoration:none;font-size:13px;backdrop-filter:blur(8px)}
+#home{padding:6px 10px;font-size:12px;opacity:.85}
+@media(pointer:coarse){#logmsg{display:none}}
 </style>
 </head>
 <body>
@@ -82,6 +83,17 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111820;col
     canvas.height=Math.max(1,Math.floor(canvas.clientHeight*dpr));
   }
   window.addEventListener('resize',resize,{passive:true});
+  window.addEventListener('orientationchange',function(){setTimeout(resize,250)});
+  // Hooks the ClassiCube client calls on touch devices / when it wants a resize.
+  window.resizeGameCanvas=resize;
+  window.forceTouchLayout=resize;
+  // Stop iOS Safari from zooming, scrolling, or showing the long-press menu
+  // (long-press is how you break blocks, so the callout ruined it).
+  ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},{passive:false})});
+  document.addEventListener('touchmove',function(e){e.preventDefault()},{passive:false});
+  document.addEventListener('dblclick',function(e){e.preventDefault()},{passive:false});
+  canvas.addEventListener('contextmenu',function(e){e.preventDefault()});
+  canvas.addEventListener('selectstart',function(e){e.preventDefault()});
   resize();
   var script=document.createElement('script');
   script.src='minecraft/ClassiCube.js';
