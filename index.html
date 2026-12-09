@@ -719,7 +719,7 @@ body.jg-gridview #selectedGameInfo{display:none}
  (function(){
   // 10:00 Dublin time on 10 Dec 2026 = 10:00 UTC (Ireland is on GMT in winter)
   var TARGET=Date.UTC(2026,11,10,10,0,0), START=Date.UTC(2026,11,9,21,30,0);
-  var el=document.getElementById('jg-doom'); if(!el) return;
+  var el=document.getElementById('jg-doom'); if(!el||document.documentElement.classList.contains('jg-horror')) return;
   var h=document.getElementById('doom-h'),m=document.getElementById('doom-m'),s=document.getElementById('doom-s'),
       fill=document.getElementById('doom-fill'),foot=document.getElementById('doom-foot'),title=el.querySelector('.doom-title');
   var lines=['THERE IS NO STOPPING IT.','IT IS ALREADY TOO LATE.','PREPARE YOURSELF.','THE CLOCK DOES NOT LIE.','NO ONE IS COMING TO SAVE YOU.'];

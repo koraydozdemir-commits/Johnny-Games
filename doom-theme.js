@@ -2,8 +2,33 @@
    (10:00 Dublin, 10 Dec 2026), then switches itself off. Delete this file
    and its <script> tags to remove it for good. */
 (function () {
-  var END = Date.UTC(2026, 11, 10, 10, 0, 0);
-  if (Date.now() >= END) return;
+  var END = Date.UTC(2026, 11, 10, 10, 0, 0);        // doomsday clock hits zero
+  var HORROR_END = Date.UTC(2026, 11, 11, 0, 0, 0);  // midnight Dublin: back to normal
+  // Preview: add ?doompreview=doom or ?doompreview=horror (or =off) to any page.
+  var pv = null;
+  try {
+    var q = new URLSearchParams(location.search).get('doompreview');
+    if (q) sessionStorage.setItem('jg_doompreview', q);
+    pv = sessionStorage.getItem('jg_doompreview');
+    if (pv === 'off') { sessionStorage.removeItem('jg_doompreview'); pv = null; }
+  } catch (e) {}
+  var now = Date.now();
+  var phase = pv === 'horror' || pv === 'doom' ? pv : now < END ? 'doom' : now < HORROR_END ? 'horror' : 'off';
+  if (phase === 'off') return;
+  if (phase === 'horror') {
+    var hs = document.createElement('script');
+    hs.src = (document.currentScript && document.currentScript.src || 'doom-theme.js').replace(/doom-theme\.js.*$/, 'horror-theme.js');
+    hs.dataset.end = pv === 'horror' ? String(Date.now() + 864e5) : String(HORROR_END);
+    // Hide the page until the horror layer is ready, so the normal look never flashes.
+    document.documentElement.classList.add('jg-horror', 'jg-horror-loading');
+    var hide = document.createElement('style');
+    hide.textContent = 'html.jg-horror-loading body{opacity:0!important}html.jg-horror-loading{background:#000}';
+    document.head.appendChild(hide);
+    setTimeout(function () { document.documentElement.classList.remove('jg-horror-loading'); }, 4000);
+    document.head.appendChild(hs);
+    return;
+  }
+  if (pv === 'doom' && now >= END) END = now + 3600e3;
   var root = document.documentElement;
   root.classList.add('jg-doomtheme');
   var isHome = !/play\.html/i.test(location.pathname);
