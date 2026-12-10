@@ -269,6 +269,7 @@
     window.JGFriends = {
       open: open, onChange: function (f) { listeners.push(f); },
       online: function () { return data.friends.filter(function (f) { return f.online; }); },
+      all: function () { return data.friends.slice(); }, counts: function () { return counts; }, refresh: load,
       signedIn: function () { return !!acct(); }, head: head
     };
   }

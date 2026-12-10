@@ -119,7 +119,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var JB = '<svg class="jbx" role="img" aria-label="Johnny Bucks"><use href="#jg-bucks"/></svg>';
   window.JGL = { toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
-    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, openShop: function (t) { openModal(t || 'shop'); } };
+    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, openShop: function (t) { openModal(t || 'shop'); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
   // ---------- coins + achievements ----------
   var ACH = [
     ['first', '🎮', 'First Launch', 'Play your first game'],
@@ -251,7 +251,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
     var kick = doc.querySelector('.hero-kicker');
     if (kick) { if (!kick.dataset.jgOrig) kick.dataset.jgOrig = kick.textContent; kick.textContent = id === 'surv' && root.classList.contains('jgt-surv') ? '☢ SURVIVOR · DOOMSDAY 10.12.2026 ☢' : kick.dataset.jgOrig; }
-    xboxHome(root.classList.contains('jgt-rbxx'));
+    shell();
     if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
   }
   var previewT = 0;
@@ -363,75 +363,13 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     }).catch(function () {});
   }
 
-  // ---------- Roblox Xbox home screen (only while that theme is on) ----------
+  // ---------- console shells (shells.js builds each theme's own home screen and pages) ----------
   var lastCounts = {};
-  function cardInfo() {
-    var map = {};
-    doc.querySelectorAll('#grid .card:not(.jg-cycle-clone)').forEach(function (c) {
-      var p = c.querySelector('p'), a = c.querySelector('a'), im = c.querySelector('img');
-      if (p && a && !map[p.textContent]) map[p.textContent] = { name: p.textContent, href: a.getAttribute('href'), target: a.target, img: im ? im.currentSrc || im.src : '' };
-    });
-    return map;
-  }
-  function e(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function tile(g, cls) {
-    if (!g) return '<span class="jgx-tile jgx-empty ' + (cls || '') + '"></span>';
-    return '<a class="jgx-tile ' + (cls || '') + '" href="' + e(g.href) + '"' + (g.target ? ' target="_blank" rel="noopener"' : '') + ' title="' + e(g.name) + '"><img src="' + e(g.img) + '" alt="' + e(g.name) + '" loading="lazy"><span>' + e(g.name) + '</span></a>';
-  }
-  var AVATAR = '<svg viewBox="0 0 120 160" class="jgx-av" aria-hidden="true"><rect x="38" y="6" width="44" height="40" rx="6" fill="#f5c542"/><rect x="38" y="6" width="44" height="12" rx="5" fill="#3b2a1a"/><circle cx="51" cy="27" r="3.2" fill="#222"/><circle cx="69" cy="27" r="3.2" fill="#222"/><path d="M50 35q10 8 20 0" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="34" y="48" width="52" height="50" rx="4" fill="#7c5cff"/><rect x="52" y="48" width="16" height="50" fill="#a18aff"/><rect x="14" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="88" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="36" y="100" width="23" height="52" rx="4" fill="#2b3a55"/><rect x="61" y="100" width="23" height="52" rx="4" fill="#2b3a55"/></svg>';
-  function xboxHome(on) {
-    var el = doc.getElementById('jgx-home');
-    if (!on || isPlay) { if (el) el.remove(); return; }
-    var anchor = doc.querySelector('.hero'); if (!anchor) return;
-    if (!el) {
-      el = doc.createElement('section'); el.id = 'jgx-home'; anchor.parentNode.insertBefore(el, anchor);
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-x]'); if (!b) return; e.preventDefault();
-        var x = b.dataset.x;
-        el.querySelectorAll('.jgx-nav button').forEach(function (n) { n.classList.toggle('on', n === b && (x === 'home' || x === 'games')); });
-        if (x === 'home') scrollTo({ top: 0, behavior: 'smooth' });
-        else if (x === 'games' || x === 'fav') { var t = doc.querySelector('.tab[data-t="' + (x === 'fav' ? 'fav' : 'all') + '"]'); if (t) t.click(); var g = doc.getElementById('allTitle'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        else if (x === 'bucks') openModal('shop');
-        else if (x === 'avatar') { if (window.JGAvatar) JGAvatar.open(); }
-        else if (x === 'friends') { if (window.JGFriends) JGFriends.open(b.dataset.u); }
-        else if (x === 'more') { var a2 = doc.getElementById('allTitle'); if (a2) a2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        else if (x === 'account') { if (window.JGAccount) JGAccount.open(); }
-      });
-    }
-    var info = cardInfo(), names = Object.keys(info);
-    if (!names.length) return setTimeout(function () { xboxHome(root.classList.contains('jgt-rbxx')); }, 600);
-    var recent = []; try { recent = JSON.parse(localStorage.getItem('jg_recent') || '[]'); } catch (e) {}
-    recent = recent.filter(function (n) { return info[n]; });
-    if (!recent.length) recent = names.slice(0, 3);
-    var featured = names.slice().sort(function (a, b) { return (lastCounts[b] || 0) - (lastCounts[a] || 0); }).filter(function (n) { return recent.slice(0, 3).indexOf(n) < 0; }).slice(0, 6);
-    var acc = null; try { acc = JSON.parse(localStorage.getItem('jg_account') || 'null'); } catch (e) {}
-    var uname = acc ? acc.u : 'Guest';
-    el.innerHTML =
-      '<nav class="jgx-nav"><button data-x="home" class="on">Home</button><button data-x="avatar">Avatar</button><button data-x="games">Games</button><button data-x="friends">Friends</button><button data-x="bucks">Johnny Bucks</button></nav>' +
-      '<div class="jgx-cols">' +
-        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="avatar">' + '<span class="jgx-avslot">' + (window.JGAvatar ? JGAvatar.draw({ cls: 'jgx-av' }) : AVATAR) + '</span>' + '<span class="jgx-cta">' + (acc ? 'Edit avatar' : 'Edit avatar · sign up to keep it forever') + '</span></button>' +
-          '<h3>Friend activity</h3>' + friendActivity() + '</div>' +
-        '<div class="jgx-col jgx-recent"><h3>Recently played</h3><div class="jgx-rgrid">' + tile(info[recent[0]], 'big') + tile(info[recent[1]]) + tile(info[recent[2]]) + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
-        '<div class="jgx-col jgx-feat"><h3>Featured</h3><div class="jgx-fgrid">' + featured.map(function (n) { return tile(info[n]); }).join('') + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
-      '</div>';
-    if (window.JGAvatar) JGAvatar.mount(el.querySelector('.jgx-avslot'));
-  }
-  function friendActivity() {
-    var F = window.JGFriends;
-    if (!F || !F.signedIn()) return '<p class="jgx-none">Sign up to add friends</p>';
-    var on = F.online().slice(0, 4);
-    if (!on.length) return '<p class="jgx-none">Your friends are not online</p>';
-    return on.map(function (f) {
-      return '<button class="jgx-friend" data-x="friends" data-u="' + e(f.username) + '">' + F.head(f) + '<span><b>' + e(f.username) + '</b><small class="on">' + (f.playing ? 'Playing ' + e(f.playing) : 'Online') + '</small></span></button>';
-    }).join('');
-  }
-  var gridObs = null;
+  function shell() { if (window.JGShell) JGShell.refresh(); }
   function watchGrid() {
-    if (window.JGAvatar && !watchGrid.av) { watchGrid.av = 1; JGAvatar.onChange(function () { if (root.classList.contains('jgt-rbxx')) xboxHome(true); }); }
-    if (window.JGFriends && !watchGrid.fr) { watchGrid.fr = 1; JGFriends.onChange(function () { var fa = doc.querySelector('#jgx-home .jgx-me'); if (fa && root.classList.contains('jgt-rbxx')) { var hs = fa.querySelectorAll('h3'); while (hs[1] && hs[1].nextSibling) hs[1].nextSibling.remove(); hs[1].insertAdjacentHTML('afterend', friendActivity()); } }); }
-    var g = doc.getElementById('grid'); if (!g || gridObs) return;
-    gridObs = new MutationObserver(function () { if (root.classList.contains('jgt-rbxx') && !doc.getElementById('jgx-home')) xboxHome(true); });
-    gridObs.observe(g, { childList: true });
+    if (watchGrid.on) return; watchGrid.on = 1;
+    var g = doc.getElementById('grid'); if (!g) return;
+    new MutationObserver(function () { shell(); }).observe(g, { childList: true });
   }
 
   // ---------- secrets ----------
@@ -453,7 +391,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       var counts = {}, total = 0, favs = {};
       Object.keys(d.favorites || {}).forEach(function (g) { favs[g] = Object.keys(d.favorites[g] || {}).length; });
       Object.keys(d.plays).forEach(function (g) { counts[g] = Object.keys(d.plays[g] || {}).length; total += counts[g]; });
-      lastCounts = counts; if (root.classList.contains('jgt-rbxx')) xboxHome(true);
+      lastCounts = counts; shell();
       var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 3);
       var stat = doc.getElementById('jgl-stat');
       if (!stat) { var t = doc.getElementById('allTitle'); if (t) { stat = doc.createElement('span'); stat.id = 'jgl-stat'; t.insertAdjacentElement('afterend', stat); } }

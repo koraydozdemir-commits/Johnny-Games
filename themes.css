@@ -245,15 +245,15 @@ html.jgt-surv .site-footer{color:#9a8a6a!important;font-family:"Special Elite",m
 @media(max-width:420px){html.jgt-rbxx .tab{font-size:11px!important;margin:0 1px!important}}
 
 /* ---------- Roblox Xbox: console home screen ---------- */
-#jgx-home{display:none}
-html.jgt-rbxx #jgx-home{display:block;position:relative;z-index:1;width:min(1500px,calc(100% - 40px));margin:18px auto 30px;color:#fff;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
+#jgs{display:none}
+html.jgt-rbxx #jgs{display:block;position:relative;z-index:1;width:min(1500px,calc(100% - 40px));margin:18px auto 30px;color:#fff;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
 html.jgt-rbxx .hero,html.jgt-rbxx .console-rail .tab{display:none!important}
 html.jgt-rbxx .jgx-nav{display:flex;flex-wrap:wrap;gap:6px clamp(14px,2.4vw,34px);margin:6px 0 26px}
 html.jgt-rbxx .jgx-nav button{padding:0 2px 3px;border:0;border-bottom:4px solid transparent;background:none;color:#3d97dc;font:300 clamp(24px,3.4vw,46px)/1.05 "Source Sans 3","Source Sans Pro",Arial,sans-serif;text-transform:uppercase;cursor:pointer;letter-spacing:.01em}
 html.jgt-rbxx .jgx-nav button.on{color:#fff;border-bottom-color:#2f9be8}
 html.jgt-rbxx .jgx-nav button:hover{color:#9fd2f7}
 html.jgt-rbxx .jgx-cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,2.2fr);gap:28px;align-items:start}
-html.jgt-rbxx #jgx-home h3{margin:0 0 10px;font:400 clamp(14px,1.3vw,20px) "Source Sans 3",Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+html.jgt-rbxx #jgs h3{margin:0 0 10px;font:400 clamp(14px,1.3vw,20px) "Source Sans 3",Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em}
 html.jgt-rbxx .jgx-avbox{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/2;margin:0 0 34px;padding:0;border:4px solid transparent;background:#2c4a5c;cursor:pointer;transition:border-color .15s}
 html.jgt-rbxx .jgx-avbox:hover{border-color:#fff}
 html.jgt-rbxx .jgx-av{height:86%;filter:drop-shadow(0 8px 10px #0006)}
@@ -270,7 +270,7 @@ html.jgt-rbxx a.jgx-tile:hover span,html.jgt-rbxx a.jgx-tile:focus span{opacity:
 html.jgt-rbxx .jgx-more{display:block;margin:0 0 0 auto;padding:6px 26px;border:0;background:#4a5966;color:#fff;font:900 14px/1 Arial,sans-serif;letter-spacing:.2em;cursor:pointer}
 html.jgt-rbxx .jgx-more:hover{background:#fff;color:#16212c}
 @media(max-width:900px){html.jgt-rbxx .jgx-cols{grid-template-columns:1fr 1fr}html.jgt-rbxx .jgx-feat{grid-column:span 2}}
-@media(max-width:560px){html.jgt-rbxx .jgx-nav{gap:4px 14px;margin-bottom:16px}html.jgt-rbxx .jgx-nav button{font-size:21px}html.jgt-rbxx .jgx-avbox{aspect-ratio:2/1}html.jgt-rbxx #jgx-home{width:calc(100% - 20px)}html.jgt-rbxx .jgx-cols{grid-template-columns:1fr;gap:20px}html.jgt-rbxx .jgx-feat{grid-column:auto}html.jgt-rbxx .jgx-avbox{margin-bottom:14px}html.jgt-rbxx .jgx-none{margin:10px 0}}
+@media(max-width:560px){html.jgt-rbxx .jgx-nav{gap:4px 14px;margin-bottom:16px}html.jgt-rbxx .jgx-nav button{font-size:21px}html.jgt-rbxx .jgx-avbox{aspect-ratio:2/1}html.jgt-rbxx #jgs{width:calc(100% - 20px)}html.jgt-rbxx .jgx-cols{grid-template-columns:1fr;gap:20px}html.jgt-rbxx .jgx-feat{grid-column:auto}html.jgt-rbxx .jgx-avbox{margin-bottom:14px}html.jgt-rbxx .jgx-none{margin:10px 0}}
 
 /* ================= FRUTIGER AERO ================= */
 html.jgt-aero body{background:#7fd0ff!important;color:#0b3a5a!important;font-family:"Segoe UI",Frutiger,"Frutiger Linotype","Myriad Pro","Source Sans 3",Arial,sans-serif}
