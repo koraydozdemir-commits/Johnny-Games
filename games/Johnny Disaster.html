@@ -96,6 +96,38 @@ input[type=range]{width:min(55%,220px);accent-color:#00a2ff;height:30px}
 .sw.on{background:#3ad154}.sw.on::after{left:25px}
 .stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .stats span{background:#ffffff14;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:800}
+/* ---------- gear, machine, shop ---------- */
+#gear{position:absolute;bottom:calc(36px + var(--sb));left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+.touch #gear{bottom:calc(14px + var(--sb))}
+#gear button{width:58px;height:58px;border-radius:10px;border:3px solid #ffffff30;background:rgba(25,27,29,.62);font-size:28px;position:relative;display:grid;place-items:center;touch-action:manipulation}
+#gear button.on{border-color:#ffcf3a;background:rgba(80,70,20,.7)}
+#gear button i{position:absolute;top:2px;left:5px;font-style:normal;font-size:11px;font-weight:900;opacity:.8}
+.touch #gear button i{display:none}
+#act{position:absolute;bottom:calc(110px + var(--sb));left:50%;transform:translateX(-50%);padding:12px 20px;border:2px solid #ffcf3a;font-weight:900;font-size:17px;pointer-events:auto;display:none;white-space:nowrap;touch-action:manipulation}
+#act.on{display:block;animation:pop .25s}
+#act small{font-size:12px;opacity:.75;margin-left:6px}
+.touch #act small{display:none}
+#use{position:absolute;right:calc(130px + var(--sr));bottom:calc(46px + var(--sb));width:64px;height:64px;border-radius:50%;border:3px solid #ffffff80;background:#00000040;font-size:30px;pointer-events:auto;display:none;touch-action:none}
+.touch #use.on{display:grid;place-items:center}
+#use.busy{opacity:.5}
+@media (max-height:420px){#use{right:calc(112px + var(--sr));bottom:calc(26px + var(--sb));width:56px;height:56px}}
+.bal{display:inline-flex;align-items:center;gap:6px;background:#ffffff14;border-radius:8px;padding:5px 10px;font-weight:900;font-size:14px;margin-bottom:10px}
+.bal b{color:#ffcf3a}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.dgrid button{border:0;border-radius:10px;background:#3a4047;padding:9px 6px;font-weight:800;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:76px;touch-action:manipulation}
+.dgrid button span{font-size:26px}
+.dgrid button small{color:#ffcf3a;font-weight:900}
+.dgrid button:disabled{opacity:.45}
+.queue{margin:10px 0;padding:8px 10px;background:#ffffff10;border-radius:10px;font-size:13px;font-weight:700;line-height:1.6}
+.queue b{color:#ff8a7a}
+.items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.item{background:#ffffff10;border-radius:12px;padding:12px;text-align:center}
+.item .ic{font-size:44px;line-height:1.1}
+.item h3{margin:4px 0;font-size:17px;font-weight:900}
+.item p{font-size:12px!important;min-height:52px}
+.item .mb{height:42px;font-size:15px;margin-top:4px}
+.item .mb.own{background:#2e9e45}
+@media (max-width:380px){.items{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -110,6 +142,9 @@ input[type=range]{width:min(55%,220px);accent-color:#00a2ff;height:30px}
   <div id="surv" class="gb"></div>
   <div id="msg"></div>
   <div id="hpw"><div id="hpf"></div></div>
+  <div id="gear"></div>
+  <button id="act" class="gb"></button>
+  <button id="use" aria-label="Eat">🍎</button>
   <div id="net" class="gb"></div>
   <div id="rot" class="gb">📱↻ Turn sideways for the best view</div>
 </div>
@@ -130,6 +165,8 @@ input[type=range]{width:min(55%,220px);accent-color:#00a2ff;height:30px}
   <p id="mHint" style="margin-top:12px"></p>
 </div></div>
 
+<div class="ov" id="shop"><div class="card" id="shopC"></div></div>
+
 <script type="module">
 'use strict';
 const BASE = /\/games\//.test(decodeURIComponent(location.pathname)) ? '../' : './';
@@ -143,8 +180,10 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2 }, LS.get('jg_disaster_set', {}));
 const saveSettings = () => LS.set('jg_disaster_set', settings);
 // stats (rewards.js reads these for Johnny Bucks milestones)
-const ST = Object.assign({ surv: 0, played: 0, streak: 0, best: 0, deaths: 0, double: 0 }, LS.get('jg_disaster_v1', {}));
+const ST = Object.assign({ surv: 0, played: 0, streak: 0, best: 0, deaths: 0, double: 0, apple: false, balloon: false, gear: '' }, LS.get('jg_disaster_v1', {}));
 const saveStats = () => LS.set('jg_disaster_v1', ST);
+// Johnny Bucks prices
+const PRICE = { dis: 60, apple: 500, balloon: 750 }, APPLE_HEAL = 8, APPLE_TIME = 2;
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('.card')) e.preventDefault(); }, { passive: false });
@@ -233,6 +272,9 @@ const SFX = {
   want(name, v) { const L = this.loops[name]; if (L) L.want = v; },
   tick(dt) { for (const k in this.loops) { const L = this.loops[k]; L.v += (L.want - L.v) * Math.min(1, dt * 2); L.g.gain.value = L.v; } },
   jump() { this.tone('square', 300, 620, 0.09, 0.05); },
+  crunch() { this.burst(0.12, 0.25, 2400); this.burst(0.1, 0.18, 1800); },
+  buy() { [784, 1046, 1318].forEach((f, i) => this.tone('triangle', f, f, 0.12, 0.1, i * 0.08)); },
+  nope() { this.tone('square', 220, 160, 0.18, 0.08); },
   oof() { this.tone('triangle', 260, 120, 0.22, 0.35); this.tone('sawtooth', 190, 95, 0.2, 0.08); },
   boom(v = 1) { this.burst(1.2, 0.9 * v, 380); this.tone('sine', 90, 30, 0.8, 0.5 * v); },
   thunder() { this.burst(0.18, 0.7, 2500, 0.5, 'highpass'); this.burst(2.6, 0.9, 260, 0.4, 'lowpass', 0.08); },
@@ -383,6 +425,30 @@ function buildIsland() {
 }
 // sky lobby: a striped disc on a tall pillar out over the ocean (safe from every disaster)
 const LOBBY_BOXES = [];
+// held gear, built in avatar units (the avatar is scaled by S)
+function gearModel(kind) {
+  const g = new THREE.Group();
+  if (kind === 'apple') {
+    const a = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), new THREE.MeshLambertMaterial({ color: '#d61f26', emissive: '#3a0000' })); a.scale.y = 0.9; g.add(a);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.26, 6), new THREE.MeshLambertMaterial({ color: '#5a3a1c' })); st.position.y = 0.45; g.add(st);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshLambertMaterial({ color: '#3fae3a' })); lf.scale.set(1.6, 0.4, 0.8); lf.position.set(0.15, 0.52, 0); g.add(lf);
+  } else {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshLambertMaterial({ color: '#ff2d55', emissive: '#55000f', transparent: true, opacity: 0.94 })); b.scale.y = 1.18; b.position.y = 3.3; g.add(b);
+    const k = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 8), b.material); k.position.y = 2.38; k.rotation.x = Math.PI; g.add(k);
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.3, 4), new THREE.MeshBasicMaterial({ color: '#f4f4f4' })); str.position.y = 1.15; g.add(str);
+  }
+  return g;
+}
+function drawMachine(queue) {
+  const M = WORLD.machine; if (!M) return;
+  const x = M.x, w = 256, h = 160;
+  x.fillStyle = '#0b1a10'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#3dff6b'; x.font = '900 20px system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('NEXT DISASTERS', w / 2, 26);
+  x.font = '800 19px system-ui,sans-serif';
+  if (!queue || !queue.length) { x.fillStyle = '#a8ffbd'; x.fillText('Random!', w / 2, 72); x.font = '700 15px system-ui,sans-serif'; x.fillText('Pay Johnny Bucks', w / 2, 108); x.fillText('to choose one', w / 2, 128); }
+  else queue.slice(0, 3).forEach((q, i) => { const D = DISASTERS[q[0]]; x.fillStyle = i ? '#a8ffbd' : '#ffffff'; x.fillText((i + 1) + '. ' + D.icon + ' ' + D.name, w / 2, 62 + i * 32); });
+  M.tex.needsUpdate = true;
+}
 function buildLobby() {
   const g = new THREE.Group(); g.position.set(LOB.x, 0, LOB.z); scene.add(g); WORLD.lobby = g;
   const n = 16, r = LOB.r;
@@ -422,13 +488,37 @@ function buildLobby() {
   board('top', -Math.PI / 2 + 0.55, 4.2, 3.4);
   board('how', -Math.PI / 2 - 1.3, 3.6, 2.6);
   board('last', -Math.PI / 2 + 1.3, 3.6, 2.6);
-  // golden statue: a big Johnny Buck
-  const gold = MAT.gold.m;
-  const stat = new THREE.Group(); stat.position.set(Math.cos(0.25) * (r - 2.5), LOB.y, Math.sin(0.25) * (r - 2.5)); g.add(stat);
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1, 1.6), gold); ped.position.y = 0.5; stat.add(ped);
-  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.25, 24), gold); coin.position.y = 2.1; coin.rotation.x = Math.PI / 2; stat.add(coin); WORLD.coin = coin;
-  LOBBY_BOXES.push([LOB.x + stat.position.x - 0.8, LOB.y, LOB.z + stat.position.z - 0.8, LOB.x + stat.position.x + 0.8, LOB.y + 1, LOB.z + stat.position.z + 0.8]);
-  drawBoards();
+  // the Disaster Machine (pay Johnny Bucks to pick the next disasters) and the Gear Shop, facing the middle
+  const spot = (ang) => { const o = new THREE.Group(); o.position.set(Math.cos(ang) * (r - 2.6), LOB.y, Math.sin(ang) * (r - 2.6)); o.rotation.y = Math.atan2(-o.position.x, -o.position.z); g.add(o); return o; };
+  const lam = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+  const bx = (w, h, d, m, x, y, z, par) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); par.add(b); return b; };
+  const mach = spot(0.3);
+  const red = lam('#d8322b'), dark = lam('#2b2f35'), gold = MAT.gold.m;
+  bx(2.4, 0.3, 1.6, dark, 0, 0.15, 0, mach);
+  bx(2.2, 2.6, 1.3, red, 0, 1.6, 0, mach);
+  bx(2.36, 0.22, 1.46, gold, 0, 2.95, 0, mach);
+  bx(2.36, 0.22, 1.46, gold, 0, 0.4, 0, mach);
+  const mc = document.createElement('canvas'); mc.width = 256; mc.height = 160;
+  const mtex = new THREE.CanvasTexture(mc); mtex.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.12), new THREE.MeshBasicMaterial({ map: mtex })); scr.position.set(0, 2.05, 0.66); mach.add(scr);
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.2, 20), lam('#ffd23a', { emissive: '#b88a00', emissiveIntensity: 0.5 })); btn.position.set(0, 1.1, 0.75); btn.rotation.x = Math.PI / 2; mach.add(btn);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), lam('#ff5a3c', { emissive: '#ff2a00', emissiveIntensity: 0.7 })); dome.position.y = 3.06; mach.add(dome);
+  const sign = (text, w, col, par, y, z) => { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 512, 96); x.fillStyle = '#fff'; x.font = '900 54px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 50); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 96 / 512), new THREE.MeshBasicMaterial({ map: t })); m.position.set(0, y, z); par.add(m); return m; };
+  sign('DISASTER MACHINE', 2.4, '#1d1f24', mach, 3.75, 0); 
+  WORLD.machine = { g: mach, c: mc, x: mc.getContext('2d'), tex: mtex, dome, pos: new THREE.Vector3(LOB.x + mach.position.x, LOB.y, LOB.z + mach.position.z) };
+  LOBBY_BOXES.push([WORLD.machine.pos.x - 1.15, LOB.y, WORLD.machine.pos.z - 1.15, WORLD.machine.pos.x + 1.15, LOB.y + 3, WORLD.machine.pos.z + 1.15]);
+  // gear shop stall: an apple and a balloon on the counter
+  const shop = spot(Math.PI - 0.3), wood = lam('#a8743f'), stripe = lam('#ffffff');
+  bx(2.6, 1.1, 1.2, wood, 0, 0.55, 0, shop);
+  bx(2.8, 0.12, 1.4, lam('#7a5129'), 0, 1.16, 0, shop);
+  [-1.25, 1.25].forEach((x) => bx(0.14, 2.4, 0.14, wood, x, 2.3, -0.5, shop));
+  for (let i = 0; i < 6; i++) bx(2.9 / 6, 0.14, 1.5, i % 2 ? stripe : red, -1.45 + 2.9 / 12 + i * 2.9 / 6, 3.5, -0.1, shop).rotation.x = 0.25;
+  const apple = gearModel('apple'); apple.scale.setScalar(1.8); apple.position.set(-0.6, 1.5, 0.15); shop.add(apple);
+  const bal = gearModel('balloon'); bal.scale.setScalar(0.55); bal.position.set(0.6, 1.2, 0.15); shop.add(bal);
+  sign('GEAR SHOP', 2.2, '#2e7d32', shop, 3.05, 0.62);
+  WORLD.shop = { g: shop, bal, pos: new THREE.Vector3(LOB.x + shop.position.x, LOB.y, LOB.z + shop.position.z) };
+  LOBBY_BOXES.push([WORLD.shop.pos.x - 1.35, LOB.y, WORLD.shop.pos.z - 1.35, WORLD.shop.pos.x + 1.35, LOB.y + 1.2, WORLD.shop.pos.z + 1.35]);
+  drawBoards(); drawMachine([]);
 }
 function drawBoards() {
   const B = WORLD.boards; if (!B) return;
@@ -995,15 +1085,38 @@ async function buildAvatar(a) {
     if (near(y, 3) && near(Math.abs(x), 1.5)) { const p = new THREE.Group(); p.position.set(x, 4, 0); g.add(p); p.add(m); m.position.set(0, -1, 0); rig[x < 0 ? 'armR' : 'armL'] = p; }
     else if (near(y, 1) && near(Math.abs(x), 0.5)) { const p = new THREE.Group(); p.position.set(x, 2, 0); g.add(p); p.add(m); m.position.set(0, -1, 0); rig[x < 0 ? 'legR' : 'legL'] = p; }
   }
+  // accessories (gloves, sabers, shoes...) ride on the arm or leg they sit on, so they swing with it
+  g.updateMatrixWorld(true);
+  const base = new Set(Object.values(rig).map((p) => p.children[0]));
+  const bb = new THREE.Box3(), c = new THREE.Vector3();
+  for (const m of [...g.children]) {
+    if (base.has(m) || Object.values(rig).includes(m)) continue;
+    bb.setFromObject(m); if (bb.isEmpty()) continue; bb.getCenter(c);
+    let to = null;
+    if (c.y < 4.15 && c.y > 1.6 && Math.abs(c.x) > 1.0) to = c.x < 0 ? rig.armR : rig.armL;
+    else if (c.y < 2.05 && Math.abs(c.x) > 0.12 && Math.abs(c.x) <= 1.0) to = c.x < 0 ? rig.legR : rig.legL;
+    if (to) to.attach(m);
+  }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; } });
   g.scale.setScalar(S);
   return { g, rig, clip: g.userData.clip };
 }
+// gear: '' (nothing), 'apple' or 'balloon'; on the wire 0 none, 1 apple, 2 balloon, 3 apple being eaten
+function setGear(a, kind) {
+  if (a.gear === kind && (a.gearObj || !kind)) return;
+  if (a.gearObj) { a.gearObj.parent && a.gearObj.parent.remove(a.gearObj); a.gearObj = null; }
+  a.gear = kind; if (!kind || !a.model || !a.rig || !a.rig.armR) return;
+  const o = gearModel(kind);
+  if (kind === 'apple') { o.position.set(0, -2.25, 0.2); a.rig.armR.add(o); }
+  else { o.position.set(a.rig.armR.position.x, 6.05, 0); a.model.add(o); }
+  a.gearObj = o;
+}
+const gearCode = (a) => a.gear === 'apple' ? (a.eatT > 0 ? 3 : 1) : a.gear === 'balloon' ? 2 : 0;
 function makePlayer(info, isMe) {
   return { id: info.id, name: info.name, wear: cleanWear(info.wear), surv: info.surv || 0, isMe: !!isMe,
     pos: new THREE.Vector3().fromArray(info.pos || [LOB.x, LOB.y, LOB.z]), vel: new THREE.Vector3(), ext: new THREE.Vector3(), yaw: info.yaw || 0, face: info.yaw || 0,
     alive: info.alive !== false, hp: 100, anim: 0, walk: 0, onGround: true, swim: false, root: new THREE.Group(), model: null, rig: null, clip: null, pieces: null, breakT: 0,
-    tgt: null, tgtT: 0, island: false, inRound: false, deadT: 0, air: 0, ready: false };
+    tgt: null, tgtT: 0, island: false, inRound: false, deadT: 0, air: 0, ready: false, gear: '', gearObj: null, eatT: 0, eatAnim: 0, fallV: 0 };
 }
 async function preparePlayer(a) {
   const av = await buildAvatar(a); a.model = av.g; a.rig = av.rig; a.clip = av.clip;
@@ -1028,6 +1141,7 @@ function reassemble(a) {
   if (!a.pieces) return; a.breakT = 0;
   for (const pc of a.pieces) { pc.o.position.copy(pc.p); pc.o.quaternion.copy(pc.q); }
   if (a.rig) for (const k in a.rig) a.rig[k].rotation.set(0, 0, 0);
+  if (a.gearObj) a.gearObj.visible = true;
 }
 function animatePlayer(a, dt) {
   const r = a.root; r.position.copy(a.pos);
@@ -1061,6 +1175,14 @@ function animatePlayer(a, dt) {
     if (R.legL) { R.legL.rotation.x = sw; R.legR.rotation.x = -sw; }
     if (R.armL) { R.armL.rotation.x = lerp(R.armL.rotation.x, -sw, Math.min(1, dt * 14)); R.armR.rotation.x = lerp(R.armR.rotation.x, sw, Math.min(1, dt * 14)); }
   }
+  if (R.armR && a.gear === 'balloon') R.armR.rotation.x = Math.PI; // holding the string up
+  else if (R.armR && a.gear === 'apple') {
+    const eating = a.isMe ? a.eatT > 0 : a.gearC === 3;
+    if (eating) { a.eatAnim += dt * 9; R.armR.rotation.x = lerp(R.armR.rotation.x, -2.55 + Math.sin(a.eatAnim) * 0.18, Math.min(1, dt * 12)); R.armR.rotation.z = lerp(R.armR.rotation.z, -0.35, Math.min(1, dt * 12)); }
+    else { R.armR.rotation.x = lerp(R.armR.rotation.x, -Math.PI / 2 * 0.6, Math.min(1, dt * 12)); R.armR.rotation.z = lerp(R.armR.rotation.z, 0, Math.min(1, dt * 12)); }
+  }
+  if (a.gearObj) a.gearObj.visible = a.alive;
+  if (a.gearObj && a.gear === 'balloon') a.gearObj.rotation.z = Math.sin(clock * 1.3 + a.id) * 0.06 - clamp(a.vel.x, -6, 6) * 0.01;
   if (a.clip) a.clip[0].constant = a.clip[1] * S + a.pos.y;
   const g = groundAt(a.pos.x, a.pos.z, a.pos.y + 0.2); a.shadow.position.y = Math.max(g, -50) - a.pos.y + 0.03; a.shadow.visible = g > -50 && a.pos.y - g < 12;
   if (!a.isMe) a.plate.visible = cam.position.distanceToSquared(a.pos) < 60 * 60;
@@ -1080,14 +1202,14 @@ function teleportToIsland(me, i, n) {
   const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.4 + Math.random() * 0.3, d = 33 + Math.random() * 5;
   me.pos.set(Math.cos(a) * d, 0.3, Math.sin(a) * d); me.vel.set(0, 0, 0); me.ext.set(0, 0, 0);
   me.hp = 100; me.alive = true; me.island = true; reassemble(me); me.root.visible = true;
-  me.face = Math.atan2(-me.pos.x, -me.pos.z) + Math.PI; G.cam.yaw = Math.atan2(me.pos.x, me.pos.z);
+  me.face = Math.atan2(-me.pos.x, -me.pos.z); G.cam.yaw = Math.atan2(me.pos.x, me.pos.z);
 }
 function hurt(me, dmg, why) {
   if (!me.alive || inLobby(me.pos) || dmg <= 0) return;
   me.hp -= dmg; G.hurtT = Math.min(1, G.hurtT + dmg / 25);
   if (me.hp <= 0) die(me, why);
 }
-const WHY = ['the disaster', 'the ocean', 'acid rain', 'the avalanche', 'the cold', 'falling debris', 'the fire', 'the flood', 'a meteor', 'the sandstorm', 'lightning', 'the tornado', 'the tsunami', 'lava', 'the volcano'];
+const WHY = ['the disaster', 'the ocean', 'acid rain', 'the avalanche', 'the cold', 'falling debris', 'the fire', 'the flood', 'a meteor', 'the sandstorm', 'lightning', 'the tornado', 'the tsunami', 'lava', 'the volcano', 'a long fall'];
 function die(me, why = 0) {
   if (!me.alive) return;
   me.alive = false; me.hp = 0; me.deadT = 3; SFX.oof(); breakApart(me, me.vel.clone().multiplyScalar(0.3));
@@ -1112,7 +1234,7 @@ function updateMe(dt) {
   const cy = G.cam.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy);
   let speed = WALK * (DIS.slow || 1);
   const wx = (fx * my + rx * mx) * speed, wz = (fz * my + rz * mx) * speed;
-  if (Math.abs(mx) + Math.abs(my) > 0.05) me.face = Math.atan2(wx, wz) + Math.PI;
+  if (Math.abs(mx) + Math.abs(my) > 0.05) me.face = Math.atan2(wx, wz);
   // pushes from disasters fade away (faster on the ground)
   const fr = me.onGround ? 3.2 : 0.6; me.ext.x *= Math.exp(-fr * dt); me.ext.z *= Math.exp(-fr * dt);
   me.vel.x = wx + me.ext.x; me.vel.z = wz + me.ext.z;
@@ -1124,24 +1246,39 @@ function updateMe(dt) {
     me.vel.y += (clamp(wl - me.pos.y - 1.3, -1, 1) * 30 - me.vel.y * 2.5) * dt;
     if (IN.jump || IN.keys[' ']) me.vel.y = Math.max(me.vel.y, 4);
     me.vel.x *= 0.7; me.vel.z *= 0.7;
-  } else if (IN.jump && me.onGround) { me.vel.y = JUMP; me.onGround = false; SFX.jump(); }
+  } else if (IN.jump && me.onGround) { me.vel.y = me.gear === 'balloon' ? JUMP * 1.65 : JUMP; me.onGround = false; SFX.jump(); }
   IN.jump = false;
   if (me.ext.y) { me.vel.y += me.ext.y; me.ext.y = 0; }
   // move with substeps so fast pushes don't tunnel through walls
   const steps = Math.min(6, 1 + Math.floor(Math.hypot(me.vel.x, me.vel.z) * dt / 0.3));
   for (let s = 0; s < steps; s++) { me.pos.x += me.vel.x * dt / steps; me.pos.z += me.vel.z * dt / steps; collideXZ(me.pos); }
   const g = groundAt(me.pos.x, me.pos.z, me.pos.y);
-  if (!me.swim) me.vel.y -= GRAV * dt;
+  if (!me.swim) {
+    const floaty = me.gear === 'balloon' && me.vel.y < 0;
+    me.vel.y -= GRAV * (floaty ? 0.4 : 1) * dt;
+    if (floaty && me.vel.y < -11) me.vel.y = -11; // the balloon slows your fall
+  }
+  const fallV = -me.vel.y;
   const ny = me.pos.y + me.vel.y * dt;
   if (me.vel.y > 0) { const c = ceilAt(me.pos.x, me.pos.z, me.pos.y + PH_H - 0.05); if (ny + PH_H > c) { me.vel.y = 0; me.pos.y = c - PH_H; } else me.pos.y = ny; }
   else me.pos.y = ny;
-  if (me.pos.y <= g) { me.pos.y = g; if (me.vel.y < 0) me.vel.y = 0; me.onGround = true; }
+  if (me.pos.y <= g) {
+    me.pos.y = g; if (me.vel.y < 0) me.vel.y = 0;
+    // fall damage, like the real game (a lot less with the balloon)
+    if (!me.onGround && !me.swim && fallV > 24) { hurt(me, (fallV - 24) * 4.5 * (me.gear === 'balloon' ? 0.35 : 1), 15); if (!me.alive) return; }
+    me.onGround = true;
+  }
   else me.onGround = me.pos.y - g < 0.05;
   if (me.onGround) me.air = 0; else me.air += dt;
   me.anim = me.swim ? 3 : !me.onGround && me.air > 0.12 ? 2 : Math.hypot(me.vel.x, me.vel.z) > 0.5 ? 1 : 0;
   // the ocean is deadly
   if (me.pos.y < SEA + 0.4) { FX.splash(me.pos.x, me.pos.z, 1.5); SFX.splash(); die(me, 1); return; }
   if (me.pos.y < -60) { die(me, 1); return; }
+  // eating the apple: slow, but you can keep going forever
+  if (me.eatT > 0) {
+    if (me.gear !== 'apple') me.eatT = 0;
+    else { me.eatT -= dt; if (me.eatT <= 0) { me.hp = Math.min(100, me.hp + APPLE_HEAL); SFX.crunch(); if (me.gearObj) { me.gearObj.scale.setScalar(0.8); setTimeout(() => me.gearObj && me.gearObj.scale.setScalar(1), 250); } } }
+  }
   // slowly heal, like Roblox
   if (me.hp < 100) me.hp = Math.min(100, me.hp + dt * 1.5);
 }
@@ -1163,7 +1300,7 @@ function updateCamera(dt) {
   cam.lookAt(head);
   if (G.shake > 0) { const k = G.shake * 0.04; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.rotation.z += (Math.random() - 0.5) * k * 0.3; }
   if (C.dist <= 1.2) { // first person: face where you look
-    me.face = C.yaw;
+    me.face = C.yaw + Math.PI;
   }
 }
 
@@ -1663,7 +1800,7 @@ const Net = {
       for (const p of G.players.values()) if (!p.isMe) { scene.remove(p.root); }
       G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
       for (const p of m.players) if (p.id !== m.id) addRemote(p);
-      onPhase(m.ph, true); netLabel(); hudList(); drawBoards();
+      onPhase(m.ph, true); netLabel(); hudList(); drawBoards(); setQueue(m.q || []);
       return;
     }
     if (m.t === 'join') { addRemote(m.p); hudList(); drawBoards(); return; }
@@ -1671,6 +1808,8 @@ const Net = {
     if (m.t === 'ph') { onPhase(m, false); return; }
     if (m.t === 'die') { const p = G.players.get(m.id); if (p && !p.isMe) { p.alive = false; p.island = false; breakApart(p, p.vel.clone().multiplyScalar(0.3)); hudList(); } return; }
     if (m.t === 'spawn') { const p = G.players.get(m.id); if (p && !p.isMe) { p.alive = true; reassemble(p); hudList(); } return; }
+    if (m.t === 'q') { setQueue(m.q || [], m.by, m.d); return; }
+    if (m.t === 'bought') { bought(m); return; }
     if (m.t === 'pong') { this.rtt = performance.now() - m.c; netLabel(); return; }
     if (m.t === 'snap') {
       for (const s of m.ps) {
@@ -1680,13 +1819,14 @@ const Net = {
         p.face = s[4]; p.anim = s[5]; p.vel.set(s[6], 0, s[7]);
         p.island = Math.hypot(s[1], s[3]) < R_ISL + 8 && s[2] < LOB.y - 8;
         if (!!s[8] !== p.alive) { p.alive = !!s[8]; if (p.alive) reassemble(p); }
+        const gc = s[9] | 0; if (gc !== p.gearC) { if ((gc === 3) !== (p.gearC === 3)) p.eatAnim = 0; p.gearC = gc; setGear(p, gc === 2 ? 'balloon' : gc ? 'apple' : ''); }
       }
     }
   },
   frame(dt) {
     if (!this.online || !G.me) return;
     this.sendT -= dt; this.pingT -= dt;
-    if (this.sendT <= 0) { this.sendT = 0.1; const me = G.me; this.raw({ t: 's', p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], v: [+me.vel.x.toFixed(1), +me.vel.z.toFixed(1)], y: +me.face.toFixed(2), a: me.anim }); }
+    if (this.sendT <= 0) { this.sendT = 0.1; const me = G.me; this.raw({ t: 's', p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], v: [+me.vel.x.toFixed(1), +me.vel.z.toFixed(1)], y: +me.face.toFixed(2), a: me.anim, g: gearCode(me) }); }
     if (this.pingT <= 0) { this.pingT = 3; this.raw({ t: 'ping', c: performance.now() }); }
   }
 };
@@ -1694,7 +1834,7 @@ function addRemote(info) {
   if (G.players.has(info.id)) return;
   const p = makePlayer(info, false); p.tgt = p.pos.clone();
   G.players.set(p.id, p);
-  preparePlayer(p).then(() => { if (!G.players.has(p.id)) scene.remove(p.root); else if (!p.alive) p.root.visible = false; });
+  preparePlayer(p).then(() => { if (!G.players.has(p.id)) scene.remove(p.root); else { if (!p.alive) p.root.visible = false; setGear(p, p.gear); } });
 }
 function netLabel(txt) {
   const el = $('net');
@@ -1711,14 +1851,21 @@ const Local = {
   },
   stop() { this.on = false; },
   msg0() { return { t: 'ph', ph: this.ph, left: this.end - performance.now(), map: this.map, dis: this.ph === 'inter' || this.ph === 'map' ? [] : this.dis, seed: this.seed, round: this.round }; },
-  msg(m) {},
+  q: [],
+  msg(m) {
+    if (m.t !== 'buy') return;
+    const d = m.d | 0; if (d < 0 || d > 11) return;
+    if (this.q.length >= 3) return bought({ ok: false, d, err: 'full' });
+    this.q.push([d, G.me.name]); bought({ ok: true, d }); setQueue(this.q.map((x) => x.slice()), G.me.name, d);
+  },
   tick() {
     if (!this.on || QS.get('hold')) return;
     const now = performance.now(); if (now < this.end) return;
     const L = PH_LEN, me = G.me;
     if (this.ph === 'inter') {
       let map = Math.floor(Math.random() * MAPS.length); if (map === this.last) map = (map + 1) % MAPS.length; this.map = this.last = map;
-      const forced = QS.get('dis'); const a = forced != null ? clamp(+forced, 0, 11) : Math.floor(Math.random() * DISASTERS.length); this.dis = [a];
+      const forced = QS.get('dis'), qd = this.q.length ? this.q.shift()[0] : null; const a = forced != null ? clamp(+forced, 0, 11) : qd != null ? qd : Math.floor(Math.random() * DISASTERS.length); this.dis = [a];
+      if (qd != null) setQueue(this.q.map((x) => x.slice()));
       if (forced == null && Math.random() < 0.18) this.dis.push((a + 1 + Math.floor(Math.random() * 11)) % 12);
       this.seed = 1 + Math.floor(Math.random() * 2e9); this.round++;
       this.ph = 'map'; this.end = now + L.map * 1000;
@@ -1764,6 +1911,7 @@ function hudFrame(dt) {
   f.style.width = hp + '%'; f.className = hp < 30 ? 'low' : hp < 60 ? 'mid' : '';
   $('hpw').style.visibility = me && me.island ? 'visible' : 'hidden';
   G.hurtT = Math.max(0, G.hurtT - dt * 1.2); $('hurt').style.opacity = Math.min(0.9, G.hurtT);
+  gearFrame();
   listT -= dt; if (listT <= 0) { listT = 1; hudList(); if (Net.online) netLabel(); }
 }
 let listT = 0;
@@ -1775,7 +1923,10 @@ function bindInput() {
     if (e.target.tagName === 'INPUT') return;
     const k = keyName(e); IN.keys[k] = true; SFX.init();
     if (k === ' ') { IN.jump = true; e.preventDefault(); }
+    if (k === 'escape' && $('shop').classList.contains('open')) { closeShop(); return; }
     if (k === 'escape' || k === 'm') toggleMenu();
+    if (k === 'e' || k === 'f') { if (near && k === 'e') openNear(); else useGear(); }
+    if (k === '1' || k === '2') { const own = ownedGear(); const g = own[+k - 1]; if (g) equip(g); }
     if (k === 'i' || k === 'o') IN.zoom += k === 'i' ? -300 : 300;
   });
   addEventListener('keyup', (e) => { IN.keys[keyName(e)] = false; });
@@ -1785,7 +1936,10 @@ function bindInput() {
   let drag = null;
   cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; SFX.init(); drag = { x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
   cv.addEventListener('pointermove', (e) => { if (!drag || e.pointerType === 'touch') return; IN.look.dx += (e.clientX - drag.x) * 1.4; IN.look.dy += (e.clientY - drag.y) * 1.4; drag.x = e.clientX; drag.y = e.clientY; });
-  const up = () => { drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  let downAt = null;
+  cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
+  const up = (e) => { if (downAt && e.type === 'pointerup' && e.pointerType !== 'touch' && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 6 && performance.now() - downAt[2] < 400) useGear(); drag = null; downAt = null; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('wheel', (e) => { if (e.target === cv) { IN.zoom += e.deltaY; e.preventDefault(); } }, { passive: false });
   // touch: left side is a floating stick, right side drags the camera, two fingers pinch to zoom
@@ -1831,6 +1985,11 @@ function bindInput() {
   jb.addEventListener('touchstart', (e) => { e.preventDefault(); SFX.init(); IN.jump = true; IN.keys[' '] = true; jb.classList.add('on'); }, { passive: false });
   const jend = (e) => { e.preventDefault(); IN.keys[' '] = false; jb.classList.remove('on'); };
   jb.addEventListener('touchend', jend); jb.addEventListener('touchcancel', jend);
+  // gear + machine buttons
+  $('use').addEventListener('touchstart', (e) => { e.preventDefault(); SFX.init(); useGear(); }, { passive: false });
+  $('use').addEventListener('click', () => useGear());
+  $('act').addEventListener('click', () => openNear());
+  $('shop').addEventListener('click', (e) => { if (e.target.id === 'shop') closeShop(); });
   // menu
   $('menuB').addEventListener('click', () => toggleMenu(true));
   $('mResume').addEventListener('click', () => toggleMenu(false));
@@ -1850,6 +2009,110 @@ function toggleMenu(open) {
   $('mStats').innerHTML = '<span>🏆 ' + ST.surv + ' survivals</span><span>🔥 Streak ' + ST.streak + '</span><span>⭐ Best streak ' + ST.best + '</span><span>🎮 ' + ST.played + ' rounds</span><span>💀 ' + ST.deaths + ' deaths</span>' + (ST.double ? '<span>⚡ ' + ST.double + ' double disasters</span>' : '');
   $('mHint').textContent = (TOUCH ? 'Left thumb: move · Right thumb: drag to turn the camera · Pinch to zoom (all the way in for first person) · ⬆ jump.' : 'WASD / arrows move · Space jump · Drag the mouse to turn the camera · Scroll (or I / O) to zoom · M or Esc for this menu.') +
     ' The round never stops — it keeps going while this menu is open.' + (SITE ? ' Survivals earn Johnny Bucks milestones.' : '');
+}
+
+// ======================= Johnny Bucks, the Disaster Machine and the Gear Shop =======================
+const Wallet = {
+  site() { try { if (SITE && window.parent.JGL && window.parent.JGL.spend) return window.parent.JGL; } catch (e) {} return null; },
+  local() { const L = LS.get('jg_live_v1', null); return L && typeof L.coins === 'number' ? L : null; },
+  preview() { return !this.site() && !this.local(); },
+  get() {
+    const J = this.site(); if (J) return (J.state && J.state.coins) | 0;
+    const L = this.local(); if (L) return L.coins | 0;
+    return LS.get('jg_disaster_preview', 2000) | 0; // opened outside Johnny Games: pretend bucks
+  },
+  spend(n) {
+    const J = this.site(); if (J) return J.spend(n);
+    const L = this.local(); if (L) { if (L.coins < n) return false; L.coins -= n; LS.set('jg_live_v1', L); return true; }
+    const v = this.get(); if (v < n) return false; LS.set('jg_disaster_preview', v - n); return true;
+  }
+};
+const JBI = '<b>💵</b>';
+const fmt = (n) => (n | 0).toLocaleString();
+let QUEUE = [], buying = -1, shopKind = '', near = '';
+function setQueue(q, by, d) {
+  QUEUE = q; drawMachine(q);
+  if (by && d != null && DISASTERS[d]) flashMsg('🎰 ' + by + ' bought ' + DISASTERS[d].name + '!', 'It\'s coming up in a future round…', 2.4);
+  if (shopKind === 'machine') renderMachine();
+}
+function bought(m) {
+  const d = m.d;
+  if (buying !== d) return; buying = -1;
+  if (!m.ok) { SFX.nope(); flashMsg(m.err === 'mine' ? 'You already have one queued' : 'The machine is full', m.err === 'mine' ? 'Wait for it to happen first!' : 'Try again after the next round', 2); }
+  else if (!Wallet.spend(PRICE.dis)) SFX.nope();
+  else SFX.buy();
+  if (shopKind === 'machine') renderMachine();
+}
+function buyDisaster(d) {
+  if (buying >= 0) return;
+  if (Wallet.get() < PRICE.dis) { SFX.nope(); return notEnough(PRICE.dis); }
+  buying = d; Net.send({ t: 'buy', d });
+  setTimeout(() => { if (buying === d) { buying = -1; if (shopKind === 'machine') renderMachine(); } }, 5000);
+  renderMachine();
+}
+function notEnough(n) { flashMsg('Not enough Johnny Bucks', 'You need ' + fmt(n - Wallet.get()) + ' more — play games to earn them!', 2.4); }
+const balHTML = () => '<div class="bal">💵 <b>' + fmt(Wallet.get()) + '</b> Johnny Bucks' + (Wallet.preview() ? ' <small style="opacity:.7">(preview)</small>' : '') + '</div>';
+function renderMachine() {
+  const mine = QUEUE.some((q) => q[1] === (G.me && G.me.name)), full = QUEUE.length >= 3, have = Wallet.get();
+  $('shopC').innerHTML = '<h1>🎰 DISASTER <span>MACHINE</span></h1><p>Pay ' + fmt(PRICE.dis) + ' Johnny Bucks to choose a disaster. It\'s added to the queue and happens in the next free round, for everyone.</p>' + balHTML() +
+    '<div class="queue">' + (QUEUE.length ? QUEUE.map((q, i) => (i + 1) + '. ' + DISASTERS[q[0]].icon + ' <b>' + DISASTERS[q[0]].name + '</b> · bought by ' + esc(q[1])).join('<br>') : 'Queue is empty — the next disaster will be random.') + '</div>' +
+    '<div class="dgrid">' + DISASTERS.map((D, i) => '<button data-d="' + i + '"' + (full || mine || buying >= 0 || have < PRICE.dis ? ' disabled' : '') + '><span>' + D.icon + '</span>' + D.name + '<small>💵 ' + PRICE.dis + '</small></button>').join('') + '</div>' +
+    (mine ? '<p style="margin-top:10px">You have a disaster in the queue — wait for it before buying another.</p>' : full ? '<p style="margin-top:10px">The queue is full (3). Try again after the next round.</p>' : have < PRICE.dis ? '<p style="margin-top:10px">Not enough Johnny Bucks. Play games to earn more!</p>' : '') +
+    '<button class="mb" id="shX">Close</button>';
+  $('shopC').querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => buyDisaster(+b.dataset.d)));
+  $('shX').addEventListener('click', closeShop);
+}
+const GEAR = {
+  apple: { icon: '🍎', name: 'Apple', desc: 'Eat it to heal ' + APPLE_HEAL + ' health. Eating is slow, but it never runs out.' },
+  balloon: { icon: '🎈', name: 'Balloon', desc: 'Jump much higher, fall slowly and take far less fall damage.' }
+};
+function renderShop() {
+  $('shopC').innerHTML = '<h1>🛒 GEAR <span>SHOP</span></h1><p>Buy gear once and keep it forever. Hold one item at a time — pick it from the hotbar' + (TOUCH ? '' : ' (keys 1 and 2)') + '.</p>' + balHTML() +
+    '<div class="items">' + ['apple', 'balloon'].map((k) => { const g = GEAR[k], own = ST[k];
+      return '<div class="item"><div class="ic">' + g.icon + '</div><h3>' + g.name + '</h3><p>' + g.desc + '</p>' +
+        (own ? '<button class="mb own" data-eq="' + k + '">' + (G.me.gear === k ? 'Equipped ✓' : 'Owned · Equip') + '</button>' : '<button class="mb pri" data-buy="' + k + '">💵 ' + fmt(PRICE[k]) + '</button>') + '</div>'; }).join('') + '</div>' +
+    '<button class="mb" id="shX">Close</button>';
+  $('shopC').querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.buy; if (ST[k]) return;
+    if (!Wallet.spend(PRICE[k])) { SFX.nope(); return notEnough(PRICE[k]); }
+    ST[k] = true; saveStats(); SFX.buy(); flashMsg('You bought the ' + GEAR[k].name + '! ' + GEAR[k].icon, 'It\'s yours forever', 2.2);
+    equip(k, true); renderShop();
+  }));
+  $('shopC').querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { equip(b.dataset.eq); renderShop(); }));
+  $('shX').addEventListener('click', closeShop);
+}
+function openShop(kind) { shopKind = kind; kind === 'machine' ? renderMachine() : renderShop(); $('shop').classList.add('open'); IN.keys = {}; IN.jx = IN.jy = 0; }
+function closeShop() { shopKind = ''; $('shop').classList.remove('open'); }
+function openNear() { if (near) openShop(near); }
+const ownedGear = () => ['apple', 'balloon'].filter((k) => ST[k]);
+function equip(k, force) {
+  const me = G.me; if (!me) return;
+  const g = force || me.gear !== k ? k : '';
+  setGear(me, g); me.eatT = 0; ST.gear = g; saveStats(); renderGear();
+}
+function renderGear() {
+  const own = ownedGear(), el = $('gear');
+  el.innerHTML = own.map((k, i) => '<button data-g="' + k + '" class="' + (G.me && G.me.gear === k ? 'on' : '') + '"><i>' + (i + 1) + '</i>' + GEAR[k].icon + '</button>').join('');
+  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); equip(b.dataset.g); }));
+}
+function useGear() {
+  const me = G.me; if (!me || !me.alive || me.gear !== 'apple' || me.eatT > 0 || $('shop').classList.contains('open')) return;
+  me.eatT = APPLE_TIME; me.eatAnim = 0;
+}
+function gearFrame() {
+  const me = G.me; if (!me) return;
+  let n = '';
+  if (me.alive && inLobby(me.pos)) {
+    const dm = WORLD.machine && Math.hypot(me.pos.x - WORLD.machine.pos.x, me.pos.z - WORLD.machine.pos.z);
+    const ds = WORLD.shop && Math.hypot(me.pos.x - WORLD.shop.pos.x, me.pos.z - WORLD.shop.pos.z);
+    if (dm < 3.6) n = 'machine'; else if (ds < 3.6) n = 'shop';
+  }
+  if (n !== near) {
+    near = n; const a = $('act');
+    a.innerHTML = n === 'machine' ? '🎰 Disaster Machine<small>[E]</small>' : n === 'shop' ? '🛒 Gear Shop<small>[E]</small>' : '';
+    a.classList.toggle('on', !!n);
+  }
+  const u = $('use'); u.classList.toggle('on', me.alive && me.gear === 'apple'); u.classList.toggle('busy', me.eatT > 0);
 }
 
 // ======================= main loop =======================
@@ -1903,7 +2166,8 @@ function frame(now) {
   FX.update(dt); FIRE.update(dt); updateEnv(dt); WEATHER.update(dt); SFX.tick(dt);
   G.shake = Math.max(0, G.shake - dt * 2);
   updateCamera(dt);
-  if (WORLD.coin) WORLD.coin.rotation.z += dt * 1.5;
+  if (WORLD.machine) WORLD.machine.dome.material.emissiveIntensity = 0.4 + 0.5 * (0.5 + 0.5 * Math.sin(clock * 5));
+  if (WORLD.shop) WORLD.shop.bal.position.y = 1.2 + Math.sin(clock * 1.6) * 0.08;
   WORLD.oceanTex.offset.x = (clock * 0.004) % 1; WORLD.oceanTex.offset.y = (clock * 0.006) % 1;
   hudFrame(dt);
   renderer.render(scene, cam);
@@ -1929,6 +2193,8 @@ async function init() {
   const me = makePlayer({ id: 0, name: prof.name, wear: prof.wear, surv: ST.surv }, true);
   G.me = me; G.players.set(0, me);
   await preparePlayer(me);
+  if (ST.gear && ST[ST.gear]) setGear(me, ST.gear);
+  renderGear();
   spawnInLobby(me);
   bindInput();
   // weather sounds start on the first tap (browsers block audio until then)
@@ -1941,7 +2207,7 @@ async function init() {
   netLabel(); hudList(); hudStatus(true);
   requestAnimationFrame(frame);
   window.__jd = G;
-  G.dbg = { MAP, DIS, DISASTERS, Net, Local, onPhase, startDisasters, loadMap, catchUp, get cam() { return cam; }, rebuildBoxes, buildNeighbours };
+  G.dbg = { W: WORLD, openShop, equip, MAP, DIS, DISASTERS, Net, Local, onPhase, startDisasters, loadMap, catchUp, get cam() { return cam; }, rebuildBoxes, buildNeighbours };
 }
 </script>
 </body>
