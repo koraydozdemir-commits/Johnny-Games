@@ -151,6 +151,9 @@
     '#jga-m .go{width:100%;height:42px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer}#jga-m .go:disabled{opacity:.6}' +
     '#jga-m .sec{width:100%;height:38px;margin-top:8px;border-radius:10px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}' +
     '#jga-m .err{min-height:18px;margin:8px 0 0;color:#ff8a80;font-size:13px}#jga-m .ok{color:#9ff5bd}#jga-m small{display:block;color:#8d89a3;margin-top:10px;font-size:12px}' +
+    '#jga-m .wl-hero{font-size:44px;text-align:center;line-height:1;margin:2px 0 8px}#jga-m .box:has(.wl-hero) h2{text-align:center}' +
+    '#jga-m .wl{list-style:none;margin:12px 0 16px;padding:0;display:grid;gap:9px}#jga-m .wl li{padding:10px 12px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff18}' +
+    '#jga-m .wl b{display:block;color:#fff;font-size:14px}#jga-m .wl span{display:block;color:#b9b5cc;font-size:13px;margin-top:2px}' +
     '@media(max-width:600px){#jga-btn{height:32px;padding:0 9px;font-size:12px}#jga-btn .l{display:none}}';
   var btn, modal, mode = 'signup', statusText = '';
   function setStatus(t) { statusText = t || ''; if (modal && modal.classList.contains('open')) { var s = doc.getElementById('jga-sync'); if (s) s.textContent = syncLine(); } }
@@ -164,7 +167,7 @@
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function open(m) {
-    if (m) mode = m;
+    if (m) mode = m; else if (mode === 'welcome') mode = 'signup';
     if (!modal) {
       modal = doc.createElement('div'); modal.id = 'jga-m'; doc.body.appendChild(modal);
       modal.addEventListener('click', function (e) {
@@ -174,7 +177,13 @@
       modal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') act(mode === 'pw' ? 'pw' : 'go'); });
     }
     var a = acct(), h = '<div class="box"><button class="x" aria-label="Close">×</button>';
-    if (a && mode !== 'pw') {
+    if (mode === 'welcome') {
+      h += '<div class="wl-hero">🎮</div><h2>Welcome to Johnny Games!</h2>' +
+        '<ul class="wl"><li><b>✅ All games are fixed</b><span>Every game on the site loads and plays again.</span></li>' +
+        '<li><b>✨ New updates</b><span>Console themes, a 3D avatar editor, friends &amp; chat, coins and more.</span></li>' +
+        (a ? '' : '<li><b>☁️ Keep your progress</b><span>Make a free account so your coins, themes and game saves are never lost.</span></li>') + '</ul>' +
+        (a ? '<button class="go" data-a="wlclose">Let\'s play</button>' : '<button class="go" data-a="tosignup">Make an account</button><button class="sec" data-a="wlclose">Maybe later</button>');
+    } else if (a && mode !== 'pw') {
       h += '<h2>👤 ' + esc(a.u) + '</h2><p>Your coins, themes, achievements, favorites and game saves are backed up to your account. Log in on any device or website address to get them back.</p>' +
         '<p id="jga-sync" class="ok">' + syncLine() + '</p>' +
         '<button class="go" data-a="sync">☁️ Back up now</button><button class="sec" data-a="topw">Change password</button><button class="sec" data-a="logout">Log out</button>' +
@@ -197,6 +206,7 @@
   }
   function err(t, ok) { var e = doc.getElementById('jga-err'); if (e) { e.textContent = t || ''; e.className = 'err' + (ok ? ' ok' : ''); } }
   async function act(x) {
+    if (x === 'wlclose') return modal.classList.remove('open');
     if (x === 'tosignup' || x === 'tologin') return open(x.slice(2));
     if (x === 'topw') return open('pw');
     if (x === 'back') return open('signup');
@@ -250,6 +260,8 @@
       }
       var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
       if (acct()) setTimeout(function () { push({ check: true }); }, 2500);
+      var seen = null; try { seen = localStorage.getItem('jg_welcome_v1'); localStorage.setItem('jg_welcome_v1', '1'); } catch (e) { seen = '1'; }
+      if (!seen) setTimeout(function () { if (!(modal && modal.classList.contains('open'))) open('welcome'); }, 900);
     } else if (acct()) setTimeout(function () { push(); }, 20000);
     setInterval(function () { push(); }, isPlay ? 60000 : 45000);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') push(); });
