@@ -1,5 +1,5 @@
 /* Johnny Games "alive" layer: real site-wide play counts + trending badges,
-   daily streaks, Johnny Coins, achievements with toasts and confetti, and
+   daily streaks, Johnny Bucks, achievements with toasts and confetti, and
    a couple of secrets. Everything personal is saved in this browser only. */
 (function () {
   'use strict';
@@ -119,7 +119,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['owl', '🦉', 'Night Owl', 'Play a game after 10pm'],
     ['early', '🌅', 'Early Bird', 'Play a game before 8am'],
     ['doom', '☢️', 'Survived Doomsday', 'Play a game on 10 December 2026'],
-    ['rich', '💰', 'Loaded', 'Hold 500 Johnny Coins'],
+    ['rich', '💰', 'Loaded', 'Hold 500 Johnny Bucks'],
     ['konami', '🕹️', '↑↑↓↓←→←→BA', 'Find the secret code'],
     ['logo', '👀', 'Curious', 'Find out what the logo does']
   ];
@@ -132,7 +132,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   function coins(n, why) {
     S.coins += n; save(); pill();
-    toast('🪙', '+' + n + ' Johnny Coins', why);
+    toast('🪙', '+' + n + ' Johnny Bucks', why);
     if (S.coins >= 500) award('rich');
   }
   var pillEl;
@@ -226,6 +226,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
     ['rbx16', 'Roblox 2016', 600, 'The 2016 Roblox site: blue top bar and classic game tiles with Playing counts and vote bars.', 'linear-gradient(180deg,#0074bd 0 26%,#e3e3e3 26%),#e3e3e3'],
     ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: slate-blue wall with glowing light bars, big blue tabs and picture-only game tiles.', 'linear-gradient(90deg,transparent 55%,#7cc3ff 57%,transparent 59%),linear-gradient(160deg,#243444,#121b24)'],
+    ['aero', 'Frutiger Aero', 500, 'Glossy glass, aqua buttons, bubbles, blue sky and green hills. Pure 2008.', 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(ellipse at 50% 120%,#5cc93a 0 40%,transparent 41%),linear-gradient(180deg,#2aa4f4,#c8ecff)'],
     ['surv', 'Doomsday Survivor', 0, 'Wasteland sky, falling ash and hazard stripes. Only for players who were here on Doomsday.', 'linear-gradient(180deg,#2a1d12,#7a3b12 80%),#2a1d12']
   ];
   S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};
@@ -236,6 +237,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
     var kick = doc.querySelector('.hero-kicker');
     if (kick) { if (!kick.dataset.jgOrig) kick.dataset.jgOrig = kick.textContent; kick.textContent = id === 'surv' && root.classList.contains('jgt-surv') ? '☢ SURVIVOR · DOOMSDAY 10.12.2026 ☢' : kick.dataset.jgOrig; }
+    xboxHome(root.classList.contains('jgt-rbxx'));
     if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
   }
   var previewT = 0;
@@ -347,6 +349,65 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     }).catch(function () {});
   }
 
+  // ---------- Roblox Xbox home screen (only while that theme is on) ----------
+  var lastCounts = {};
+  function cardInfo() {
+    var map = {};
+    doc.querySelectorAll('#grid .card:not(.jg-cycle-clone)').forEach(function (c) {
+      var p = c.querySelector('p'), a = c.querySelector('a'), im = c.querySelector('img');
+      if (p && a && !map[p.textContent]) map[p.textContent] = { name: p.textContent, href: a.getAttribute('href'), target: a.target, img: im ? im.currentSrc || im.src : '' };
+    });
+    return map;
+  }
+  function tile(g, cls) {
+    if (!g) return '<span class="jgx-tile jgx-empty ' + (cls || '') + '"></span>';
+    var e = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    return '<a class="jgx-tile ' + (cls || '') + '" href="' + e(g.href) + '"' + (g.target ? ' target="_blank" rel="noopener"' : '') + ' title="' + e(g.name) + '"><img src="' + e(g.img) + '" alt="' + e(g.name) + '" loading="lazy"><span>' + e(g.name) + '</span></a>';
+  }
+  var AVATAR = '<svg viewBox="0 0 120 160" class="jgx-av" aria-hidden="true"><rect x="38" y="6" width="44" height="40" rx="6" fill="#f5c542"/><rect x="38" y="6" width="44" height="12" rx="5" fill="#3b2a1a"/><circle cx="51" cy="27" r="3.2" fill="#222"/><circle cx="69" cy="27" r="3.2" fill="#222"/><path d="M50 35q10 8 20 0" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="34" y="48" width="52" height="50" rx="4" fill="#7c5cff"/><rect x="52" y="48" width="16" height="50" fill="#a18aff"/><rect x="14" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="88" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="36" y="100" width="23" height="52" rx="4" fill="#2b3a55"/><rect x="61" y="100" width="23" height="52" rx="4" fill="#2b3a55"/></svg>';
+  function xboxHome(on) {
+    var el = doc.getElementById('jgx-home');
+    if (!on || isPlay) { if (el) el.remove(); return; }
+    var anchor = doc.querySelector('.hero'); if (!anchor) return;
+    if (!el) {
+      el = doc.createElement('section'); el.id = 'jgx-home'; anchor.parentNode.insertBefore(el, anchor);
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-x]'); if (!b) return; e.preventDefault();
+        var x = b.dataset.x;
+        el.querySelectorAll('.jgx-nav button').forEach(function (n) { n.classList.toggle('on', n === b && (x === 'home' || x === 'games')); });
+        if (x === 'home') scrollTo({ top: 0, behavior: 'smooth' });
+        else if (x === 'games' || x === 'fav') { var t = doc.querySelector('.tab[data-t="' + (x === 'fav' ? 'fav' : 'all') + '"]'); if (t) t.click(); var g = doc.getElementById('allTitle'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        else if (x === 'bucks') openModal('shop');
+        else if (x === 'avatar') toast('🧍', 'Avatars are coming soon', 'You\'ll be able to build your own Johnny Games avatar');
+        else if (x === 'friends') toast('👥', 'Friends are coming soon', 'Add friends and see what they\'re playing');
+        else if (x === 'more') { var a2 = doc.getElementById('allTitle'); if (a2) a2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        else if (x === 'account') { if (window.JGAccount) JGAccount.open(); }
+      });
+    }
+    var info = cardInfo(), names = Object.keys(info);
+    if (!names.length) return setTimeout(function () { xboxHome(root.classList.contains('jgt-rbxx')); }, 600);
+    var recent = []; try { recent = JSON.parse(localStorage.getItem('jg_recent') || '[]'); } catch (e) {}
+    recent = recent.filter(function (n) { return info[n]; });
+    if (!recent.length) recent = names.slice(0, 3);
+    var featured = names.slice().sort(function (a, b) { return (lastCounts[b] || 0) - (lastCounts[a] || 0); }).filter(function (n) { return recent.slice(0, 3).indexOf(n) < 0; }).slice(0, 6);
+    var acc = null; try { acc = JSON.parse(localStorage.getItem('jg_account') || 'null'); } catch (e) {}
+    var uname = acc ? acc.u : 'Guest';
+    el.innerHTML =
+      '<nav class="jgx-nav"><button data-x="home" class="on">Home</button><button data-x="avatar">Avatar</button><button data-x="games">Games</button><button data-x="friends">Friends</button><button data-x="bucks">Johnny Bucks</button></nav>' +
+      '<div class="jgx-cols">' +
+        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="' + (acc ? 'avatar' : 'account') + '">' + AVATAR + (acc ? '' : '<span class="jgx-cta">Sign up to save your progress</span>') + '</button>' +
+          '<h3>Friend activity</h3><p class="jgx-none">Your friends are not online</p></div>' +
+        '<div class="jgx-col jgx-recent"><h3>Recently played</h3><div class="jgx-rgrid">' + tile(info[recent[0]], 'big') + tile(info[recent[1]]) + tile(info[recent[2]]) + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
+        '<div class="jgx-col jgx-feat"><h3>Featured</h3><div class="jgx-fgrid">' + featured.map(function (n) { return tile(info[n]); }).join('') + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
+      '</div>';
+  }
+  var gridObs = null;
+  function watchGrid() {
+    var g = doc.getElementById('grid'); if (!g || gridObs) return;
+    gridObs = new MutationObserver(function () { if (root.classList.contains('jgt-rbxx') && !doc.getElementById('jgx-home')) xboxHome(true); });
+    gridObs.observe(g, { childList: true });
+  }
+
   // ---------- secrets ----------
   var seq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'], pos = 0;
   addEventListener('keydown', function (e) {
@@ -366,6 +427,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       var counts = {}, total = 0, favs = {};
       Object.keys(d.favorites || {}).forEach(function (g) { favs[g] = Object.keys(d.favorites[g] || {}).length; });
       Object.keys(d.plays).forEach(function (g) { counts[g] = Object.keys(d.plays[g] || {}).length; total += counts[g]; });
+      lastCounts = counts; if (root.classList.contains('jgt-rbxx')) xboxHome(true);
       var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 3);
       var stat = doc.getElementById('jgl-stat');
       if (!stat) { var t = doc.getElementById('allTitle'); if (t) { stat = doc.createElement('span'); stat.id = 'jgl-stat'; t.insertAdjacentElement('afterend', stat); } }
@@ -400,7 +462,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       S.survivorToast = 1; save();
       setTimeout(function () { confetti(220); toast('☢️', 'You survived Doomsday', 'The Doomsday Survivor theme is unlocked in the shop. Free.'); }, 2200);
     }
-    if (!eventOn()) applyTheme(equipped());
+    if (!eventOn()) { applyTheme(equipped()); watchGrid(); }
     if (isPlay) {
       var g = new URLSearchParams(location.search).get('g');
       if (g) setTimeout(function () { recordLaunch(g); }, 1500);
