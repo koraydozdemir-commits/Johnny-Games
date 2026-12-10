@@ -304,7 +304,48 @@
     }
   }
 
+  // ---------- announcements from the admins: shown once per account (the server remembers who has seen what) ----------
+  var annQ = [], annBusy = false, annT = 0;
+  function annDone() { try { return JSON.parse(localStorage.getItem('jg_ann_seen') || '{}') || {}; } catch (e) { return {}; } }
+  function annMark(id) {
+    var a = acct(); if (!a || !a.token) return;
+    var d = annDone(), k = a.u + ':' + id; d[k] = 1; try { localStorage.setItem('jg_ann_seen', JSON.stringify(d)); } catch (e) {}
+    api({ action: 'announcement_seen', id: id }, a.token).catch(function () {});
+  }
+  function annShow() {
+    if (!annQ.length || doc.getElementById('jg-ann') || doc.getElementById('jg-ban')) return;
+    var n = annQ.shift(), el = doc.createElement('div'); el.id = 'jg-ann';
+    el.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="jg-ann-t"><div class="ic">📢</div>' +
+      '<small>Announcement from Johnny Games</small><h2 id="jg-ann-t">' + esc(n.title || 'Announcement') + '</h2>' +
+      '<p>' + esc(n.message) + '</p><button type="button">Got it</button></div>';
+    var shut = function () { annMark(n.id); el.remove(); setTimeout(annShow, 250); };
+    el.querySelector('button').onclick = shut;
+    doc.body.appendChild(el); el.querySelector('button').focus();
+  }
+  function annCheck() {
+    var a = acct(); if (!a || !a.token || annBusy || Date.now() - annT < 20000) return;
+    annBusy = true; annT = Date.now();
+    api({ action: 'announcements' }, a.token).then(function (d) {
+      annBusy = false; var done = annDone();
+      (d.announcements || []).forEach(function (n) {
+        if (done[a.u + ':' + n.id]) { api({ action: 'announcement_seen', id: n.id }, a.token).catch(function () {}); return; }
+        if (!annQ.some(function (x) { return x.id === n.id; })) annQ.push(n);
+      });
+      annShow();
+    }).catch(function () { annBusy = false; });
+  }
+  var annCss = '#jg-ann{position:fixed;inset:0;z-index:2147482000;background:rgba(5,7,14,.78);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:20px;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eef;animation:jgannf .25s}' +
+    '#jg-ann .box{background:#161b2c;border:1px solid #33406a;border-radius:18px;padding:24px 22px 20px;width:min(440px,100%);max-height:90vh;overflow:auto;text-align:center;box-shadow:0 24px 70px #000b;animation:jganns .3s}' +
+    '#jg-ann .ic{font-size:46px;line-height:1}#jg-ann small{display:block;margin-top:8px;opacity:.6;font-size:12px;letter-spacing:.04em;text-transform:uppercase}' +
+    '#jg-ann h2{margin:4px 0 10px;font-size:23px}#jg-ann p{margin:0 0 18px;white-space:pre-wrap;word-break:break-word;text-align:left;background:#0e1220;border-radius:12px;padding:12px 14px}' +
+    '#jg-ann button{background:#4f6bff;color:#fff;border:0;border-radius:12px;padding:12px 28px;font:700 16px system-ui,-apple-system,sans-serif;cursor:pointer;min-width:140px}' +
+    '@keyframes jgannf{from{opacity:0}}@keyframes jganns{from{transform:translateY(14px) scale(.97);opacity:0}}';
+
   function init() {
+    var ast = doc.createElement('style'); ast.textContent = annCss; doc.head.appendChild(ast);
+    if (acct()) setTimeout(annCheck, isPlay ? 4000 : 1500);
+    doc.addEventListener('jg-account', function () { annT = 0; setTimeout(annCheck, 800); });
+    setInterval(annCheck, 5 * 60000);
     if (!isPlay) {
       var rail = doc.querySelector('.console-rail');
       if (rail) {

@@ -231,6 +231,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         (window.JG_ADMIN_ACCOUNT ? '<p class="sub">🛡️ Signed in as <b>' + String(window.JG_ADMIN_ACCOUNT).replace(/[&<>"']/g, '') + '</b>, a permanent admin.</p>' : '') +
         '<section><h3>👥 Players</h3><div class="row"><button data-act="admplayers" data-id="x">Open the Players panel</button></div><small>See every account with its playtime, Johnny Bucks, streak, friends and reports, and ban or unban players.</small></section>' +
         '<section><h3>🚩 Reports</h3><div class="row"><button data-act="admreports" data-id="x">View reports</button></div><small>Every report players have sent about each other, with the message that was reported. Mark them as dealt with when you\'re done.</small></section>' +
+        '<section><h3>📢 Announcements</h3><div class="row"><button data-act="admannounce" data-id="x">Send an announcement</button></div><small>A pop-up every signed-in player sees once, the next time they open Johnny Games.</small></section>' +
         (window.JGAdsManager ? '<section><h3>📣 Ads</h3><div class="row"><button data-act="admads" data-id="x">Manage ads</button></div><small>Change or turn off the banner and popup ads on the home page.</small></section>' : '') +
         '<section><h3>' + JB + ' Give myself Johnny Bucks</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
@@ -402,10 +403,10 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   function adminAction(act) {
     if (!isAdmin()) return toast('🛡️', 'Admin only', 'Use Admin login in Settings first');
     var val = function (id) { var e = doc.getElementById(id); return e ? e.value.trim() : ''; };
-    if (act === 'admplayers' || act === 'admreports') {
+    if (act === 'admplayers' || act === 'admreports' || act === 'admannounce') {
       if (!window.JGAdminPanel) return admMsg('Open the Johnny Games home page to use this.', true);
       var mm = doc.getElementById('jgl-modal'); if (mm) mm.classList.remove('open');
-      JGAdminPanel.open(act === 'admreports' ? 'reports' : 'players'); return;
+      JGAdminPanel.open(act === 'admreports' ? 'reports' : act === 'admannounce' ? 'announce' : 'players'); return;
     }
     if (act === 'admads') { var m2 = doc.getElementById('jgl-modal'); if (m2) m2.classList.remove('open'); if (window.JGAdsManager) JGAdsManager.open(); return; }
     if (act === 'admself') {

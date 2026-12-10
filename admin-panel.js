@@ -8,7 +8,7 @@
   var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
   var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
   var doc = document, root = null, users = [], q = '', sort = 'play', filter = 'all', busy = false, sel = null;
-  var view = 'players', reports = null, rq = '', rfilter = 'open', rbusy = false;
+  var view = 'players', reports = null, rq = '', rfilter = 'open', rbusy = false, anns = null, abusy = false;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function call(body) {
@@ -109,7 +109,8 @@
   function tabs() {
     var n = openCount();
     root.querySelector('.vt').innerHTML = '<button data-view="players" class="' + (view === 'players' ? 'on' : '') + '">👥 Players</button>' +
-      '<button data-view="reports" class="' + (view === 'reports' ? 'on' : '') + '">🚩 Reports' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
+      '<button data-view="reports" class="' + (view === 'reports' ? 'on' : '') + '">🚩 Reports' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>' +
+      '<button data-view="announce" class="' + (view === 'announce' ? 'on' : '') + '">📢 Announcements</button>';
   }
   function repList() {
     if (!reports) return '<div class="msg">Loading reports…</div>';
@@ -144,6 +145,45 @@
       else if (view === 'reports') renderReports(esc(d._status === 401 ? 'The server did not accept your admin sign-in. Sign in again.' : d.error || 'Could not load reports.'));
     });
   }
+  // ---------- Announcements: a pop-up every signed-in player sees once, next time they open Johnny Games ----------
+  function live(a) { return !a.ended_at && Date.parse(a.expires_at) > Date.now(); }
+  function left(t) {
+    var s = (Date.parse(t) - Date.now()) / 1000; if (s <= 0) return 'ended';
+    if (s < 3600) return Math.ceil(s / 60) + 'm left'; if (s < 86400) return Math.round(s / 3600) + 'h left'; return Math.round(s / 86400) + 'd left';
+  }
+  function annList() {
+    if (!anns) return '<div class="msg">Loading announcements…</div>';
+    if (!anns.length) return '<div class="msg">No announcements yet.</div>';
+    return anns.map(function (a) {
+      var on = live(a);
+      return '<div class="rep' + (on ? '' : ' done') + '"><div class="h"><b>' + esc(a.title || 'Announcement') + '</b>' +
+        '<small>by ' + esc(a.created_by || 'admin') + ' · ' + ago(a.created_at) + ' · seen by ' + num(a.seen) + ' player' + (a.seen === 1 ? '' : 's') + '</small>' +
+        (on ? '<span class="tag ok">Live · ' + left(a.expires_at) + '</span>' : '<span class="tag">' + (a.ended_at ? 'Ended early' : 'Finished') + '</span>') + '</div>' +
+        '<q style="border-left-color:#4f6bff">' + esc(a.message) + '</q>' +
+        (on ? '<div class="acts"><button class="b" data-aend="' + a.id + '">End it now</button></div>' : '') + '</div>';
+    }).join('');
+  }
+  function renderAnn(note) {
+    var body = root.querySelector('.body');
+    body.innerHTML = '<div class="det"><div class="banf" style="background:#18233a"><b>📢 New announcement</b>' +
+      '<small style="opacity:.75">Every signed-in player gets it as a pop-up the next time they open Johnny Games (straight away if they\'re on now, within 5 minutes). Once they close it, it never shows again for them, on any device.</small>' +
+      '<div class="r"><input id="jgap-at" maxlength="80" placeholder="Title (optional)"></div>' +
+      '<textarea id="jgap-am" maxlength="1000" rows="4" placeholder="Your message" style="background:#0e1220;border:1px solid #2c3350;color:#eef;border-radius:10px;padding:9px 11px;font:inherit;resize:vertical"></textarea>' +
+      '<div class="r"><select id="jgap-ah"><option value="6">Lasts 6 hours</option><option value="24">Lasts 1 day</option><option value="72" selected>Lasts 3 days</option><option value="168">Lasts 7 days</option><option value="720">Lasts 30 days</option></select>' +
+      '<button class="b ok" data-asend>Send to everyone</button></div><small style="opacity:.7">Players who don\'t log on before it runs out won\'t see it.</small><div id="jgap-amsg"></div></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin:18px 0 10px"><h4 style="margin:0;flex:1">Sent announcements</h4><button class="b gray" data-areload>↻ Refresh</button></div>' +
+      '<div id="jgap-alist">' + (note ? '<div class="msg">' + note + '</div>' : annList()) + '</div></div>';
+  }
+  function loadAnn() {
+    if (abusy) return; abusy = true;
+    call({ action: 'admin_announcements' }).then(function (d) {
+      abusy = false;
+      if (d.announcements) anns = d.announcements;
+      var l = root && root.querySelector('#jgap-alist');
+      if (l && view === 'announce') l.innerHTML = d.announcements ? annList() : '<div class="msg">' + esc(d._status === 401 ? 'The server did not accept your admin sign-in. Sign in again.' : d.error || 'Could not load announcements.') + '</div>';
+    });
+  }
+  function annMsg(t, bad) { var m = doc.getElementById('jgap-amsg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
   function showPlayer(name) {
     view = 'players'; sel = name; tabs();
     if (!users.length) { load(); return; }
@@ -153,6 +193,7 @@
   function render(note) {
     if (!root) return;
     if (view === 'reports') return renderReports(note);
+    if (view === 'announce') return renderAnn(note);
     var u = sel && users.filter(function (x) { return x.username === sel; })[0];
     var body = root.querySelector('.body');
     if (u) { body.innerHTML = detail(u); return; }
@@ -173,8 +214,36 @@
   function onClick(e) {
     var t = e.target;
     if (t === root || t.closest('[data-close]')) return close();
-    var vb = t.closest('[data-view]'); if (vb) { view = vb.getAttribute('data-view'); if (view === 'players') sel = null; tabs(); render(); if (view === 'reports' && !reports) loadReports(); return; }
+    var vb = t.closest('[data-view]'); if (vb) { view = vb.getAttribute('data-view'); if (view === 'players') sel = null; tabs(); render(); if (view === 'reports' && !reports) loadReports(); if (view === 'announce') loadAnn(); return; }
     if (t.closest('[data-rreload]')) return loadReports();
+    if (t.closest('[data-areload]')) return loadAnn();
+    var as = t.closest('[data-asend]');
+    if (as) {
+      var at = doc.getElementById('jgap-at').value.trim(), am = doc.getElementById('jgap-am').value.trim(), ah = +doc.getElementById('jgap-ah').value;
+      if (!am) return annMsg('Write a message first.', true);
+      if (!confirm('Send this announcement to every player?')) return;
+      as.disabled = true; annMsg('Sending…');
+      call({ action: 'admin_announce', title: at, message: am, hours: ah }).then(function (d) {
+        as.disabled = false;
+        if (!d.ok) return annMsg(d.error || 'Could not send.', true);
+        anns = [d.announcement].concat(anns || []);
+        doc.getElementById('jgap-at').value = ''; doc.getElementById('jgap-am').value = '';
+        annMsg('📢 Sent. Players will see it next time they open Johnny Games.');
+        var l = doc.getElementById('jgap-alist'); if (l) l.innerHTML = annList();
+      });
+      return;
+    }
+    var ae = t.closest('[data-aend]');
+    if (ae) {
+      if (!confirm('End this announcement? Players who haven\'t seen it yet won\'t get it.')) return;
+      var aid = +ae.getAttribute('data-aend'); ae.disabled = true;
+      call({ action: 'admin_announce_end', id: aid }).then(function (d) {
+        if (!d.ok) { ae.disabled = false; alert(d.error || 'Could not end it.'); return; }
+        (anns || []).forEach(function (a) { if (a.id === aid) a.ended_at = new Date().toISOString(); });
+        var l = doc.getElementById('jgap-alist'); if (l) l.innerHTML = annList();
+      });
+      return;
+    }
     var ro = t.closest('[data-reports-of]'); if (ro) { view = 'reports'; rq = ro.getAttribute('data-reports-of').toLowerCase(); rfilter = 'all'; tabs(); render(); if (!reports) loadReports(); return; }
     var who = t.closest('[data-who]'); if (who) return showPlayer(who.getAttribute('data-who'));
     var rs = t.closest('[data-resolve],[data-reopen]');
@@ -234,9 +303,9 @@
       root.addEventListener('input', function (e) { if (e.target.id === 'jgap-rq') { rq = e.target.value.trim().toLowerCase(); var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-q') { q = e.target.value.trim().toLowerCase(); var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
       root.addEventListener('change', function (e) { if (e.target.id === 'jgap-rf') { rfilter = e.target.value; var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-f') { filter = e.target.value; var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
     }
-    view = which === 'reports' ? 'reports' : 'players'; sel = null; rq = ''; rfilter = 'open';
+    view = which === 'reports' || which === 'announce' ? which : 'players'; sel = null; rq = ''; rfilter = 'open';
     root.classList.add('open'); doc.addEventListener('keydown', esc_); tabs();
-    load(); loadReports();
+    load(); loadReports(); if (view === 'announce') loadAnn();
   }
   window.JGAdminPanel = { open: open, _set: function (u) { users = u; render(); } };
 })();

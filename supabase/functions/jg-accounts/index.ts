@@ -324,6 +324,35 @@ Deno.serve(async (req) => {
         if (error) throw error;
         return reply({ ok: true });
       }
+      // ---------- announcements: a one-time pop-up for every signed-in player ----------
+      if (action === "admin_announcements") {
+        const { data: an, error } = await db.from("jg_announcements")
+          .select("id,title,message,created_by,created_at,expires_at,ended_at").order("created_at", { ascending: false }).limit(50);
+        if (error) throw error;
+        const seen = await Promise.all((an || []).map((a) =>
+          db.from("jg_announcement_seen").select("account_id", { count: "exact", head: true }).eq("announcement_id", a.id).then((r) => r.count || 0)));
+        return reply({ announcements: (an || []).map((a, i) => ({ ...a, seen: seen[i] })) });
+      }
+      if (action === "admin_announce") {
+        const title = String(body.title || "").trim().slice(0, 80);
+        const message = String(body.message || "").trim().slice(0, 1000);
+        const hours = Number(body.hours);
+        if (!message) return reply({ error: "Write a message first." }, 400);
+        if (!(hours > 0 && hours <= 24 * 90)) return reply({ error: "Pick how long it should last." }, 400);
+        const who = String(body.admin).startsWith("jg:") ? await adminAccount(String(body.admin)) : "admin";
+        const { data, error } = await db.from("jg_announcements")
+          .insert({ title, message, created_by: who, expires_at: new Date(Date.now() + hours * 3600_000).toISOString() })
+          .select("id,title,message,created_by,created_at,expires_at,ended_at").single();
+        if (error) throw error;
+        return reply({ ok: true, announcement: { ...data, seen: 0 } });
+      }
+      if (action === "admin_announce_end") {
+        const id = Number(body.id);
+        if (!Number.isSafeInteger(id) || id <= 0) return reply({ error: "Bad announcement." }, 400);
+        const { error } = await db.from("jg_announcements").update({ ended_at: new Date().toISOString() }).eq("id", id).is("ended_at", null);
+        if (error) throw error;
+        return reply({ ok: true });
+      }
       if (action === "admin_users") {
         const { data, error } = await db.from("jg_accounts")
           .select("id,username,created_at,updated_at,last_seen,playing,play_seconds,banned_at,ban_until,ban_reason,live:save->>jg_live_v1")
@@ -381,6 +410,26 @@ Deno.serve(async (req) => {
       const { data, error } = await db.from("jg_accounts").select("username,updated_at,created_at").eq("id", me.id).single();
       if (error) throw error;
       return reply(data);
+    }
+    // announcements this account hasn't seen yet and that are still running
+    if (action === "announcements") {
+      const now = new Date().toISOString();
+      const [{ data: an, error }, { data: seen }] = await Promise.all([
+        db.from("jg_announcements").select("id,title,message,created_at").is("ended_at", null).gt("expires_at", now)
+          .order("created_at", { ascending: true }).limit(20),
+        db.from("jg_announcement_seen").select("announcement_id").eq("account_id", me.id).limit(500),
+      ]);
+      if (error) throw error;
+      const done = new Set((seen || []).map((s) => Number(s.announcement_id)));
+      return reply({ announcements: (an || []).filter((a) => !done.has(Number(a.id))) });
+    }
+    if (action === "announcement_seen") {
+      const ids = (Array.isArray(body.ids) ? body.ids : [body.id]).map(Number).filter((n: number) => Number.isSafeInteger(n) && n > 0).slice(0, 20);
+      if (!ids.length) return reply({ error: "Bad announcement." }, 400);
+      const { error } = await db.from("jg_announcement_seen")
+        .upsert(ids.map((id: number) => ({ announcement_id: id, account_id: me.id })), { onConflict: "announcement_id,account_id", ignoreDuplicates: true });
+      if (error && error.code !== "23503") throw error;
+      return reply({ ok: true });
     }
     if (action === "my_playtime") {
       const [{ data: acc }, { data: pt, error }] = await Promise.all([
