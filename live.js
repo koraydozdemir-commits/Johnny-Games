@@ -225,7 +225,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],
     ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
     ['rbx16', 'Roblox 2016', 600, 'The 2016 Roblox site: blue top bar and classic game tiles with Playing counts and vote bars.', 'linear-gradient(180deg,#0074bd 0 26%,#e3e3e3 26%),#e3e3e3'],
-    ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: dark tiles that pop out with a white outline.', 'linear-gradient(135deg,#2b2b2b,#141414)'],
+    ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: slate-blue wall with glowing light bars, big blue tabs and picture-only game tiles.', 'linear-gradient(90deg,transparent 55%,#7cc3ff 57%,transparent 59%),linear-gradient(160deg,#243444,#121b24)'],
     ['surv', 'Doomsday Survivor', 0, 'Wasteland sky, falling ash and hazard stripes. Only for players who were here on Doomsday.', 'linear-gradient(180deg,#2a1d12,#7a3b12 80%),#2a1d12']
   ];
   S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};

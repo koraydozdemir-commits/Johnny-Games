@@ -161,27 +161,50 @@ html.jgt-rbx16 #grid .card .fav{background:#fff!important;color:#0074bd!importan
 html.jgt-rbx16 #allTitle{font-weight:400!important}
 html.jgt-rbx16 #allTitle:after{content:"See All";display:inline-block;vertical-align:middle;margin-left:14px;padding:4px 14px;border-radius:3px;background:#00a2ff;color:#fff;font:600 13px "Source Sans 3",Arial,sans-serif}
 
-/* ================= ROBLOX XBOX (the Xbox One app look) ================= */
-html.jgt-rbxx{--jgr-on:#e0e0e0;--jgr-off:#4a4a4a}
-html.jgt-rbxx body{background:#191919!important;color:#fff!important;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
-html.jgt-rbxx body:before{background:radial-gradient(ellipse at 50% -10%,#3a3a3a,transparent 60%),linear-gradient(180deg,#232323,#141414)!important;filter:none!important;opacity:1!important}
-html.jgt-rbxx .console-rail,html.jgt-rbxx .tb,html.jgt-rbxx .bar{background:rgba(20,20,20,.92)!important;border:0!important;border-bottom:1px solid #ffffff1a!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important}
-html.jgt-rbxx .brand-mark{background:#fff!important;color:#191919!important;border:0!important;border-radius:2px!important;box-shadow:none!important;transform:rotate(-12deg)}
-html.jgt-rbxx .brand-copy,html.jgt-rbxx .tab,html.jgt-rbxx .rail-link,html.jgt-rbxx #jgl-pill,html.jgt-rbxx #jga-btn{color:#fff!important;font-weight:700!important;text-transform:uppercase;letter-spacing:.04em}
-html.jgt-rbxx .tab,html.jgt-rbxx .rail-link,html.jgt-rbxx #jgl-pill,html.jgt-rbxx #jga-btn,html.jgt-rbxx #jg-tools button,html.jgt-rbxx #jg-tools select,html.jgt-rbxx #jg-tools .jg-popular,html.jgt-rbxx #jg-feedback summary,html.jgt-rbxx .search-shell{background:#2b2b2b!important;border:2px solid transparent!important;border-radius:2px!important;color:#fff!important}
-html.jgt-rbxx .tab.on,html.jgt-rbxx .tab:hover,html.jgt-rbxx .rail-link:hover,html.jgt-rbxx #jgl-pill:hover,html.jgt-rbxx #jga-btn:hover,html.jgt-rbxx #jg-tools button:hover{background:#fff!important;color:#191919!important;border-color:#fff!important}
-html.jgt-rbxx .hero{border-radius:2px!important;border:0!important;box-shadow:0 0 0 1px #ffffff14!important}
-html.jgt-rbxx .hero-kicker{color:#9a9a9a!important}
-html.jgt-rbxx #jg-feature,html.jgt-rbxx .hero-action{background:#fff!important;color:#191919!important;border:0!important;border-radius:2px!important;font-weight:800!important;text-transform:uppercase}
-html.jgt-rbxx #allTitle{color:#fff!important;text-shadow:none!important;font-weight:300!important;font-size:30px!important;letter-spacing:.01em}
-html.jgt-rbxx .section-subtitle,html.jgt-rbxx #jgl-stat,html.jgt-rbxx .count{color:#9a9a9a!important}
-html.jgt-rbxx #grid.grid>.card{border-radius:0!important;border:0!important;background:#2b2b2b!important;box-shadow:none!important;outline:4px solid transparent;outline-offset:0}
-html.jgt-rbxx #grid.grid>.card:hover,html.jgt-rbxx #grid.grid>.card:focus-within{outline-color:#fff!important;transform:scale(1.06)!important;z-index:2!important;box-shadow:0 14px 30px #000c!important}
-html.jgt-rbxx #grid .card p{color:#fff!important;font-weight:600!important}
-html.jgt-rbxx #grid .card .jgr-meta{color:#9a9a9a}
-html.jgt-rbxx .jgr-vote svg{fill:#bdbdbd}
-html.jgt-rbxx #grid .card .fav{background:#191919!important;color:#fff!important;border-color:#ffffff40!important}
-html.jgt-rbxx .site-footer{color:#8a8a8a!important}
+/* ================= ROBLOX XBOX (the 2015–2017 Roblox Xbox One app) =================
+   Dark slate-blue wall with glowing blue light bars, big thin light-blue tabs,
+   and borderless square game tiles with no text, like the console home screen. */
+html.jgt-rbxx body{background:#16212c!important;color:#fff!important;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
+html.jgt-rbxx body:before{
+ background:
+  linear-gradient(90deg,transparent calc(62% - 9px),rgba(70,160,255,.18) calc(62% - 6px),rgba(120,195,255,.85) 62%,rgba(70,160,255,.18) calc(62% + 6px),transparent calc(62% + 9px)) 0 0/100% 46% no-repeat,
+  linear-gradient(90deg,transparent calc(76% - 8px),rgba(70,160,255,.16) calc(76% - 5px),rgba(120,195,255,.8) 76%,rgba(70,160,255,.16) calc(76% + 5px),transparent calc(76% + 8px)) 0 0/100% 40% no-repeat,
+  linear-gradient(90deg,transparent calc(90% - 7px),rgba(70,160,255,.14) calc(90% - 4px),rgba(120,195,255,.7) 90%,rgba(70,160,255,.14) calc(90% + 4px),transparent calc(90% + 7px)) 0 0/100% 30% no-repeat,
+  linear-gradient(176deg,transparent calc(16% - 8px),rgba(70,160,255,.16) calc(16% - 5px),rgba(120,195,255,.8) 16%,rgba(70,160,255,.16) calc(16% + 5px),transparent calc(16% + 8px)) 100% 0/52% 60% no-repeat,
+  linear-gradient(174deg,transparent calc(34% - 7px),rgba(70,160,255,.14) calc(34% - 4px),rgba(120,195,255,.7) 34%,rgba(70,160,255,.14) calc(34% + 4px),transparent calc(34% + 7px)) 100% 0/48% 60% no-repeat,
+  radial-gradient(ellipse at 78% 8%,rgba(40,120,220,.35),transparent 45%),
+  radial-gradient(ellipse at 20% 110%,rgba(0,0,0,.55),transparent 60%),
+  repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.012) 0 2px,transparent 2px 5px),
+  linear-gradient(160deg,#243444 0%,#1b2835 45%,#121b24 100%)!important;
+ filter:none!important;opacity:1!important}
+html.jgt-rbxx .console-rail,html.jgt-rbxx .tb,html.jgt-rbxx .bar{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important}
+html.jgt-rbxx .console-rail{background:rgba(22,33,44,.94)!important;box-shadow:0 8px 24px rgba(0,0,0,.35)!important}
+html.jgt-rbxx .brand-mark{background:#fff!important;color:#e2231a!important;border:3px solid #e2231a!important;border-radius:2px!important;box-shadow:none!important;transform:rotate(-8deg);font-weight:900!important}
+html.jgt-rbxx .brand-copy{color:#fff!important;font-weight:900!important;text-transform:uppercase;text-shadow:-2px -2px 0 #e2231a,2px -2px 0 #e2231a,-2px 2px 0 #e2231a,2px 2px 0 #e2231a}
+html.jgt-rbxx .brand-copy small{color:#fff!important}
+html.jgt-rbxx .tab{min-width:0!important;height:auto!important;padding:2px 4px 4px!important;margin:0 8px;background:none!important;border:0!important;border-bottom:4px solid transparent!important;border-radius:0!important;color:#3d97dc!important;font:300 clamp(16px,2vw,26px)/1.1 "Source Sans 3","Source Sans Pro",Arial,sans-serif!important;text-transform:uppercase;letter-spacing:.02em}
+html.jgt-rbxx .tab .tab-icon{display:none!important}
+html.jgt-rbxx .tab.on{color:#fff!important;border-bottom-color:#2f9be8!important}
+html.jgt-rbxx .tab:hover{color:#8cc8f5!important}
+html.jgt-rbxx .rail-link,html.jgt-rbxx #jgl-pill,html.jgt-rbxx #jga-btn,html.jgt-rbxx #jg-tools button,html.jgt-rbxx #jg-tools select,html.jgt-rbxx #jg-tools .jg-popular,html.jgt-rbxx #jg-feedback summary,html.jgt-rbxx .search-shell{background:rgba(30,45,60,.75)!important;border:2px solid transparent!important;border-radius:0!important;color:#fff!important;text-transform:uppercase;letter-spacing:.03em}
+html.jgt-rbxx .rail-link:hover,html.jgt-rbxx #jgl-pill:hover,html.jgt-rbxx #jga-btn:hover,html.jgt-rbxx #jg-tools button:hover{border-color:#fff!important}
+html.jgt-rbxx .hero{border-radius:0!important;border:0!important;box-shadow:none!important}
+html.jgt-rbxx .hero-kicker{color:#3d97dc!important}
+html.jgt-rbxx #jg-feature,html.jgt-rbxx .hero-action{background:rgba(30,45,60,.85)!important;color:#fff!important;border:2px solid #fff!important;border-radius:0!important;text-transform:uppercase}
+html.jgt-rbxx #allTitle{color:#fff!important;text-shadow:none!important;font:400 20px "Source Sans 3",Arial,sans-serif!important;text-transform:uppercase;letter-spacing:.02em}
+html.jgt-rbxx .section-subtitle,html.jgt-rbxx #jgl-stat,html.jgt-rbxx .count{color:#8aa3b8!important}
+/* tiles: picture only, the first one big like the console's featured tile */
+html.jgt-rbxx #grid.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:12px!important;grid-auto-flow:dense}
+html.jgt-rbxx #grid.grid>.card:first-child{grid-column:span 2;grid-row:span 2}
+html.jgt-rbxx #grid.grid>.card{border-radius:0!important;border:0!important;background:#2a3a4a!important;box-shadow:none!important;outline:4px solid transparent;outline-offset:0}
+html.jgt-rbxx #grid .card img{height:100%!important}
+html.jgt-rbxx #grid .card p{position:absolute!important;left:0;right:0;bottom:0;padding:8px 10px!important;background:rgba(14,22,30,.88)!important;color:#fff!important;font-weight:400!important;opacity:0;transform:translateY(100%);transition:opacity .15s,transform .15s}
+html.jgt-rbxx #grid .card .jgr-meta{display:none!important}
+html.jgt-rbxx #grid.grid>.card:hover,html.jgt-rbxx #grid.grid>.card:focus-within{outline-color:#fff!important;transform:scale(1.05)!important;z-index:2!important;box-shadow:0 14px 34px #000b!important}
+html.jgt-rbxx #grid .card:hover p,html.jgt-rbxx #grid .card:focus-within p{opacity:1;transform:none}
+html.jgt-rbxx #grid .card .fav{background:rgba(14,22,30,.85)!important;color:#fff!important;border-color:#ffffff40!important;border-radius:0!important}
+html.jgt-rbxx .site-footer{color:#7f96aa!important}
+html.jgt-rbxx .site-footer:after{content:"X";display:inline-grid;place-items:center;width:30px;height:30px;margin-left:12px;border:2px solid #2f9be8;border-radius:50%;color:#2f9be8;font:400 18px "Source Sans 3",Arial,sans-serif;vertical-align:middle}
 
 /* ================= DOOMSDAY SURVIVOR (only for players who were here on Doomsday) ================= */
 html.jgt-surv body{background:#1a120b!important;color:#e9dcc2!important}
@@ -215,3 +238,8 @@ html.jgt-surv #grid .card p{background:linear-gradient(180deg,#3a3022,#2b2318)!i
 html.jgt-surv #grid.grid>.card.is-selected,html.jgt-surv #grid .card:hover{border-color:#e3b400!important;box-shadow:0 0 0 2px #000,0 0 34px rgba(255,140,30,.45),0 24px 60px #000c!important}
 html.jgt-surv .jgl-hot{background:#e3b400!important;color:#1a120b!important}
 html.jgt-surv .site-footer{color:#9a8a6a!important;font-family:"Special Elite",monospace}
+@media(max-width:760px){
+ html.jgt-rbxx #grid.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+ html.jgt-rbxx .tab{margin:0 3px!important;padding:2px 2px 3px!important;font-size:13px!important;border-bottom-width:3px!important}
+}
+@media(max-width:420px){html.jgt-rbxx .tab{font-size:11px!important;margin:0 1px!important}}
