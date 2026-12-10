@@ -4,7 +4,7 @@
 
 /* ================= GALAXY ================= */
 html.jgt-galaxy body{background:#04020d!important}
-html.jgt-galaxy{--jgt-gal:url("https://commons.wikimedia.org/wiki/Special:FilePath/NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg?width=1920")}
+html.jgt-galaxy{--jgt-gal:url("images/galaxy-cliffs.jpg")}
 /* Real James Webb Space Telescope photos (NASA, ESA, CSA, STScI; public domain),
    slowly drifting. The gradient underneath shows if the photo can't load. */
 html.jgt-galaxy body:before{

@@ -233,12 +233,12 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
 
   // ---------- theme shop ----------
-  // Real James Webb Space Telescope photos (NASA, ESA, CSA, STScI; public domain on Wikimedia Commons)
-  var GAL = ['NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg', 'Pillars_of_Creation_(NIRCam_Image).jpg', "Stephan's_Quintet_taken_by_James_Webb_Space_Telescope.jpg"]
-    .map(function (f) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f.replace(/'/g, '%27') + '?width=1920'; });
+  // Real James Webb Space Telescope photos (NASA, ESA, CSA, STScI; public domain). Hosted in images/ on
+  // Johnny Games itself, because school filters block Wikimedia.
+  var GAL = ['cliffs', 'pillars', 'quintet'].map(function (n) { return 'images/galaxy-' + n + '.jpg'; });
   var THEMES = [
     ['classic', 'Johnny Classic', 0, 'The original purple arcade look.', 'linear-gradient(135deg,#a18aff,#4430a2)'],
-    ['galaxy', 'Galaxy', 300, 'Real James Webb telescope photos, a new one each day, slowly drifting.', 'url(' + GAL[0].replace('1920', '240') + ') center/cover,#04020d'],
+    ['galaxy', 'Galaxy', 300, 'Real James Webb telescope photos, a new one each day, slowly drifting.', 'url(images/galaxy-cliffs-sm.jpg) center/cover,#04020d'],
     ['retro', 'Retro Bowl', 400, 'Pixel font, turf stripes and scoreboard navy.', 'repeating-linear-gradient(90deg,#3d9140 0 20px,#368638 20px 40px)'],
     ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],
     ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
@@ -273,6 +273,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var day = Math.floor(Date.now() / 864e5);
     if (galDay === day) return; galDay = day;
     var lastGood = ''; try { lastGood = localStorage.getItem('jg_gal_last') || ''; } catch (e) {}
+    if (GAL.indexOf(lastGood) < 0) lastGood = ''; // ignore old saved Wikimedia links
     if (lastGood) root.style.setProperty('--jgt-gal', 'url("' + lastGood + '")'); // show something right away
     (function tryDay(back) {
       if (back >= GAL.length) return; // none loaded: keep the last good one / the CSS default
