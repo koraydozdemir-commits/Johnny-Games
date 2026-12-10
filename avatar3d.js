@@ -41,7 +41,7 @@ const dome = (r) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.
 
 // hats that cover the top of the head: hair under them is trimmed so nothing pokes through
 // (number = height where the hat's band starts; hair above it is cut away)
-const COVER = { t_cap: TOP - 0.17, t_beanie: TOP - 0.2, t_viking: TOP - 0.17, t_cone: 0, t_top: 0, t_crown: 0, t_fedora: 0 };
+const COVER = { t_santa: TOP - 0.2, t_cap: TOP - 0.17, t_beanie: TOP - 0.2, t_viking: TOP - 0.17, t_cone: 0, t_top: 0, t_crown: 0, t_fedora: 0 };
 function hairMat(color, o, rough) {
   const m = std(color, { roughness: rough });
   if (o.clip) m.clippingPlanes = [o.clip];
@@ -63,6 +63,14 @@ function saber(g, c) {
   add(h, new THREE.CylinderGeometry(0.05, 0.05, 2.6, 16), std('#ffffff', { emissive: c, emissiveIntensity: 2.2 }), 0, 0.15, 0);
   const glow = add(h, new THREE.CylinderGeometry(0.13, 0.13, 2.7, 16), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, depthWrite: false }), 0, 0.15, 0); glow.castShadow = false;
 }
+// a cylinder from point a to point b (antlers, candy canes)
+function stick(g, mat, a, b, r) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
+  const m = add(g, new THREE.CylinderGeometry(r, r, d.length(), 12), mat, (A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+const XCOLS = ['#ff3b3b', '#ffd84d', '#3fb4ff', '#43e97b', '#ff6fd8'];
 // ---------- 3D models for hats, hair and accessories ----------
 const MODELS = {
   h_short(g, o) { hairCap(g, '#5a3a1e', o); },
@@ -368,6 +376,67 @@ const MODELS = {
     const orbit = add(g, new THREE.TorusGeometry(1.25, 0.015, 6, 64), new THREE.MeshBasicMaterial({ color: '#c9b8ff', transparent: true, opacity: 0.6 }), 0, TOP + 0.65, 0, Math.PI / 2 - 0.25, 0, 0.2); orbit.castShadow = false;
     [[-1.0, TOP + 0.9, 0.4, 0.06], [0.4, TOP + 1.1, -0.8, 0.05], [-0.6, TOP + 0.45, -1.0, 0.045]].forEach(([x, y, z, r]) =>
       add(g, new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), x, y, z));
+  },
+  // ---------- Christmas (12 Days of Johnny) ----------
+  t_santa(g) {
+    const red = std('#d41f2b', { roughness: 0.85 }), fur = std('#f6f6f6', { roughness: 1 });
+    add(g, dome(0.88), red, 0, TOP - 0.22, 0, 0, 0, 0, [1, 0.72, 0.97]);
+    // the floppy point leans over to one side
+    const tip = new THREE.Group(); tip.position.set(0.05, TOP + 0.28, -0.05); tip.rotation.z = -0.75; g.add(tip);
+    add(tip, new THREE.ConeGeometry(0.5, 1.05, 32), red, 0, 0.5, 0);
+    add(tip, new THREE.SphereGeometry(0.19, 20, 14), fur, 0, 1.05, 0);
+    add(g, new THREE.CylinderGeometry(0.93, 0.93, 0.3, 40), fur, 0, TOP - 0.2, 0, 0, 0, 0, [1, 1, 0.98]);
+  },
+  t_antlers(g) {
+    add(g, new THREE.TorusGeometry(0.7, 0.05, 8, 32, Math.PI), std('#3b2a1a'), 0, HEAD.y, 0, 0, 0, 0, [1, 0.96, 1]);
+    const m = std('#8a5a2b', { roughness: 0.8 }), j = (p) => add(g, new THREE.SphereGeometry(0.075, 12, 8), m, ...p);
+    [-1, 1].forEach((sd) => {
+      const b = [sd * 0.42, TOP - 0.02, 0], top = [sd * 0.8, TOP + 0.85, 0], mid = [sd * 0.58, TOP + 0.38, 0], hi = [sd * 0.7, TOP + 0.62, 0];
+      stick(g, m, b, top, 0.075); j(top);
+      stick(g, m, mid, [sd * 0.3, TOP + 0.78, 0.05], 0.06); j([sd * 0.3, TOP + 0.78, 0.05]);
+      stick(g, m, hi, [sd * 1.08, TOP + 0.98, 0], 0.055); j([sd * 1.08, TOP + 0.98, 0]);
+      stick(g, m, top, [sd * 0.66, TOP + 1.12, -0.02], 0.05);
+      add(g, new THREE.SphereGeometry(0.1, 14, 10), std('#d41f2b', { roughness: 0.3 }), sd * 0.44, TOP + 0.02, 0.06);
+    });
+  },
+  a_rudolph(g) {
+    add(g, new THREE.SphereGeometry(0.15, 24, 16), std('#e3101e', { emissive: '#ff1a1a', emissiveIntensity: 0.9, roughness: 0.2 }), 0, HEAD.y - 0.12, HEAD.d / 2 + 0.08);
+  },
+  a_candycane(g) {
+    const w = std('#ffffff', { roughness: 0.25 }), r = std('#e3101e', { roughness: 0.25 }), x = -1.3, z = 0.6;
+    for (let i = 0; i < 10; i++) add(g, new THREE.CylinderGeometry(0.075, 0.075, 0.19, 14), i % 2 ? r : w, x, 0.75 + i * 0.19, z);
+    for (let i = 0; i < 6; i++) add(g, new THREE.TorusGeometry(0.22, 0.075, 10, 8, Math.PI / 6), i % 2 ? w : r, x - 0.22, 2.6, z, 0, 0, i * Math.PI / 6);
+    add(g, new THREE.CylinderGeometry(0.075, 0.075, 0.16, 14), w, x - 0.44, 2.52, z);
+  },
+  a_lights(g) {
+    const pts = [[0, 4.06, -0.45], [0.72, 4.05, -0.3], [0.74, 4.05, 0.2], [0.62, 3.98, 0.52], [0.3, 3.72, 0.56], [0, 3.64, 0.56], [-0.3, 3.72, 0.56], [-0.62, 3.98, 0.52], [-0.74, 4.05, 0.2], [-0.72, 4.05, -0.3]].map((p) => new THREE.Vector3(...p));
+    const path = new THREE.CatmullRomCurve3(pts, true);
+    add(g, new THREE.TubeGeometry(path, 96, 0.03, 6, true), std('#1f4d2a'));
+    for (let i = 0; i < 14; i++) {
+      const p = path.getPoint(i / 14), c = XCOLS[i % 5];
+      const b = add(g, new THREE.SphereGeometry(0.075, 12, 10), std(c, { emissive: c, emissiveIntensity: 1.3, roughness: 0.2 }), p.x * 1.04, p.y - 0.07, p.z * 1.04, 0, 0, 0, [1, 1.4, 1]);
+      b.castShadow = false;
+    }
+  },
+  a_present(g) {
+    const red = std('#d41f2b', { roughness: 0.5 }), gd = std('#ffc928', { roughness: 0.35, metalness: 0.3 });
+    add(g, box(1.5, 1.5, 0.9), red, 0, 3.0, -0.98);
+    add(g, box(0.26, 1.53, 0.93), gd, 0, 3.0, -0.98);
+    add(g, box(1.53, 0.26, 0.93), gd, 0, 3.0, -0.98);
+    [-1, 1].forEach((sd) => add(g, new THREE.TorusGeometry(0.2, 0.06, 10, 24), gd, sd * 0.2, 3.9, -0.98, 0, 0, sd * 0.6));
+    add(g, new THREE.SphereGeometry(0.1, 12, 8), gd, 0, 3.8, -0.98);
+    [-1, 1].forEach((sd) => {
+      const strap = std('#9e0f1d', { roughness: 0.6 });
+      add(g, box(0.2, 0.06, 1.08), strap, sd * 0.76, 4.03, -0.02);
+      add(g, box(0.2, 1.2, 0.06), strap, sd * 0.72, 3.42, 0.53);
+    });
+  },
+  a_beard(g) {
+    const m = std('#f6f6f6', { roughness: 1 }), z = HEAD.d / 2;
+    add(g, new THREE.SphereGeometry(1, 28, 18), m, 0, HEAD.y - 0.6, z - 0.14, 0, 0, 0, [0.7, 0.54, 0.32]);
+    [-1, 1].forEach((sd) => {
+      add(g, new THREE.SphereGeometry(1, 16, 10), std('#ffffff', { roughness: 1 }), sd * 0.17, HEAD.y - 0.2, z + 0.12, 0, 0, sd * 0.3, [0.22, 0.08, 0.08]);
+    });
   },
   a_wings(g) {
     const s = new THREE.Shape();

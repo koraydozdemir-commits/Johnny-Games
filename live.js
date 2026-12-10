@@ -119,7 +119,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var JB = '<svg class="jbx" role="img" aria-label="Johnny Bucks"><use href="#jg-bucks"/></svg>';
   window.JGL = { toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
-    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, earn: function (n, why) { coins(n, why); }, openShop: function (t) { openModal(t || 'shop'); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
+    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, earn: function (n, why) { coins(n, why); }, openShop: function (t) { openModal(t || 'shop'); }, award: function (id) { award(id); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
   // ---------- coins + achievements ----------
   var ACH = [
     ['first', '🎮', 'First Launch', 'Play your first game'],
@@ -132,6 +132,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['owl', '🦉', 'Night Owl', 'Play a game after 10pm'],
     ['early', '🌅', 'Early Bird', 'Play a game before 8am'],
     ['doom', '☢️', 'Survived Doomsday', 'Play a game on 10 December 2026'],
+    ['xmas', '🎄', 'Merry Johnny-mas', 'Open all 12 doors of the 12 Days of Johnny'],
     ['rich', '💰', 'Loaded', 'Hold 500 Johnny Bucks'],
     ['konami', '🕹️', '↑↑↓↓←→←→BA', 'Find the secret code'],
     ['logo', '👀', 'Curious', 'Find out what the logo does']
@@ -184,6 +185,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       m.addEventListener('click', function (e) {
         if (e.target === m || e.target.className === 'x') return m.classList.remove('open');
         var b = e.target.closest('[data-tab],[data-act]'); if (!b) return;
+        if (b.dataset.tab === 'xmas') { m.classList.remove('open'); if (window.JGXmas) JGXmas.open(); return; }
         if (b.dataset.tab === 'avatar') { m.classList.remove('open'); if (window.JGAvatar) JGAvatar.open(); return; }
         if (b.dataset.tab) openModal(b.dataset.tab); else shopAction(b.dataset.id, b.dataset.act);
       });
@@ -191,7 +193,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
       '<div class="stats"><div><b>' + JB + ' ' + S.coins.toLocaleString() + '</b>Johnny Bucks</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' + (window.JGXmas ? '<button data-tab="xmas">🎁 12 Days</button>' : '') +
       (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
@@ -199,6 +201,11 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         html += '<div class="item event"><div class="sw" style="background:radial-gradient(circle,#ff2a1a,#2a0000)"></div><div class="tx"><b>☢️ Doomsday event theme</b><small>' +
           (eventOn() ? 'On right now. Turn it off to use your own theme.' : 'Switched off for you.') + '</small></div><div class="acts">' +
           (eventOn() ? '<button data-act="eventoff" data-id="x">Turn off</button>' : '<button data-act="eventon" data-id="x">Turn on</button>') + '</div></div>';
+      }
+      if (window.JGXmas) {
+        html += '<div class="item event" style="border-color:#ffd84d66;background:#ff3b4b14"><div class="sw" style="background:radial-gradient(circle at 50% 30%,#fff 0 6%,transparent 7%),linear-gradient(135deg,#d8283a,#1f9a4c)"></div><div class="tx"><b>🎄 Christmas event theme</b><small>' +
+          (JGXmas.isOff() ? 'Switched off for you.' : 'Snow and fairy lights until 6 January. Bought themes keep their look and just get the snow.') + '</small></div><div class="acts">' +
+          '<button data-act="xmastoggle" data-id="x">' + (JGXmas.isOff() ? 'Turn on' : 'Turn off') + '</button><button class="pv" data-act="xmasopen" data-id="x">🎁 12 Days</button></div></div>';
       }
       html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
         '<p class="sub" style="margin-top:-8px">Your player ID: <span class="pid">' + playerId() + '</span></p>' +
@@ -265,6 +272,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       doc.body.appendChild(fx);
     }
     shell();
+    if (window.JGXmas) JGXmas.refresh();
     if (id === 'galaxy') galaxyBg();
   }
   // Today's photo; if it won't load, fall back to the previous day's, then the day before, and so on.
@@ -296,6 +304,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       var u = new URL(location.href); u.searchParams.delete('doompreview'); location.replace(u.toString());
       return;
     }
+    if (act === 'xmastoggle') { if (window.JGXmas) JGXmas.toggle(); return openModal('shop'); }
+    if (act === 'xmasopen') { if (window.JGXmas) JGXmas.open(); return; }
     if (act.indexOf('adm') === 0) return adminAction(act);
     var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
     if (id === 'surv' && !S.survivor && (act === 'buy' || act === 'equip')) { toast('☢️', 'Survivors only', 'This theme is for players who were on Johnny Games on Doomsday'); return; }

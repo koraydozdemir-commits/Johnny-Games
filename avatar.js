@@ -107,6 +107,23 @@
     ['a_lsred', 'acc', 'Lightsword (Red)', 1000, function () { return ls('#ff3b3b'); }, 'back'],
     ['a_protonpack', 'acc', 'Ghost Catcher Pack', 800, function () { return '<rect x="20" y="52" width="80" height="54" rx="5" fill="#5c6168"/><rect x="24" y="58" width="14" height="40" rx="3" fill="#3b3f45"/><rect x="82" y="58" width="14" height="40" rx="3" fill="#3b3f45"/><circle cx="31" cy="64" r="3" fill="#ff3b2f"/><path d="M96 100q10 10 4 30" stroke="#222" stroke-width="4" fill="none"/>'; }, 'back'],
     ['a_hoverboard', 'acc', 'Hoverboard', 1200, function () { return '<ellipse cx="60" cy="164" rx="44" ry="3" fill="#ff5fa8" opacity=".35"/><rect x="14" y="153" width="92" height="9" rx="4.5" fill="#ff5fa8"/><rect x="24" y="155" width="16" height="5" rx="2" fill="#ffe14d"/><rect x="80" y="155" width="16" height="5" rx="2" fill="#3ee06b"/><path d="M46 157.5h28" stroke="#fff" stroke-width="2" opacity=".7"/>'; }, 'feet'],
+    // ---------- Christmas: 12 Days of Johnny rewards (price -2 = only from the advent calendar in christmas.js) ----------
+    ['t_santa', 'hat', 'Santa Hat', -2, function () { return '<path d="M40 13q4-26 30-25q18 1 26 21l-7 3q-5-10-13-12q4 6 5 13z" fill="#d41f2b"/><path d="M58 -10q10-2 18 4" stroke="#ff5a63" stroke-width="2" fill="none" opacity=".7"/><rect x="34" y="10" width="52" height="10" rx="5" fill="#f6f6f6"/><circle cx="93" cy="12" r="6.5" fill="#f6f6f6"/>'; }],
+    ['t_antlers', 'hat', 'Reindeer Antlers', -2, function () { return '<path d="M37 21q0-17 23-17t23 17" stroke="#3b2a1a" stroke-width="3.5" fill="none"/><g stroke="#8a5a2b" stroke-width="4" stroke-linecap="round" fill="none"><path d="M45 8L36 -16M40 -3l-9-3M38 -10l6-9"/><path d="M75 8l9-24M80 -3l9-3M82 -10l-6-9"/></g><circle cx="46" cy="9" r="3" fill="#d41f2b"/><circle cx="74" cy="9" r="3" fill="#d41f2b"/>'; }],
+    ['s_jumper', 'shirt', 'Christmas Jumper', -2, function () {
+      var zig = function (y) { var d = 'M32 ' + y; for (var x = 36; x <= 88; x += 4) d += 'L' + x + ' ' + (y + ((x / 4) % 2 ? -2.5 : 0)); return '<rect x="32" y="' + (y - 4) + '" width="56" height="7" fill="#c8102e"/><path d="' + d + '" stroke="#fff" stroke-width="1.2" fill="none"/>'; };
+      return torso('#1f7a3a', zig(57) + zig(95) + front('<path d="M60 63l-10 13h5l-8 10h26l-8-10h5z" fill="#0f5226"/><rect x="58" y="86" width="4" height="4" fill="#6b3a1a"/><path d="M60 59.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" fill="#ffd84d"/><circle cx="56" cy="75" r="1.6" fill="#ff3b3b"/><circle cx="64" cy="79" r="1.6" fill="#ffd84d"/><circle cx="58" cy="83" r="1.6" fill="#3fb4ff"/><circle cx="62" cy="71" r="1.4" fill="#fff"/>', '<circle cx="46" cy="72" r="2" fill="#fff"/><circle cx="74" cy="80" r="2" fill="#fff"/><circle cx="60" cy="76" r="2" fill="#fff"/>')) +
+        sleeves('#1f7a3a', 49) + '<rect x="11" y="84" width="19" height="6" fill="#c8102e"/><rect x="90" y="84" width="19" height="6" fill="#c8102e"/><rect x="11" y="93" width="19" height="7" rx="3" fill="#f4f4f4"/><rect x="90" y="93" width="19" height="7" rx="3" fill="#f4f4f4"/>'; }],
+    ['a_rudolph', 'acc', 'Rudolph Nose', -2, function () { return '<circle cx="60" cy="30.5" r="5" fill="#e3101e"/><circle cx="60" cy="30.5" r="7" fill="#ff2a2a" opacity=".25"/><circle cx="58.3" cy="28.8" r="1.6" fill="#fff" opacity=".85"/>'; }, 'nose'],
+    ['a_candycane', 'acc', 'Candy Cane', -2, function () { return '<path d="M18 128V86q0-9 8-9t8 9v4" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/><path d="M18 128V86q0-9 8-9t8 9v4" stroke="#e3101e" stroke-width="5.5" fill="none" stroke-dasharray="4 4"/>'; }, 'hand'],
+    ['p_elf', 'pants', 'Elf Stripes', -2, function () { var st = ''; for (var y = 110; y < 150; y += 10) st += '<rect x="33" y="' + y + '" width="26" height="5" fill="#d41f2b"/><rect x="61" y="' + y + '" width="26" height="5" fill="#d41f2b"/>'; return legs('#f4f4f4', st + '<rect x="33" y="104" width="54" height="5" fill="#1f7a3a"/><path d="M31 151h29v9H27q-7 0-6-7 4 3 10-2z" fill="#1f8a3a"/><path d="M60 151h29q6 5 10 2 1 7-6 7H60z" fill="#1f8a3a"/><circle cx="21" cy="152" r="2.4" fill="#ffd84d"/><circle cx="99" cy="152" r="2.4" fill="#ffd84d"/>'); }],
+    ['a_lights', 'acc', 'Fairy Light Scarf', -2, function () {
+      var h = '<path d="M38 52q22 22 44 0" stroke="#1f4d2a" stroke-width="1.6" fill="none"/>', cols = ['#ff3b3b', '#ffd84d', '#3fb4ff', '#43e97b', '#ff6fd8'];
+      for (var i = 1; i < 10; i++) { var t = i / 10, x = 38 + 44 * t, y = 52 + 22 * t * (1 - t); h += '<ellipse cx="' + x.toFixed(1) + '" cy="' + (y + 3).toFixed(1) + '" rx="2.2" ry="3.2" fill="' + cols[i % 5] + '"/><circle cx="' + x.toFixed(1) + '" cy="' + (y + 3).toFixed(1) + '" r="4.5" fill="' + cols[i % 5] + '" opacity=".25"/>'; }
+      return h; }, 'neck'],
+    ['a_present', 'acc', 'Present Pack', -2, function () { return '<rect x="18" y="52" width="84" height="50" rx="4" fill="#d41f2b"/><rect x="56" y="52" width="8" height="50" fill="#ffc928"/><rect x="18" y="72" width="84" height="8" fill="#ffc928"/><path d="M60 52q-16-14-18-3t18 3q16 8 18-3t-18 3z" fill="#ffc928" stroke="#c99a00" stroke-width="1.2"/>'; }, 'back'],
+    ['s_santa', 'shirt', 'Santa Suit', -2, function () { return torso('#c8102e', front('<rect x="55" y="50" width="10" height="52" fill="#f6f6f6"/>') + '<rect x="32" y="84" width="56" height="8" fill="#1b1b1b"/>' + front('<rect x="53.5" y="82.5" width="13" height="11" rx="1.5" fill="none" stroke="#ffc928" stroke-width="2.4"/>') + '<rect x="32" y="96" width="56" height="6" fill="#f6f6f6"/>') + sleeves('#c8102e', 49) + '<rect x="11" y="91" width="19" height="9" rx="3" fill="#f6f6f6"/><rect x="90" y="91" width="19" height="9" rx="3" fill="#f6f6f6"/>'; }],
+    ['a_beard', 'acc', 'Santa Beard', -2, function () { return '<path d="M38 28q1 25 22 27q21-2 22-27q-4 6-10 7q-6-5-12-1q-6-4-12 1q-6-1-10-7z" fill="#f6f6f6" stroke="#d9d9d9" stroke-width="1"/><path d="M48 33q6-5 12 0q6-5 12 0q-6 4-12 1q-6 3-12-1z" fill="#fff" stroke="#d6d6d6" stroke-width=".8"/>'; }, 'beard'],
     // theme rewards: free with the theme they come from (price -1, last field = theme id)
     ['t_helmet', 'hat', 'Football Helmet', -1, function () { return '<path d="M35 36V20q0-18 25-18t25 18v16z" fill="#13294b"/><path d="M57 2.4h6V20h-6z" fill="#fff"/><path d="M60 2.4h1.6V20H60z" fill="#c8102e"/><circle cx="39" cy="28" r="3" fill="#0a1a33"/><circle cx="81" cy="28" r="3" fill="#0a1a33"/><path d="M38 33h44M41 39h38M60 33v9M44 33v8M76 33v8" stroke="#e8e8e8" stroke-width="2.6" fill="none" stroke-linecap="round"/>'; }, null, 'retro'],
     ['t_fedora', 'hat', 'Classic Fedora', -1, function () { return '<ellipse cx="60" cy="10" rx="31" ry="5" fill="#2c1f16"/><path d="M42 10q0-18 18-18t18 18z" fill="#4a3426"/><path d="M54 -7q6 4 12 0" stroke="#2c1f16" stroke-width="2" fill="none"/><rect x="42" y="3" width="36" height="5" fill="#141414"/>'; }, null, 'rbx16'],
@@ -119,7 +136,7 @@
     ['a_star', 'acc', 'Orbiting Star', -1, function () { return '<ellipse cx="60" cy="-14" rx="30" ry="5" fill="none" stroke="#c9b8ff" stroke-width="1" stroke-dasharray="3 3" opacity=".8"/><path d="M94 -21l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9-7-3.7-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1z" fill="#ffe14d" stroke="#ffb800" stroke-width="1.2"/><circle cx="30" cy="-12" r="1.6" fill="#fff"/><circle cx="78" cy="-6" r="1.1" fill="#fff"/>'; }, 'float', 'galaxy']
   ];
   var BY = {}; ITEMS.forEach(function (i) { BY[i[0]] = i; });
-  var CATS = [['fits', 'Outfits'], ['bund', 'Bundles'], ['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
+  var CATS = [['xmas', '🎄 Christmas'], ['fits', 'Outfits'], ['bund', 'Bundles'], ['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
   var TN = { backrooms: 'The Backrooms', galaxy: 'Galaxy', retro: 'Retro Bowl', ps4: 'PS4', x360: 'Xbox 360', rbx16: 'Roblox 2016', rbxx: 'Roblox Xbox', aero: 'Frutiger Aero', surv: 'Doomsday Survivor' };
   var REWARD = {}; // theme id -> item
   // bundles: a few items together for less
@@ -149,7 +166,7 @@
     var slot = function (s) { return acc.filter(function (id) { return BY[id][5] === s; }).map(g).join(''); };
     var head = '<rect x="38" y="6" width="44" height="40" rx="8" fill="' + skin + '"/><rect x="38" y="6" width="44" height="10" rx="7" fill="#fff" opacity=".13"/>';
     var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + slot('feet') + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('hand') + slot('waist') + slot('neck') +
-      head + g(w.face || DEFAULT.face) + slot('beard') + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
+      head + g(w.face || DEFAULT.face) + slot('beard') + slot('nose') + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
     var vb = opts.head ? '24 -24 72 72' : '-4 -24 128 190';
     return '<svg class="' + (opts.cls || 'jgav') + '" viewBox="' + vb + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
   }
@@ -177,7 +194,7 @@
     '.jgav-ui .of.new{border-style:dashed}.jgav-ui .of.new .plus{display:grid;place-items:center;width:76px;height:96px;font-size:40px;opacity:.7}.jgav-ui .empty{grid-column:1/-1;margin:6px 0;opacity:.7}' +
     '.jgav-panel{display:flex;flex-direction:column;min-width:0}.jgav-panel .items{max-height:min(60vh,560px);padding-bottom:10px}.jgav-panel .buybar{margin:8px 0 0;border-radius:10px}.jgav-panel .top{margin-bottom:8px}.jgav-panel .x{display:none}' +
     '@media(max-width:760px){.jgav-panel .items{max-height:none;overflow:visible}}';
-  var m, V = null, cat = 'face', trying = null, embedded = false, styled = false;
+  var m, V = null, cat = Date.now() >= Date.UTC(2026, 11, 11) && Date.now() < Date.UTC(2027, 0, 7) ? 'xmas' : 'face', trying = null, embedded = false, styled = false;
   function preview() { var w = JSON.parse(JSON.stringify(current())); if (trying && BUND[trying]) wearBundle(w, BUND[trying]); else if (trying) wearInto(w, trying); return w; }
   function wearInto(w, id) {
     var it = BY[id]; if (!it) return;
@@ -201,6 +218,7 @@
     else if (d === 'buy') buy(trying);
     else if (d === 'cancel') { trying = null; render(); }
     else if (d === 'save') { if (API.saveOutfit()) L().toast('👕', 'Outfit saved', 'Tap it any time to wear it again'); }
+    else if (d === 'xmas') { closeModal(); trying = null; if (window.JGXmas) JGXmas.open(); }
     else if (d === 'theme') { closeModal(); trying = null; render(); if (L().openShop) L().openShop('shop'); }
   }
   function open(c) {
@@ -252,7 +270,8 @@
     if (worn) return '<small class="own">✓ Wearing</small>';
     if (it[6]) return owns(it[0]) ? '<small class="gift">🎁 Theme reward</small>' : '<small class="lock">🔒 ' + TN[it[6]] + ' theme</small>';
     if (it[3] === 0) return '<small class="free">Free</small>';
-    if (a.owned[it[0]]) return '<small class="own">Owned</small>';
+    if (a.owned[it[0]]) return it[3] === -2 ? '<small class="gift">🎄 Christmas gift</small>' : '<small class="own">Owned</small>';
+    if (it[3] === -2) return '<small class="lock">🎁 12 Days of Johnny</small>';
     return '<small>' + L().JB + ' ' + it[3].toLocaleString() + '</small>';
   }
   // ---------- 3D (three.js, loaded on demand) ----------
@@ -289,7 +308,7 @@
     if (!snapCache[k]) snapCache[k] = snapQ = snapQ.then(function () { return load3d(); }).then(function (mod) { return mod ? mod.snapshot(wear, texSVG, opts) : null; }).catch(function () { return null; });
     return snapCache[k];
   }
-  function thumbOpts(it) { return { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' || it[5] === 'face' || it[5] === 'beard', size: 168, back: it[5] === 'back' }; }
+  function thumbOpts(it) { return { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' || it[5] === 'face' || it[5] === 'beard' || it[5] === 'nose', size: 168, back: it[5] === 'back' }; }
   function render() {
     if (!V) return;
     var a = state();
@@ -313,16 +332,17 @@
         return '<button class="it' + (trying === bd[0] ? ' try' : '') + '" data-bund="' + bd[0] + '"><span class="th" data-th="' + bd[0] + '">' + draw(w) + '</span>' + bd[1] + '<small class="free" style="font-weight:600">' + bd[2].length + ' items</small>' + lab + '</button>';
       }).join('');
     } else if (cat === 'skin') h += SKINS.map(function (s) { return '<button class="it' + (a.wear.skin === s ? ' on' : '') + '" data-s="' + s + '" aria-label="Skin colour"><span class="sw" style="background:' + s + '"></span><small class="free">' + (a.wear.skin === s ? '✓ Wearing' : 'Free') + '</small></button>'; }).join('');
-    else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it) {
+    else h += ITEMS.filter(function (it) { return cat === 'xmas' ? it[3] === -2 : it[1] === cat; }).map(function (it) {
       var tw = JSON.parse(JSON.stringify(a.wear)); if (it[1] !== 'acc') tw[it[1]] = it[0]; else { tw.acc = []; wearInto(tw, it[0]); }
       var worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0], o = thumbOpts(it);
       jobs.push([it[0], tw, o]);
-      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + (it[6] && !owns(it[0]) ? ' locked' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: o.head }) + '</span>' + it[2] + label(it) + '</button>';
+      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + ((it[6] || it[3] === -2) && !owns(it[0]) ? ' locked' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: o.head }) + '</span>' + it[2] + label(it) + '</button>';
     }).join('');
     h += '</div>';
     var t = trying && BY[trying], bar = '', tb = trying && BUND[trying];
     if (tb) { var tp = bundlePrice(tb); bar = '<span>Trying on <b>' + tb[1] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + tp.price.toLocaleString() + '</button>'; t = tb; }
     if (tb) {} else if (t && t[6]) bar = '<span>Comes free with the <b>' + TN[t[6]] + '</b> theme</span><button class="ghost" data-do="cancel">Take off</button>' + (t[6] === 'surv' ? '' : '<button data-do="theme">See theme</button>');
+    else if (t && t[3] === -2) bar = '<span>Free from the <b>12 Days of Johnny</b></span><button class="ghost" data-do="cancel">Take off</button>' + (window.JGXmas ? '<button data-do="xmas">🎁 Open calendar</button>' : '');
     else if (t) bar = '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>';
     h += '<div class="buybar' + (t ? ' show' : '') + '">' + bar + '</div>';
     var side = V.side, sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
@@ -383,6 +403,14 @@
       var tw = JSON.parse(JSON.stringify(L() ? current() : DEFAULT)); if (it[1] !== 'acc') tw[it[1]] = id; else { tw.acc = []; wearInto(tw, id); }
       return snap(tw, thumbOpts(it));
     },
+    // give an item for free (12 Days of Johnny); wear it straight away if asked
+    grant: function (id, wear) {
+      var it = BY[id]; if (!it || !L()) return null; var a = state(); a.owned[id] = 1;
+      if (wear) { if (it[1] === 'acc') { if (a.wear.acc.indexOf(id) < 0) wearInto(a.wear, id); } else a.wear[it[1]] = id; }
+      L().save(); changed(); rr(); return { id: id, name: it[2], cat: it[1] };
+    },
+    item: function (id) { var it = BY[id]; return it ? { id: id, name: it[2], cat: it[1] } : null; },
+    owns: owns,
     onChange: function (f) { listeners.push(f); }
   };
 })();
