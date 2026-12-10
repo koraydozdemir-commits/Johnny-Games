@@ -73,7 +73,33 @@ var gameName=window.gameName=CDN+"pou.min.js";
 // Johnny Games fix: Pou only starts once its 3 fonts load, and the font loader gives up
 // after 3 seconds. On slow or filtered wifi that meant a black screen forever.
 // We download the game, let it start even if the fonts are slow, and give them longer.
+// Johnny Games fix #2: the game also downloads its ad module from
+// "patch/js/gd-sdk.js?html5.api.gamedistribution.com/main.min.js". School/adblock filters
+// block addresses like that, and without it the game crashes to a black screen.
+// We never download it: __jgInstallGD (below) sets up an ad-free version right here.
+var GD_LOADER='t.src="patch/js/gd-sdk.js?html5.api.gamedistribution.com/main.min.js",i.parentNode&&i.parentNode.insertBefore(t,i)';
+window.__jgInstallGD=function(){
+  var ev=function(o){try{window.GD_OPTIONS&&window.GD_OPTIONS.onEvent&&window.GD_OPTIONS.onEvent(o)}catch(e){}};
+  var start=function(){ev({name:'SDK_GAME_START',message:'No Message'});};
+  window.gdsdk={
+    AdType:{Rewarded:'rewarded',Interstitial:'interstitial',Preroll:'interstitial',Midroll:'interstitial',Display:'display'},
+    __jgNoAds:1,
+    getSession:function(){return Promise.resolve(true);},
+    preloadAd:function(){return Promise.resolve(true);},
+    cancelAd:function(){return Promise.resolve(true);},
+    showAd:function(type){
+      if(type==='rewarded')ev({name:'SDK_REWARDED_WATCH_COMPLETE',message:'Rewarded',status:'success'});
+      start();return Promise.resolve(true);
+    },
+    showBanner:function(){start();return Promise.resolve(true);},
+    sendEvent:function(){},openConsole:function(){},
+    leaderboard:{addScore:function(){},show:function(){}}
+  };
+  setTimeout(function(){ev({name:'SDK_READY',message:'Everything is ready.',status:'success'});},0);
+};
+window.op3n=function(){}; // the game's "more games" button opened an ad site; do nothing
 function patch(code){
+  if(code.indexOf(GD_LOADER)>-1)code=code.replace(GD_LOADER,'window.__jgInstallGD()');
   return code.replace('custom:{families:n.Fonts.list,urls:e},active:function(){return t.showPreloader()}}',
     'custom:{families:n.Fonts.list,urls:e},timeout:15000,active:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())},inactive:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())}}');
 }
