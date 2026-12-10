@@ -1,0 +1,112 @@
+/* Johnny Games themes for the extra pages (Popular, Chess). The theme class is
+   set by the small script in each page's <head>, same rules as the home page. */
+
+/* ---------- PS4 ---------- */
+html.jgt-ps4 body{background:radial-gradient(ellipse at 70% 120%,rgba(80,170,255,.45),transparent 55%),linear-gradient(160deg,#0a3a9c,#003087 55%,#0b52c4) fixed!important;color:#fff;font-family:"Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 header h1{font-weight:300!important;letter-spacing:0!important}
+html.jgt-ps4 .board,html.jgt-ps4 .card{border-radius:3px!important;border:1px solid rgba(255,255,255,.25)!important;background:rgba(0,30,110,.45)!important;box-shadow:none!important}
+html.jgt-ps4 .rows li{border-radius:2px!important;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.15)!important}
+html.jgt-ps4 .rows li:hover{box-shadow:inset 0 0 0 2px #fff}
+html.jgt-ps4 header a,html.jgt-ps4 .count{color:#fff!important}
+html.jgt-ps4 .btn{border-radius:2px;border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff}
+html.jgt-ps4 .btn.primary{background:#fff;color:#0b2a6f;border-color:#fff}
+
+/* ---------- Xbox 360 ---------- */
+html.jgt-x360 body{background:radial-gradient(ellipse at 50% 0%,#fff,#e3e6e8 60%,#b9bec3) fixed!important;color:#2e3236;font-family:"Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 header{border-color:#c3c8cc!important}
+html.jgt-x360 header h1{font-weight:300!important;text-transform:lowercase;letter-spacing:0!important;color:#3c4044}
+html.jgt-x360 header a{color:#5fa323!important}
+html.jgt-x360 .intro,html.jgt-x360 .board p,html.jgt-x360 .privacy,html.jgt-x360 .status{color:#5a6066!important}
+html.jgt-x360 .board,html.jgt-x360 .card{border-radius:2px!important;border:0!important;background:#8cc63e!important;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.2)!important}
+html.jgt-x360 .board p{color:#f2ffe6!important}
+html.jgt-x360 .rows li{border-radius:2px!important;border:0!important;background:rgba(255,255,255,.18)!important;color:#fff}
+html.jgt-x360 .rows li:hover{box-shadow:inset 0 0 0 2px #fff}
+html.jgt-x360 .rank{border-radius:2px!important}
+html.jgt-x360 .count{color:#fff!important}
+html.jgt-x360 .btn{border-radius:2px;border:1px solid #b9bec3;background:linear-gradient(#fdfdfd,#d9dde0);color:#3c4044}
+html.jgt-x360 .btn.primary{border:0;background:linear-gradient(#9fe04a,#5fa323);color:#fff}
+
+/* ---------- Roblox 2016 ---------- */
+html.jgt-rbx16 body{background:#e3e3e3!important;color:#191919;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
+html.jgt-rbx16 header{margin:0 calc(-1*clamp(14px,4vw,54px));padding:10px clamp(14px,4vw,54px)!important;min-height:0!important;background:#0074bd;border:0!important;color:#fff}
+html.jgt-rbx16 header h1{font-size:20px!important;font-weight:700!important;letter-spacing:0!important}
+html.jgt-rbx16 header a{color:#fff!important}
+html.jgt-rbx16 .intro,html.jgt-rbx16 .board p,html.jgt-rbx16 .privacy,html.jgt-rbx16 .status{color:#757575!important}
+html.jgt-rbx16 .board,html.jgt-rbx16 .card{border-radius:3px!important;border:0!important;background:#fff!important;color:#191919;box-shadow:0 1px 3px rgba(0,0,0,.15)!important}
+html.jgt-rbx16 .board:before{display:none}
+html.jgt-rbx16 .rows li{border-radius:3px!important;border:1px solid #e3e3e3!important;background:#f2f2f2!important;color:#191919}
+html.jgt-rbx16 .count{color:#02b757!important}
+html.jgt-rbx16 .btn{border-radius:3px;border:1px solid #b8b8b8;background:#fff;color:#191919}
+html.jgt-rbx16 .btn.primary{border:0;background:#02b757;color:#fff}
+
+/* ---------- Roblox Xbox ---------- */
+html.jgt-rbxx body{background:linear-gradient(90deg,transparent 60%,rgba(124,195,255,.25) 61%,transparent 62%),radial-gradient(ellipse at 50% -10%,#3b6f99,#1a2b3c 60%,#0f1922) fixed!important;color:#fff;font-family:"Source Sans 3",Arial,sans-serif}
+html.jgt-rbxx header h1{font-weight:300!important;text-transform:uppercase;letter-spacing:.02em!important}
+html.jgt-rbxx .board,html.jgt-rbxx .card{border-radius:0!important;border:0!important;background:#2c5d86!important;box-shadow:none!important}
+html.jgt-rbxx .rows li{border-radius:0!important;border:3px solid transparent!important;background:rgba(0,0,0,.15)!important}
+html.jgt-rbxx .rows li:hover{border-color:#fff!important}
+html.jgt-rbxx header a{color:#7cc3ff!important}
+html.jgt-rbxx .btn{border-radius:0;border:0;background:rgba(255,255,255,.12);color:#fff}
+html.jgt-rbxx .btn.primary{background:#00a2ff;color:#fff}
+
+/* ---------- Frutiger Aero ---------- */
+html.jgt-aero body{background:url(images/aero-bg.jpg) center/cover fixed,#7ccfff!important;color:#0d2c4a;font-family:"Segoe UI",Frutiger,"Myriad Pro",Arial,sans-serif}
+html.jgt-aero header{margin-top:12px;padding:12px 18px!important;border-radius:12px;border:1px solid rgba(255,255,255,.95)!important;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(190,225,250,.7) 50%,rgba(160,210,245,.7) 51%,rgba(200,235,255,.85));backdrop-filter:blur(14px)}
+html.jgt-aero header h1{font-weight:400!important;letter-spacing:0!important}
+html.jgt-aero header a{color:#0b6aa8!important}
+html.jgt-aero .intro,html.jgt-aero .privacy,html.jgt-aero .status{color:#0d2c4a!important;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+html.jgt-aero .board,html.jgt-aero .card{border-radius:14px!important;border:1px solid rgba(255,255,255,.95)!important;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(215,238,255,.6))!important;color:#0d2c4a;box-shadow:0 0 0 1px rgba(30,90,150,.3),0 16px 40px rgba(0,40,90,.3)!important;backdrop-filter:blur(14px)}
+html.jgt-aero .board p{color:#3b6a90!important}
+html.jgt-aero .rows li{border-radius:12px!important;border:1px solid rgba(255,255,255,.95)!important;background:linear-gradient(180deg,#fff,#e2f3ff)!important;color:#0d2c4a}
+html.jgt-aero .count{color:#1f8a1f!important}
+html.jgt-aero .btn{border-radius:999px;border:1px solid rgba(30,110,180,.45);background:linear-gradient(180deg,#fff,#d6efff 50%,#b5e0ff 51%,#e1f4ff);color:#0d3c66}
+html.jgt-aero .btn.primary{border-color:#2a7a10;background:linear-gradient(180deg,#d8ffb8,#6bd23a 50%,#3fae18 51%,#8ee85c);color:#fff}
+
+/* ---------- Galaxy ---------- */
+html.jgt-galaxy body{background:radial-gradient(ellipse at 80% 0%,rgba(160,60,255,.3),transparent 50%),radial-gradient(ellipse at 10% 100%,rgba(40,120,255,.25),transparent 50%),#05031a fixed!important}
+html.jgt-galaxy .board,html.jgt-galaxy .card{background:rgba(20,12,50,.8)!important;border-color:rgba(160,140,255,.3)!important}
+html.jgt-galaxy .btn.primary{border:0;background:linear-gradient(135deg,#ff4fd8,#7c5cff);color:#fff}
+
+/* ---------- Retro Bowl ---------- */
+html.jgt-retro body{background:repeating-linear-gradient(90deg,#3d9140 0 60px,#368638 60px 120px) fixed!important;font-family:"Press Start 2P",monospace}
+html.jgt-retro header h1{font:16px "Press Start 2P",monospace!important;color:#fca311}
+html.jgt-retro header a,html.jgt-retro .board h2{font-family:"Press Start 2P",monospace!important;font-size:11px!important}
+html.jgt-retro .intro,html.jgt-retro .board p,html.jgt-retro .rows li,html.jgt-retro .privacy{font-size:10px!important;line-height:1.8!important}
+html.jgt-retro .board,html.jgt-retro .card{border-radius:0!important;border:3px solid #fff!important;background:#14213d!important;box-shadow:6px 6px 0 #000!important}
+html.jgt-retro .rows li{border-radius:0!important;background:#1d2d50!important;border-color:#33415c!important}
+html.jgt-retro .btn{border-radius:0;border:3px solid #fff;background:#14213d;color:#fff;font-family:"Press Start 2P",monospace;font-size:9px}
+html.jgt-retro .btn.primary{background:#fca311;color:#14213d}
+
+/* ---------- Doomsday Survivor ---------- */
+html.jgt-surv body{background:linear-gradient(180deg,#2a1d12,#7a3b12 90%) fixed!important;color:#e8d2b0;font-family:"Special Elite",monospace}
+html.jgt-surv header h1{font-family:"Black Ops One",Impact,sans-serif!important;color:#ff9a3c;letter-spacing:.03em!important}
+html.jgt-surv .board,html.jgt-surv .card{border-radius:2px!important;border:1px solid #6b4a2a!important;background:rgba(26,18,12,.9)!important;border-top:8px solid transparent!important;border-image:repeating-linear-gradient(45deg,#f5c000 0 12px,#111 12px 24px) 8 0 0!important}
+html.jgt-surv .rows li{border-radius:2px!important;background:#24180f!important;border-color:#4a3420!important}
+html.jgt-surv .btn.primary{border-color:#ff9a3c;background:#ff9a3c;color:#1a120c}
+
+/* light themes: dark text everywhere, light form fields */
+html.jgt-x360,html.jgt-rbx16,html.jgt-aero{--txt:#191919;--dim:#5f6870;--text:#191919;--muted:#5f6870;color-scheme:light}
+html.jgt-x360 .board,html.jgt-x360 .board h2,html.jgt-x360 .rows li,html.jgt-x360 .game{--txt:#fff;color:#fff}
+html.jgt-x360 input,html.jgt-x360 select,html.jgt-rbx16 input,html.jgt-rbx16 select,html.jgt-aero input,html.jgt-aero select{background:#fff!important;color:#191919!important;border:1px solid #b8b8b8!important}
+html.jgt-aero input,html.jgt-aero select{border-radius:999px!important;border-color:rgba(30,110,180,.45)!important}
+html.jgt-x360 input,html.jgt-x360 select,html.jgt-rbx16 input,html.jgt-rbx16 select{border-radius:2px!important}
+.rows li.status{display:block!important}
+html.jgt-rbx16 .game,html.jgt-aero .game{color:#191919!important}
+html.jgt-x360 .game{color:#fff!important}
+html.jgt-ps4 .game,html.jgt-rbxx .game{color:#fff!important}
+.rows li.empty{display:block!important}
+
+/* ---------- The Backrooms ---------- */
+html.jgt-backrooms{--txt:#2b2410;--dim:#5c5230;--text:#2b2410;--muted:#5c5230;color-scheme:light}
+html.jgt-backrooms body{background:radial-gradient(ellipse 60% 22% at 50% -4%,rgba(255,251,224,.85),transparent 70%),radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(40,32,8,.5) 100%),repeating-linear-gradient(90deg,transparent 0 21px,rgba(120,100,30,.18) 21px 23px,transparent 23px 46px),linear-gradient(180deg,#d6c370,#c4ae58 50%,#b39d47) fixed!important;color:#2b2410;font-family:"Courier New",ui-monospace,monospace}
+html.jgt-backrooms header h1{font-family:Arial,sans-serif!important;font-weight:400!important;letter-spacing:0!important;color:#2b2410;text-shadow:1px 0 rgba(255,0,0,.25),-1px 0 rgba(0,140,255,.25)}
+html.jgt-backrooms header a{color:#5c4410!important}
+html.jgt-backrooms .intro,html.jgt-backrooms .board p,html.jgt-backrooms .privacy,html.jgt-backrooms .status{color:#5c5230!important}
+html.jgt-backrooms .board,html.jgt-backrooms .card{border-radius:0!important;border:1px solid #a89f7c!important;background:#e4dec6!important;color:#2b2410;box-shadow:0 14px 30px rgba(60,48,10,.35)!important}
+html.jgt-backrooms .board:before{display:none}
+html.jgt-backrooms .board:nth-child(2){transform:rotate(.6deg) translateY(6px);opacity:.92}
+html.jgt-backrooms .rows li{border-radius:0!important;border:1px solid #c9c1a0!important;background:#f3efdd!important}
+html.jgt-backrooms .game{color:#2b2410!important}html.jgt-backrooms .count{color:#5c4410!important}
+html.jgt-backrooms input,html.jgt-backrooms select{background:#fff!important;color:#2b2410!important;border:1px solid #8a8468!important;border-radius:0!important}
+html.jgt-backrooms .btn{border-radius:0;border:1px solid #8a8468;background:#ede8d4;color:#2b2410}
+html.jgt-backrooms .btn.primary{border-color:#2b2410;background:#2b2410;color:#fffbe0}

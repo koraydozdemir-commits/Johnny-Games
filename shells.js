@@ -111,6 +111,7 @@
   function rbxx() {
     var h = '<nav class="jgx-nav">' + RBXX_NAV.map(function (n) { return '<button data-go="' + n[0] + '" class="' + (page === n[0] ? 'on' : '') + '">' + n[1] + '</button>'; }).join('') + '</nav>';
     if (page === 'avatar') return h + avatarPage();
+    if (page === 'games') return h + '<h2 class="jgs-gtitle">Games</h2>';
     if (page === 'friends') return h + friendsPage();
     if (page === 'bucks') return h + bucksPage({ lead: 'Get Johnny Bucks to buy great new looks for your Avatar, plus new themes for Johnny Games.' });
     var d = lists(), r = d.recent, feat = d.top.filter(function (n) { return r.slice(0, 3).indexOf(n) < 0; }).slice(0, 6);
@@ -140,6 +141,7 @@
         var n = b[0] === 'messages' ? c.unread : b[0] === 'friends' ? c.requests : 0;
         return '<button data-go="' + b[0] + '" class="' + (page === b[0] ? 'on' : '') + '" data-label="' + b[2] + '" aria-label="' + b[2] + '">' + ic(b[1]) + (n ? '<b class="ps-n">' + n + '</b>' : '') + '<span>' + b[2] + '</span></button>';
       }).join('') + '</nav><span class="ps-clock"></span></div>';
+    if (page === 'games') return h + '<div class="ps-page"><h2>Game Library</h2></div>' + psHints(true);
     if (page === 'avatar') return h + '<div class="ps-page"><h2>Avatar</h2>' + avatarPage({ title: 'Customise' }) + '</div>' + psHints(true);
     if (page === 'friends') return h + '<div class="ps-page"><h2>Friends</h2>' + friendsPage() + '</div>' + psHints(true);
     if (page === 'bucks') return h + '<div class="ps-page"><h2>Johnny Store</h2>' + bucksPage() + '</div>' + psHints(true);
@@ -172,7 +174,8 @@
     var h = '<div class="xb-top"><nav class="xb-piv">' + XB_PIV.map(function (p) { return '<button data-go="' + (p[0] === 'social' ? 'friends' : p[0]) + '" class="' + ((page === p[0] || (p[0] === 'social' && page === 'friends')) ? 'on' : '') + '">' + p[1] + '</button>'; }).join('') + '</nav>' +
       '<button class="xb-gt" data-go="account"><span><b>' + e(uname()) + '</b><small>' + (acct() ? 'Online' : 'Sign in') + '</small></span><span class="xb-pic" data-mehead></span></button></div>';
     var body;
-    if (page === 'avatar') body = '<div class="xb-page">' + avatarPage({ title: 'customize' }) + '</div>';
+    if (page === 'games') body = '<div class="xb-page"><h2 class="jgs-gtitle">all games</h2></div>';
+    else if (page === 'avatar') body = '<div class="xb-page">' + avatarPage({ title: 'customize' }) + '</div>';
     else if (page === 'friends') body = '<div class="xb-page">' + friendsPage() + '</div>';
     else if (page === 'bucks') body = '<div class="xb-page">' + bucksPage() + '</div>';
     else if (page === 'settings') body = '<div class="xb-page"><div class="xb-set">' +
@@ -205,7 +208,8 @@
       R16_SIDE.map(function (s) { var n = s[0] === 'messages' ? c.unread : s[0] === 'friends' ? c.requests : 0; return '<button data-go="' + s[0] + '" class="' + (page === s[0] ? 'on' : '') + '">' + ic(s[1]) + s[2] + (n ? '<b class="jgs-badge">' + n + '</b>' : '') + '</button>'; }).join('') +
       '<button class="r16-upg" data-go="bucks">Get Johnny Bucks</button></aside>';
     var body;
-    if (page === 'avatar') body = '<h1 class="r16-h1">Avatar</h1>' + avatarPage({ title: 'Customize' });
+    if (page === 'games') body = '<h1 class="r16-h1">Games</h1>';
+    else if (page === 'avatar') body = '<h1 class="r16-h1">Avatar</h1>' + avatarPage({ title: 'Customize' });
     else if (page === 'friends') body = '<h1 class="r16-h1">My Friends</h1>' + friendsPage();
     else if (page === 'bucks') body = '<h1 class="r16-h1">Johnny Bucks</h1>' + bucksPage();
     else {
@@ -244,8 +248,8 @@
     if (t !== 'aero' && !Object.keys(info()).length) { clearTimeout(t0); t0 = setTimeout(render, 500); return; }
     host.className = 'jgs jgs-' + t + ' jgs-p-' + page;
     host.innerHTML = BUILD[t]();
-    var sub = t !== 'aero' && page !== 'home' && page !== 'games';
-    root.classList.toggle('jgs-sub', sub);
+    root.classList.toggle('jgs-sub', page !== 'games');
+    root.classList.toggle('jgs-games', page === 'games');
     after();
   }
   function after() {
@@ -284,13 +288,14 @@
     if (x === 'start') { page = page === 'start' ? 'home' : 'start'; return render(); }
     if (cur === 'aero' && page === 'start') { page = 'home'; render(); }
     if (pages[x]) { page = x; render(); if (window.JGFriends && x === 'friends') JGFriends.refresh(); return scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (x === 'games' && cur === 'aero' && page === 'games') { page = 'home'; return render(); }
     if (x === 'games' || x === 'recent' || x === 'fav' || x === 'popular-grid') {
-      if (page !== 'home') { page = 'home'; render(); }
+      if (page !== 'games') { page = 'games'; render(); }
       clickTab(x === 'fav' ? 'fav' : 'all');
       if (x === 'recent') { var s = doc.getElementById('jg-sort'); if (s) { s.value = 'new'; s.dispatchEvent(new Event('change', { bubbles: true })); } }
-      return setTimeout(scrollGames, 60);
+      return scrollTo({ top: 0 });
     }
-    if (x === 'search') { if (page !== 'home') { page = 'home'; render(); } var q = doc.getElementById('q'); if (q) { q.scrollIntoView({ block: 'center' }); setTimeout(function () { q.focus(); }, 300); } return; }
+    if (x === 'search') { if (page !== 'games') { page = 'games'; render(); } var q = doc.getElementById('q'); if (q) { q.scrollIntoView({ block: 'center' }); setTimeout(function () { q.focus(); }, 300); } return; }
     if (x === 'random') { var r = doc.getElementById('rnd'); if (r) r.click(); return; }
     if (x === 'popular') { location.href = 'analytics.html'; return; }
     if (x === 'editor') { if (window.JGAvatar) JGAvatar.open(); return; }
@@ -330,7 +335,7 @@
     }
     if ((k === 'Escape' || k === 'Backspace') && page !== 'home') { page = 'home'; render(); ev.preventDefault(); return; }
     if (cur === 'x360' && (k === 'ArrowLeft' || k === 'ArrowRight') && ev.shiftKey) {
-      var order = XB_PIV.map(function (p) { return p[0] === 'social' ? 'friends' : p[0]; }).filter(function (p) { return p !== 'search' && p !== 'games'; });
+      var order = XB_PIV.map(function (p) { return p[0] === 'social' ? 'friends' : p[0]; }).filter(function (p) { return p !== 'search'; });
       var i = order.indexOf(page); go(order[(i + (k === 'ArrowRight' ? 1 : order.length - 1)) % order.length]); ev.preventDefault();
     }
   }
@@ -338,7 +343,7 @@
     var t = L() ? L().theme() : 'classic';
     if (!SHELLS[t]) {
       if (host) { host.remove(); host = null; }
-      cur = null; page = 'home'; root.classList.remove('jgs-on', 'jgs-sub', 'r16-open');
+      cur = null; page = 'home'; root.classList.remove('jgs-on', 'jgs-sub', 'jgs-games', 'r16-open');
       return;
     }
     if (!host || !host.isConnected) {
@@ -354,7 +359,7 @@
         if (!ev.target.matches('[data-search]')) return;
         var q = doc.getElementById('q'); if (q) { q.value = ev.target.value; q.dispatchEvent(new Event('input', { bubbles: true })); }
       });
-      host.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('[data-search]')) { ev.preventDefault(); if (page !== 'home') { page = 'home'; render(); } setTimeout(scrollGames, 60); } });
+      host.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('[data-search]')) { ev.preventDefault(); if (page !== 'games') { page = 'games'; render(); } } });
     }
     if (cur !== t) { page = 'home'; sel = 0; }
     cur = t; root.classList.add('jgs-on'); render();

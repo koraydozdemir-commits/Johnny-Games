@@ -157,6 +157,14 @@ const MODELS = {
     add(g, box(1.16, 0.08, 0.08), cage, 0, HEAD.y - 0.42, 0.94);
     add(g, box(0.08, 0.34, 0.08), cage, 0, HEAD.y - 0.3, 0.94);
   },
+  t_fluoro(g) {
+    const frame = std('#d8d3c0', { roughness: 0.6 }), tube = std('#fffbe0', { emissive: '#fff6c8', emissiveIntensity: 1.6, roughness: 0.3 });
+    add(g, box(1.7, 0.16, 0.7), frame, 0, TOP + 1.05, 0);
+    add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.5, 12), tube, 0, TOP + 0.95, 0.15, 0, 0, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.07, 0.07, 1.5, 12), tube, 0, TOP + 0.95, -0.15, 0, 0, Math.PI / 2);
+    [-0.6, 0.6].forEach((x) => add(g, new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), std('#6b6248'), x, TOP + 1.55, 0));
+    const glow = add(g, new THREE.ConeGeometry(1.1, 0.95, 32, 1, true), new THREE.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }), 0, TOP + 0.45, 0); glow.castShadow = false;
+  },
   t_fedora(g) {
     const m = std('#4a3426', { roughness: 0.85 }), d = std('#2c1f16', { roughness: 0.85 });
     add(g, new THREE.CylinderGeometry(1.0, 1.0, 0.06, 48), d, 0, TOP + 0.02, 0, 0, 0, 0, [1, 1, 0.92]);
