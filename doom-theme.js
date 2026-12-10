@@ -13,8 +13,16 @@
     if (pv === 'off') { sessionStorage.removeItem('jg_doompreview'); pv = null; }
   } catch (e) {}
   var now = Date.now();
+  // Visitors can switch the event theme off from the theme shop.
+  var optOut = false;
+  try { optOut = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
+  if (optOut && !pv) return;
   var phase = pv === 'horror' || pv === 'doom' ? pv : now < END ? 'doom' : now < HORROR_END ? 'horror' : 'off';
-  if (phase === 'off') return;
+  if (phase === 'off') {
+    // Doomsday is over: hide the leftover clock so the site is back to normal.
+    if (now >= HORROR_END && !pv) { var hs0 = document.createElement('style'); hs0.textContent = '#jg-doom{display:none!important}'; document.head.appendChild(hs0); }
+    return;
+  }
   if (phase === 'horror') {
     var hs = document.createElement('script');
     hs.src = (document.currentScript && document.currentScript.src || 'doom-theme.js').replace(/doom-theme\.js.*$/, 'horror-theme.js');
