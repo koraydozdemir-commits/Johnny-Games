@@ -1,0 +1,256 @@
+// Johnny Games 3D avatars (three.js). Blocky R6-style body; clothes and faces are
+// printed onto the body from the item artwork, hats/hair/accessories are real 3D models.
+import * as THREE from './vendor/three.module.min.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+
+const HEAD = { w: 1.3, h: 1.25, d: 1.25, y: 4.625 };
+const TOP = HEAD.y + HEAD.h / 2; // 5.25
+
+// ---------- textures from the item artwork (SVG -> canvas) ----------
+const texCache = new Map();
+function svgTexture(svg, w, h) {
+  const key = w + 'x' + h + svg;
+  if (texCache.has(key)) return texCache.get(key);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const px = x.getImageData(Math.floor(w * 0.06), Math.floor(h * 0.12), 1, 1).data;
+      t.userData.edge = new THREE.Color(`rgb(${px[0]},${px[1]},${px[2]})`).convertSRGBToLinear();
+      resolve(t);
+    };
+    img.onerror = () => resolve(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+  texCache.set(key, p);
+  return p;
+}
+
+// ---------- helpers ----------
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, ...o });
+const gold = () => std('#ffc928', { metalness: 0.65, roughness: 0.3, emissive: '#5a3a00', emissiveIntensity: 0.25 });
+function add(g, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  if (s) m.scale.set(s[0], s[1], s[2]);
+  m.castShadow = true; g.add(m); return m;
+}
+const box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.08);
+const dome = (r) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+
+function hairCap(g, color) {
+  const m = std(color, { roughness: 0.8 });
+  add(g, box(1.38, 0.34, 1.33), m, 0, TOP - 0.06, 0);
+  add(g, box(1.38, 0.62, 0.14), m, 0, TOP - 0.36, -0.62);
+  add(g, box(0.12, 0.42, 1.0), m, -0.68, TOP - 0.3, -0.12);
+  add(g, box(0.12, 0.42, 1.0), m, 0.68, TOP - 0.3, -0.12);
+  return m;
+}
+
+// ---------- 3D models for hats, hair and accessories ----------
+const MODELS = {
+  h_short(g) { hairCap(g, '#5a3a1e'); },
+  h_spiky(g) {
+    const m = hairCap(g, '#1f1f24');
+    [[-.45, .3, -.4], [0, .35, -.45], [.45, .3, -.4], [-.3, .4, .05], [.3, .4, .05], [0, .45, .3], [-.5, .3, .35], [.5, .3, .35]].forEach(([x, h, z], i) =>
+      add(g, new THREE.ConeGeometry(0.17, h + 0.15, 4), m, x, TOP + h / 2, z, z * 0.6, i * 0.7, -x * 0.7));
+  },
+  h_long(g) {
+    const m = hairCap(g, '#f2d06b');
+    add(g, box(1.42, 1.5, 0.16), m, 0, TOP - 0.85, -0.64);
+    add(g, box(0.14, 1.25, 0.7), m, -0.69, TOP - 0.8, -0.25);
+    add(g, box(0.14, 1.25, 0.7), m, 0.69, TOP - 0.8, -0.25);
+  },
+  h_afro(g) { add(g, new THREE.SphereGeometry(0.95, 32, 24), std('#2b1a10', { roughness: 0.95 }), 0, TOP + 0.05, -0.12, 0, 0, 0, [1.05, 0.82, 1]); },
+  h_pink(g) {
+    const m = hairCap(g, '#ff6fb5');
+    add(g, box(1.46, 0.95, 0.16), m, 0, TOP - 0.6, -0.65);
+    add(g, box(0.16, 0.9, 1.1), m, -0.71, TOP - 0.55, -0.08);
+    add(g, box(0.16, 0.9, 1.1), m, 0.71, TOP - 0.55, -0.08);
+  },
+  h_mohawk(g) {
+    const m = std('#3ee06b', { roughness: 0.7 });
+    add(g, box(0.24, 0.3, 1.25), m, 0, TOP + 0.12, 0);
+    [-.45, -.15, .15, .45].forEach((z) => add(g, new THREE.ConeGeometry(0.13, 0.55, 4), m, 0, TOP + 0.5, z));
+  },
+  t_cap(g) {
+    const m = std('#e2312f'), d = std('#b3201e');
+    add(g, dome(0.74), m, 0, TOP - 0.18, 0, 0, 0, 0, [1, 0.62, 0.95]);
+    add(g, new THREE.CylinderGeometry(0.75, 0.75, 0.1, 32), d, 0, TOP - 0.16, 0);
+    add(g, box(0.95, 0.07, 0.62), d, 0, TOP - 0.15, 0.82, 0.08);
+  },
+  t_beanie(g) {
+    const m = std('#2e7dd7', { roughness: 0.9 });
+    add(g, dome(0.76), m, 0, TOP - 0.25, 0, 0, 0, 0, [1, 0.85, 0.96]);
+    add(g, new THREE.CylinderGeometry(0.77, 0.77, 0.26, 32), std('#1f5fae', { roughness: 0.9 }), 0, TOP - 0.18, 0);
+    add(g, new THREE.SphereGeometry(0.17, 16, 12), std('#ffffff', { roughness: 1 }), 0, TOP + 0.5, 0);
+  },
+  t_cone(g) {
+    add(g, box(1.35, 0.1, 1.35), std('#e86100'), 0, TOP + 0.03, 0);
+    add(g, new THREE.ConeGeometry(0.52, 1.35, 32), std('#ff7a1a'), 0, TOP + 0.75, 0);
+    add(g, new THREE.CylinderGeometry(0.29, 0.36, 0.22, 32), std('#ffffff'), 0, TOP + 0.82, 0);
+  },
+  t_phones(g) {
+    const m = std('#222'), c = std('#7c5cff');
+    add(g, new THREE.TorusGeometry(0.76, 0.06, 12, 40, Math.PI), m, 0, HEAD.y + 0.05, 0);
+    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, -0.76, HEAD.y, 0, 0, 0, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, 0.76, HEAD.y, 0, 0, 0, Math.PI / 2);
+  },
+  t_top(g) {
+    const m = std('#1b1b1f', { roughness: 0.35 });
+    add(g, new THREE.CylinderGeometry(0.84, 0.84, 0.07, 40), m, 0, TOP + 0.02, 0);
+    add(g, new THREE.CylinderGeometry(0.5, 0.5, 0.95, 40), m, 0, TOP + 0.5, 0);
+    add(g, new THREE.CylinderGeometry(0.505, 0.505, 0.16, 40), std('#b3201e'), 0, TOP + 0.15, 0);
+  },
+  t_viking(g) {
+    const m = std('#9aa3ad', { metalness: 0.6, roughness: 0.35 }), h = std('#f3ead2');
+    add(g, dome(0.76), m, 0, TOP - 0.22, 0, 0, 0, 0, [1, 0.8, 0.96]);
+    add(g, new THREE.CylinderGeometry(0.78, 0.78, 0.16, 32), std('#7b838c', { metalness: 0.6, roughness: 0.4 }), 0, TOP - 0.15, 0);
+    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, -0.92, TOP + 0.22, 0, 0, 0, 0.85);
+    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, 0.92, TOP + 0.22, 0, 0, 0, -0.85);
+  },
+  t_halo(g) { add(g, new THREE.TorusGeometry(0.55, 0.07, 16, 48), std('#ffd84d', { emissive: '#ffcc33', emissiveIntensity: 0.9, metalness: 0.3 }), 0, TOP + 0.55, 0, Math.PI / 2); },
+  t_crown(g) {
+    const m = gold();
+    add(g, new THREE.CylinderGeometry(0.62, 0.62, 0.32, 40, 1, true), Object.assign(m, { side: THREE.DoubleSide }), 0, TOP + 0.14, 0);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, new THREE.ConeGeometry(0.1, 0.32, 4), m, Math.sin(a) * 0.6, TOP + 0.45, Math.cos(a) * 0.6); }
+    add(g, new THREE.SphereGeometry(0.09, 12, 8), std('#e2312f', { roughness: 0.2 }), 0, TOP + 0.14, 0.62);
+    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), -0.42, TOP + 0.14, 0.45);
+    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), 0.42, TOP + 0.14, 0.45);
+  },
+  a_shades(g) {
+    const m = std('#111', { roughness: 0.15, metalness: 0.4 });
+    add(g, box(0.44, 0.25, 0.06), m, -0.26, HEAD.y + 0.1, HEAD.d / 2 + 0.03);
+    add(g, box(0.44, 0.25, 0.06), m, 0.26, HEAD.y + 0.1, HEAD.d / 2 + 0.03);
+    add(g, box(0.12, 0.05, 0.05), m, 0, HEAD.y + 0.15, HEAD.d / 2 + 0.03);
+  },
+  a_scarf(g) {
+    const m = std('#2f9e4f', { roughness: 0.95 });
+    add(g, new THREE.TorusGeometry(0.66, 0.15, 12, 32), m, 0, 4.02, 0, Math.PI / 2);
+    add(g, box(0.32, 0.85, 0.14), m, 0.42, 3.55, 0.56, 0.1);
+  },
+  a_pack(g) {
+    const m = std('#e8a23a', { roughness: 0.8 });
+    add(g, box(1.5, 1.6, 0.6), m, 0, 3.05, -0.82);
+    add(g, box(1.0, 0.6, 0.2), std('#c98322', { roughness: 0.8 }), 0, 2.6, -1.18);
+  },
+  a_cape(g) { add(g, box(1.95, 3.0, 0.06), std('#c21f2b', { roughness: 0.7, side: THREE.DoubleSide }), 0, 2.5, -0.62, 0.13); },
+  a_chain(g) {
+    const m = gold();
+    add(g, new THREE.TorusGeometry(0.5, 0.045, 10, 40), m, 0, 3.72, 0.2, 1.15);
+    add(g, new THREE.CylinderGeometry(0.17, 0.17, 0.06, 24), m, 0, 3.32, 0.54, Math.PI / 2);
+  },
+  a_wings(g) {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0); s.bezierCurveTo(0.6, 1.4, 1.8, 1.9, 2.3, 1.2); s.bezierCurveTo(1.9, 1.0, 2.0, 0.6, 1.6, 0.45);
+    s.bezierCurveTo(1.7, 0.1, 1.3, -0.1, 1.0, -0.15); s.bezierCurveTo(0.9, -0.5, 0.4, -0.5, 0, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
+    const m = std('#ffffff', { roughness: 0.9 });
+    add(g, geo, m, 0.25, 3.3, -0.6, 0, -0.45, 0);
+    add(g, geo, m, -0.25, 3.3, -0.6, 0, Math.PI + 0.45, 0);
+  }
+};
+
+// ---------- build an avatar ----------
+export async function build(wear, T) {
+  const g = new THREE.Group(), skin = wear.skin || '#f5c542';
+  const [face, torsoT, armT, legT] = await Promise.all([
+    svgTexture(T(wear, 'face'), 256, 232), svgTexture(T(wear, 'torso'), 256, 256),
+    svgTexture(T(wear, 'arm'), 96, 256), svgTexture(T(wear, 'leg'), 128, 256)
+  ]);
+  const skinM = std(skin);
+  const tex = (t) => t ? std('#ffffff', { map: t }) : skinM;
+  const edge = (t, fb) => std(t && t.userData.edge ? t.userData.edge : fb);
+  // head: face printed on the front
+  add(g, new RoundedBoxGeometry(HEAD.w, HEAD.h, HEAD.d, 3, 0.16), [skinM, skinM, skinM, skinM, tex(face), skinM], 0, HEAD.y, 0);
+  // torso: shirt on front and back, shirt colour on the sides
+  const tSide = edge(torsoT, skin);
+  add(g, new THREE.BoxGeometry(2, 2, 1), [tSide, tSide, tSide, tSide, tex(torsoT), tex(torsoT)], 0, 3, 0);
+  // arms + legs wear the sleeve / pants texture all the way round
+  const armM = tex(armT), legM = tex(legT), armTop = edge(armT, skin), legTop = edge(legT, skin);
+  [-1.5, 1.5].forEach((x) => add(g, new THREE.BoxGeometry(1, 2, 1), [armM, armM, armTop, skinM, armM, armM], x, 3, 0));
+  [-0.5, 0.5].forEach((x) => add(g, new THREE.BoxGeometry(0.98, 2, 1), [legM, legM, legTop, legM, legM, legM], x, 1, 0));
+  [wear.hair, wear.hat].concat(wear.acc || []).forEach((id) => { if (MODELS[id]) MODELS[id](g); });
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  return g;
+}
+
+function stage(renderer, w, h) {
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight('#ffffff', '#40364f', 1.6));
+  const sun = new THREE.DirectionalLight('#ffffff', 2.2); sun.position.set(4, 9, 7); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 8, bottom: -2 });
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight('#9fc4ff', 1.1); rim.position.set(-6, 5, -6); scene.add(rim);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.ShadowMaterial({ opacity: 0.35 }));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const cam = new THREE.PerspectiveCamera(28, w / h, 0.1, 100);
+  return { scene, cam };
+}
+function frame(cam, head) {
+  if (head) { cam.position.set(0, HEAD.y + 0.35, 5.2); cam.lookAt(0, HEAD.y + 0.2, 0); }
+  else { cam.position.set(0, 3.5, 16.5); cam.lookAt(0, 3.0, 0); }
+}
+
+// ---------- live view: drag to spin ----------
+export function createView(T) {
+  const canvas = document.createElement('canvas'); canvas.className = 'jgav3d';
+  canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab';
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const { scene, cam } = stage(renderer, 1, 1); frame(cam);
+  let model = null, ry = 0.5, vel = 0, drag = false, lastX = 0, idle = 0, alive = true, ver = 0;
+  canvas.addEventListener('pointerdown', (e) => { drag = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - lastX; lastX = e.clientX; vel = dx * 0.012; ry += vel; idle = 0; });
+  const up = () => { drag = false; canvas.style.cursor = 'grab'; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  function size() {
+    const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height);
+    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    }
+  }
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function loop(t) {
+    if (!alive) return; requestAnimationFrame(loop);
+    if (!canvas.isConnected) return;
+    size();
+    if (!drag) { vel *= 0.94; ry += vel; if (++idle > 120 && !reduce) ry += 0.004; }
+    if (model) { model.rotation.y = ry; model.position.y = reduce ? 0 : Math.sin(t / 900) * 0.05; }
+    renderer.render(scene, cam);
+  }
+  requestAnimationFrame(loop);
+  return {
+    canvas,
+    async update(wear) {
+      const v = ++ver, g = await build(wear, T);
+      if (v !== ver) return;
+      if (model) scene.remove(model);
+      model = g; scene.add(g);
+    },
+    dispose() { alive = false; renderer.dispose(); }
+  };
+}
+
+// ---------- still pictures (item thumbnails, headshots) ----------
+let snapR = null, snapS = null;
+export async function snapshot(wear, T, opts = {}) {
+  const size = opts.size || 160;
+  if (!snapR) {
+    const c = document.createElement('canvas');
+    snapR = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    snapR.shadowMap.enabled = true; snapR.outputColorSpace = THREE.SRGBColorSpace; snapR.toneMapping = THREE.ACESFilmicToneMapping;
+    snapS = stage(snapR, 1, 1);
+  }
+  snapR.setPixelRatio(1); snapR.setSize(size, size, false);
+  snapS.cam.aspect = 1; snapS.cam.updateProjectionMatrix(); frame(snapS.cam, opts.head);
+  const g = await build(wear, T); g.rotation.y = opts.ry != null ? opts.ry : 0.45;
+  if (opts.back) g.rotation.y = Math.PI + 0.5;
+  snapS.scene.add(g); snapR.render(snapS.scene, snapS.cam);
+  const url = snapR.domElement.toDataURL('image/png');
+  snapS.scene.remove(g);
+  g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  return url;
+}

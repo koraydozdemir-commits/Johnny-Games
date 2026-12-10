@@ -160,6 +160,7 @@
     var face = window.JGAvatar ? JGAvatar.draw({ head: true, cls: 'jga-head' }) : '👤';
     btn.className = a ? 'in' : ''; btn.innerHTML = a ? face + ' <span class="l">' + esc(a.u) + '</span> ☁️' : face + ' <span class="l">Sign up</span>';
     btn.title = a ? 'Your account (' + a.u + ')' : 'Make an account so your progress is never lost';
+    if (window.JGAvatar && JGAvatar.headshot) JGAvatar.headshot().then(function (url) { var h = url && btn.querySelector('.jga-head'); if (h) h.outerHTML = '<img class="jga-head" src="' + url + '" alt="">'; });
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function open(m) {

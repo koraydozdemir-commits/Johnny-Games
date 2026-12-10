@@ -409,11 +409,12 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     el.innerHTML =
       '<nav class="jgx-nav"><button data-x="home" class="on">Home</button><button data-x="avatar">Avatar</button><button data-x="games">Games</button><button data-x="friends">Friends</button><button data-x="bucks">Johnny Bucks</button></nav>' +
       '<div class="jgx-cols">' +
-        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="avatar">' + (window.JGAvatar ? JGAvatar.draw({ cls: 'jgx-av' }) : AVATAR) + '<span class="jgx-cta">' + (acc ? 'Edit avatar' : 'Edit avatar · sign up to keep it forever') + '</span></button>' +
+        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="avatar">' + '<span class="jgx-avslot">' + (window.JGAvatar ? JGAvatar.draw({ cls: 'jgx-av' }) : AVATAR) + '</span>' + '<span class="jgx-cta">' + (acc ? 'Edit avatar' : 'Edit avatar · sign up to keep it forever') + '</span></button>' +
           '<h3>Friend activity</h3><p class="jgx-none">Your friends are not online</p></div>' +
         '<div class="jgx-col jgx-recent"><h3>Recently played</h3><div class="jgx-rgrid">' + tile(info[recent[0]], 'big') + tile(info[recent[1]]) + tile(info[recent[2]]) + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
         '<div class="jgx-col jgx-feat"><h3>Featured</h3><div class="jgx-fgrid">' + featured.map(function (n) { return tile(info[n]); }).join('') + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
       '</div>';
+    if (window.JGAvatar) JGAvatar.mount(el.querySelector('.jgx-avslot'));
   }
   var gridObs = null;
   function watchGrid() {

@@ -2,7 +2,7 @@
    bought with Johnny Bucks. Saved with the rest of your progress (and your account). */
 (function () {
   'use strict';
-  var doc = document;
+  var doc = document, SRC = (doc.currentScript && doc.currentScript.src) || location.href;
   function L() { return window.JGL; }
   function S() { return L().state; }
 
@@ -104,6 +104,7 @@
   // ---------- editor ----------
   var css = '#jgav-m{position:fixed;inset:0;z-index:99990;display:none;background:#070912f2;backdrop-filter:blur(10px);color:#f2f0fb;font:14px/1.4 Inter,system-ui,sans-serif}#jgav-m.open{display:flex}' +
     '#jgav-m .stage{flex:0 0 min(42vw,460px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at 50% 60%,#2a2f55,#0d0f1c 70%)}' +
+    '#jgav-m .v3{width:100%;height:min(74vh,640px);display:grid;place-items:center}#jgav-m .hint{margin:0;color:#8d89a3;font-size:12px}#jgav-m .th{display:grid;place-items:center;width:96px;height:96px}#jgav-m .th img{width:96px;height:96px}#jgav-m .th .jgav{width:76px;height:96px}' +
     '#jgav-m .stage .jgav{width:min(100%,320px);height:auto;max-height:62vh;filter:drop-shadow(0 18px 22px #000a);animation:jgavBob 3s ease-in-out infinite}@keyframes jgavBob{50%{transform:translateY(-6px)}}' +
     '#jgav-m .floor{width:200px;height:18px;margin-top:-22px;border-radius:50%;background:radial-gradient(#0008,transparent 70%)}' +
     '#jgav-m .side{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:20px 20px 0}#jgav-m h2{margin:0;font-size:24px}#jgav-m .bal{display:inline-flex;align-items:center;gap:6px;font-weight:800}' +
@@ -116,7 +117,7 @@
     '#jgav-m .sw{width:56px;height:56px;border-radius:12px;border:2px solid #ffffff30}' +
     '#jgav-m .buybar{display:none;align-items:center;gap:12px;margin:0 -20px;padding:12px 20px;background:#151829;border-top:1px solid #ffffff1a}#jgav-m .buybar.show{display:flex}' +
     '#jgav-m .buybar span{flex:1;min-width:0}#jgav-m .buybar button{height:40px;padding:0 18px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}#jgav-m .buybar .ghost{background:none;border-color:#ffffff40;color:#fff}' +
-    '@media(max-width:760px){#jgav-m.open{flex-direction:column}#jgav-m .stage{flex:0 0 auto;padding:12px}#jgav-m .stage .jgav{width:auto;height:30vh}#jgav-m .floor{display:none}#jgav-m .side{padding:12px 12px 0}#jgav-m .items{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}#jgav-m .buybar{margin:0 -12px}}';
+    '@media(max-width:760px){#jgav-m.open{flex-direction:column}#jgav-m .stage{flex:0 0 auto;padding:12px}#jgav-m .stage .jgav{width:auto;height:30vh}#jgav-m .v3{height:34vh}#jgav-m .hint{display:none}#jgav-m .floor{display:none}#jgav-m .side{padding:12px 12px 0}#jgav-m .items{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}#jgav-m .buybar{margin:0 -12px}}';
   var m, cat = 'face', trying = null;
   function preview() { var w = JSON.parse(JSON.stringify(current())); if (trying) wearInto(w, trying); return w; }
   function wearInto(w, id) {
@@ -166,19 +167,76 @@
     if (a.owned[it[0]]) return '<small class="own">Owned</small>';
     return '<small>' + L().JB + ' ' + it[3].toLocaleString() + '</small>';
   }
+  // ---------- 3D (three.js, loaded on demand) ----------
+  function texSVG(w, kind) {
+    var skin = w.skin || DEFAULT.skin, g = function (id) { var it = BY[id]; return it ? it[4](skin) : ''; }, vb, body;
+    if (kind === 'face') { vb = '38 6 44 40'; body = '<rect x="20" y="-10" width="80" height="70" fill="' + skin + '"/>' + g(w.face || DEFAULT.face); }
+    else if (kind === 'torso') { vb = '33 51 54 50'; body = '<rect x="20" y="40" width="80" height="70" fill="' + skin + '"/>' + g(w.shirt || DEFAULT.shirt); }
+    else if (kind === 'arm') { vb = '12 52 17 47'; body = '<rect x="0" y="40" width="40" height="70" fill="' + skin + '"/>' + g(w.shirt || DEFAULT.shirt); }
+    else { vb = '34 105 24 54'; body = '<rect x="20" y="95" width="80" height="80" fill="' + shade(skin, -18) + '"/>' + g(w.pants || DEFAULT.pants); }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + vb + '" preserveAspectRatio="none">' + body + '</svg>';
+  }
+  var M3 = null, m3p = null, live = null, liveBox = null;
+  function webgl() { try { var c = doc.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } }
+  function load3d() {
+    if (!m3p) m3p = (webgl() ? import(new URL('avatar3d.js', SRC).href) : Promise.reject(new Error('no webgl')))
+      .then(function (mod) { M3 = mod; return mod; }).catch(function (e) { console.warn('[avatar] 3D unavailable, using 2D', e); return null; });
+    return m3p;
+  }
+  // put the spinning 3D avatar in a box (only one live view, it moves between boxes)
+  function mount(box, wear) {
+    if (!box) return;
+    box.innerHTML = draw(wear || current(), { cls: 'jgav' });
+    load3d().then(function (mod) {
+      if (!mod || !box.isConnected) return;
+      if (!live) live = mod.createView(texSVG);
+      box.innerHTML = ''; box.appendChild(live.canvas); liveBox = box;
+      live.update(wear || current());
+    });
+  }
+  var snapQ = Promise.resolve(), snapCache = {};
+  function snap(wear, opts) {
+    var k = JSON.stringify([wear, opts]);
+    if (!snapCache[k]) snapCache[k] = snapQ = snapQ.then(function () { return load3d(); }).then(function (mod) { return mod ? mod.snapshot(wear, texSVG, opts) : null; }).catch(function () { return null; });
+    return snapCache[k];
+  }
+  function label(it) {
+    var a = state(), worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0];
+    if (worn) return '<small class="own">✓ Wearing</small>';
+    if (it[3] === 0) return '<small class="free">Free</small>';
+    if (a.owned[it[0]]) return '<small class="own">Owned</small>';
+    return '<small>' + L().JB + ' ' + it[3].toLocaleString() + '</small>';
+  }
   function render() {
-    var a = state(), w = preview(), h = '<div class="stage">' + draw(w) + '<div class="floor"></div></div><div class="side"><div class="top"><div><h2>Avatar</h2><span class="bal">' + L().JB + ' ' + S().coins.toLocaleString() + '</span></div><button class="x" data-do="close" aria-label="Close">×</button></div>' +
+    var a = state();
+    if (!m.querySelector('.stage')) {
+      m.innerHTML = '<div class="stage"><div class="v3"></div><p class="hint">Drag to spin</p></div><div class="side"></div>';
+      mount(m.querySelector('.v3'), preview());
+    } else if (live && liveBox === m.querySelector('.v3')) live.update(preview());
+    else mount(m.querySelector('.v3'), preview());
+    var h = '<div class="top"><div><h2>Avatar</h2><span class="bal">' + L().JB + ' ' + S().coins.toLocaleString() + '</span></div><button class="x" data-do="close" aria-label="Close">×</button></div>' +
       '<div class="cats">' + CATS.map(function (c) { return '<button data-c="' + c[0] + '" class="' + (c[0] === cat ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div><div class="items">';
+    var jobs = [];
     if (cat === 'skin') h += SKINS.map(function (s) { return '<button class="it' + (a.wear.skin === s ? ' on' : '') + '" data-s="' + s + '" aria-label="Skin colour"><span class="sw" style="background:' + s + '"></span><small class="free">' + (a.wear.skin === s ? '✓ Wearing' : 'Free') + '</small></button>'; }).join('');
-    else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it) {
+    else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it, i) {
       var tw = JSON.parse(JSON.stringify(a.wear)); if (it[1] !== 'acc') tw[it[1]] = it[0]; else { tw.acc = []; wearInto(tw, it[0]); }
-      var worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0];
-      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + '" data-i="' + it[0] + '">' + draw(tw, { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' }) + it[2] + label(it) + '</button>';
+      var worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0], head = it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat';
+      var opts = { head: head, size: 168, back: it[0] === 'a_pack' || it[0] === 'a_cape' || it[0] === 'a_wings' };
+      jobs.push([it[0], tw, opts]);
+      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: head }) + '</span>' + it[2] + label(it) + '</button>';
     }).join('');
     h += '</div>';
     var t = trying && BY[trying];
-    h += '<div class="buybar' + (t ? ' show' : '') + '">' + (t ? '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>' : '') + '</div></div>';
-    m.innerHTML = h;
+    h += '<div class="buybar' + (t ? ' show' : '') + '">' + (t ? '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>' : '') + '</div>';
+    var side = m.querySelector('.side'), sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
+    side.innerHTML = h; if (sc && side.dataset.cat === cat) side.querySelector('.items').scrollTop = top; side.dataset.cat = cat;
+    // swap the flat previews for 3D renders as they finish
+    jobs.forEach(function (j) {
+      snap(j[1], j[2]).then(function (url) {
+        var el = url && m.querySelector('[data-th="' + j[0] + '"]');
+        if (el) el.innerHTML = '<img src="' + url + '" alt="">';
+      });
+    });
   }
   var listeners = [];
   function changed() { listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
@@ -186,6 +244,8 @@
   window.JGAvatar = {
     draw: function (opts) { return L() ? draw(current(), opts) : draw(DEFAULT, opts); },
     open: open,
+    mount: function (box) { mount(box); },
+    headshot: function () { return snap(L() ? current() : DEFAULT, { head: true, size: 96, ry: 0.35 }); },
     onChange: function (f) { listeners.push(f); }
   };
 })();
