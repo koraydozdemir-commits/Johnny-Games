@@ -1,9 +1,11 @@
-// Johnny Shooter multiplayer server (Cloudflare Worker + one Durable Object per room).
+// Johnny Shooter multiplayer server (Cloudflare Worker + one Durable Object per room, plus one Lobby object).
 // Deployed as the "johnny-shooter" Worker: wss://johnny-shooter.johnnygames.workers.dev/room/<name>
+// GET /rooms lists the public rooms (the server browser). Rooms made from "Create room" are r-<code>; the
+// first player to connect with ?create=1 sets the name, privacy, player cap, kills to win and match length.
 // Clients move themselves and report their hits; the room owns health, kills, killstreaks, vehicles, respawns
 // and the match clock, and checks every shot against the weapon's fire rate, damage and range.
 
-const MAX_PLAYERS = 8, KILLS_TO_WIN = 20, MATCH_MS = 300000, BREAK_MS = 12000, RESPAWN_MS = 3200, PROT_MS = 1600, TICK_MS = 66;
+const MAX_PLAYERS = 8, KILLS_TO_WIN = 20, MATCH_MS = 300000, REPORT_MS = 5000, BREAK_MS = 12000, RESPAWN_MS = 3200, PROT_MS = 1600, TICK_MS = 66;
 // index must match WEAPONS in games/Johnny Shooter.html
 const WEAPONS = [
   { dmg: 15, head: 1.8, rate: 8.5, pellets: 1, range: 90 },                    // 0 J-Blaster
@@ -23,10 +25,17 @@ const SPAWNS = [[23, 23], [-23, 23], [23, -23], [-23, -23], [26, 3], [-26, -3], 
 const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
 const r2 = (v) => Math.round(v * 100) / 100;
 
+// keep names and room titles friendly: the site is used by kids at school
+const RUDE = /f+u+c+k|sh[i1]t|b[i1]tch|c+u+n+t|n[i1]gg|f[a@]g|d[i1]ck|puss(y|ie)|c[o0]ck|slut|wh[o0]re|bastard|a+ss+h[o0]le|retard|p[o0]rn|s[e3]x|nazi|rap(e|ist)|penis|vagina|boob|tits/gi;
+const tidy = (n) => n.replace(RUDE, (w) => '*'.repeat(w.length));
 function cleanName(n) {
-  n = String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 18);
+  n = tidy(String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 18));
   return n || 'Player';
 }
+function cleanTitle(n) {
+  return tidy(String(n || '').replace(/[^\p{L}\p{N} _.!?'&\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 28));
+}
+const pick = (v, opts, d) => (opts.includes(+v) ? +v : d);
 function cleanWear(w) {
   if (!w || typeof w !== 'object') return null;
   const s = (v) => typeof v === 'string' ? v.slice(0, 24) : undefined;
@@ -38,9 +47,41 @@ function cleanWear(w) {
 
 export class Room {
   constructor(state, env) {
-    this.state = state; this.players = new Map(); this.nextId = 1; this.timer = null;
-    this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.restartAt = 0;
+    this.state = state; this.env = env || {}; this.players = new Map(); this.nextId = 1; this.timer = null;
+    this.rid = ''; this.cfg = { name: '', host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS };
+    this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.restartAt = 0; this.reportAt = 0; this.reported = '';
     this.resetKarts();
+  }
+  // set the room up when its first player arrives (an empty room forgets its old settings)
+  configure(rid, q) {
+    this.rid = rid;
+    const pubN = /^pub(\d+)$/.exec(rid);
+    if (pubN) { this.cfg = { name: 'Johnny Arena ' + pubN[1], host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS }; return false; }
+    const code = rid.startsWith('r-') ? rid.slice(2).toUpperCase() : '';
+    if (q && q.get('create') === '1') {
+      this.cfg = { name: cleanTitle(q.get('name')) || 'Room ' + code, host: '', pub: q.get('pub') !== '0',
+        max: pick(q.get('max'), [2, 4, 6, 8], MAX_PLAYERS), goal: pick(q.get('goal'), [10, 20, 30, 50], KILLS_TO_WIN),
+        time: pick(q.get('time'), [3, 5, 10], 5) * 60000 };
+      return true;
+    }
+    // joined by code with nobody inside yet: a private room with the default rules
+    this.cfg = { name: 'Room ' + code, host: '', pub: false, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS };
+    return false;
+  }
+  roomInfo() { const c = this.cfg; return { id: this.rid, code: this.rid.startsWith('r-') ? this.rid.slice(2).toUpperCase() : '', name: c.name, host: c.host, pub: c.pub, max: c.max, goal: c.goal, time: c.time }; }
+  // tell the lobby how this room is doing, so the server browser can list it
+  report(force) {
+    const L = this.env.LOBBY; if (!L || !this.rid) return;
+    const now = Date.now(), n = [...this.players.values()].filter((p) => p.ready).length;
+    const info = Object.assign(this.roomInfo(), { n, over: this.over, left: Math.max(0, this.matchEnd - now) });
+    const key = n + '|' + this.over + '|' + info.name;
+    if (!force && key === this.reported && now < this.reportAt) return;
+    this.reported = key; this.reportAt = now + REPORT_MS;
+    try {
+      const stub = L.get(L.idFromName('lobby'));
+      const r = stub.fetch('https://lobby/update', { method: 'POST', body: JSON.stringify(info) });
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) {}
   }
   resetKarts() { this.karts = KART_HOMES.map((h, i) => ({ id: i, x: h[0], z: h[1], yaw: h[2], d: 0 })); }
   vehicles() {
@@ -52,11 +93,17 @@ export class Room {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Johnny Shooter room', { status: 200 });
     const pair = new WebSocketPair(), client = pair[0], ws = pair[1];
     ws.accept();
-    if (this.players.size >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: 'full' })); ws.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
+    let created = false;
+    if (this.players.size === 0) {
+      let url = null; try { url = new URL(req.url); } catch (e) {}
+      const m = url && /^\/room\/([a-z0-9-]{1,24})$/i.exec(url.pathname);
+      created = this.configure(m ? m[1].toLowerCase() : this.rid, url ? url.searchParams : null);
+    }
+    if (this.players.size >= this.cfg.max) { ws.send(JSON.stringify({ t: 'full' })); ws.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
     const p = { id: this.nextId++, ws, name: 'Player', wear: null, ready: false, hp: 100, alive: false, kills: 0, deaths: 0, heads: 0,
       pos: [0, 0, 0], vel: [0, 0], yaw: 0, pitch: 0, vy: 0, w: 0, lastFire: new Float64Array(WEAPONS.length), prot: 0, respawnAt: 0,
-      msgs: 0, msgWin: Date.now(), streak: 0, rockets: 0, minigunUntil: 0, tankReady: false, veh: null, booms: 0 };
-    if (this.players.size === 0) { this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.resetKarts(); }
+      msgs: 0, msgWin: Date.now(), streak: 0, rockets: 0, minigunUntil: 0, tankReady: false, veh: null, booms: 0, created };
+    if (this.players.size === 0) { this.matchEnd = Date.now() + this.cfg.time; this.over = false; this.resetKarts(); }
     this.players.set(p.id, p);
     ws.addEventListener('message', (e) => { try { this.onMsg(p, JSON.parse(e.data)); } catch (err) {} });
     const bye = () => this.leave(p);
@@ -72,6 +119,8 @@ export class Room {
     this.dropVehicle(p);
     this.players.delete(p.id);
     if (p.ready) this.all({ t: 'leave', id: p.id });
+    if (this.cfg.host === p.name) { const next = [...this.players.values()].find((o) => o.ready); if (next) this.cfg.host = next.name; }
+    this.report(true);
     if (!this.players.size && this.timer) { clearInterval(this.timer); this.timer = null; }
   }
   // leave whatever vehicle the player is in (death, leaving, round end)
@@ -92,9 +141,12 @@ export class Room {
       p.name = cleanName(m.name); p.wear = cleanWear(m.wear); p.ready = true;
       const taken = new Set([...this.players.values()].filter((o) => o !== p && o.ready).map((o) => o.name.toLowerCase()));
       if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name.slice(0, 15) + ' ' + i).toLowerCase())) i++; p.name = p.name.slice(0, 15) + ' ' + i; }
+      if (!this.cfg.host && !/^pub\d+$/.test(this.rid)) this.cfg.host = p.name;
       this.send(p, { t: 'welcome', id: p.id, name: p.name, players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        left: Math.max(0, this.matchEnd - now), over: this.over, killsToWin: KILLS_TO_WIN, max: MAX_PLAYERS, veh: this.vehicles() });
+        left: Math.max(0, this.matchEnd - now), over: this.over, killsToWin: this.cfg.goal, max: this.cfg.max, veh: this.vehicles(),
+        room: this.roomInfo(), created: p.created });
       this.all({ t: 'join', p: this.pub(p) }, p);
+      this.report(true);
       if (!this.over) this.spawn(p);
       return;
     }
@@ -208,7 +260,7 @@ export class Room {
       else by.tankReady = true;
       this.all({ t: 'ks', id: by.id, kind: reward });
     }
-    if (by.kills >= KILLS_TO_WIN) this.endMatch(now);
+    if (by.kills >= this.cfg.goal) this.endMatch(now);
   }
   spawn(p) {
     let best = SPAWNS[0], bs = -1;
@@ -227,14 +279,16 @@ export class Room {
     for (const p of this.players.values()) this.dropVehicle(p);
     const board = [...this.players.values()].filter((p) => p.ready).map((p) => [p.id, p.kills, p.deaths, p.heads]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
     this.all({ t: 'end', board, next: BREAK_MS });
+    this.report(true);
   }
   tick() {
     const now = Date.now();
     if (!this.over && now >= this.matchEnd) this.endMatch(now);
     if (this.over && now >= this.restartAt) {
-      this.over = false; this.matchEnd = now + MATCH_MS; this.resetKarts();
+      this.over = false; this.matchEnd = now + this.cfg.time; this.resetKarts();
       for (const p of this.players.values()) { p.kills = p.deaths = p.heads = 0; p.alive = false; p.streak = 0; p.rockets = 0; p.minigunUntil = 0; p.tankReady = false; p.veh = null; p.booms = 0; }
-      this.all({ t: 'start', left: MATCH_MS, veh: this.vehicles() });
+      this.all({ t: 'start', left: this.cfg.time, veh: this.vehicles() });
+      this.report(true);
       for (const p of this.players.values()) if (p.ready) this.spawn(p);
     }
     const ps = [];
@@ -245,12 +299,39 @@ export class Room {
       ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r2(p.yaw), r2(p.pitch), p.w, p.alive ? 1 : 0, r2(p.vel[0]), r2(p.vel[1]), r2(p.vy)]);
     }
     if (ps.length > 1) this.all({ t: 'snap', ps, left: Math.max(0, this.matchEnd - now) });
+    if (now >= this.reportAt) this.report(true);
+  }
+}
+
+// One Lobby object keeps the list of public rooms. Rooms report every few seconds while anyone is in them,
+// so a room that stops reporting (closed, crashed) drops off the list on its own.
+export class Lobby {
+  constructor(state, env) { this.rooms = new Map(); }
+  async fetch(req) {
+    const url = new URL(req.url), now = Date.now();
+    if (req.method === 'POST' && url.pathname === '/update') {
+      let r = null; try { r = await req.json(); } catch (e) {}
+      if (!r || typeof r.id !== 'string') return new Response('bad', { status: 400 });
+      if (!r.n || !r.pub) this.rooms.delete(r.id); else this.rooms.set(r.id, Object.assign(r, { at: now }));
+      return new Response('ok');
+    }
+    const list = [];
+    for (const [id, r] of this.rooms) {
+      if (now - r.at > 16000) { this.rooms.delete(id); continue; }
+      list.push({ id: r.id, code: r.code, name: r.name, host: r.host, n: r.n, max: r.max, goal: r.goal, time: r.time, over: !!r.over, left: Math.max(0, r.left - (now - r.at)) });
+    }
+    list.sort((a, b) => (b.n < b.max) - (a.n < a.max) || b.n - a.n || a.name.localeCompare(b.name));
+    return new Response(JSON.stringify({ rooms: list.slice(0, 60) }), { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
   }
 }
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/rooms') {
+      if (!env.LOBBY) return new Response('{"rooms":[]}', { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
+      return env.LOBBY.get(env.LOBBY.idFromName('lobby')).fetch('https://lobby/list');
+    }
     const m = url.pathname.match(/^\/room\/([a-z0-9-]{1,24})$/i);
     if (!m) return new Response('Johnny Shooter server', { status: url.pathname === '/' ? 200 : 404, headers: { 'access-control-allow-origin': '*' } });
     const id = env.ROOMS.idFromName(m[1].toLowerCase());

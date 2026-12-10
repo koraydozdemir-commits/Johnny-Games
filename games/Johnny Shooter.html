@@ -138,6 +138,23 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
 #wait{position:absolute;top:calc(52px + var(--st));left:50%;transform:translateX(-50%);background:#0d0b1fd8;border:1px solid #ffffff22;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:800;text-align:center;display:none;white-space:nowrap}
 .touch #wait{top:calc(84px + var(--st))}
 #wait.on{display:block}
+.mini2{display:flex;gap:8px;margin-top:10px}
+.mini2 button{flex:1;height:44px;border-radius:12px;border:1px solid #ffffff2a;background:#ffffff14;font-weight:900;font-size:14px}
+.mini2 button:active,.srv:active{transform:scale(.98)}
+#menu.paused .np{display:none!important}
+.srvl{display:flex;flex-direction:column;gap:8px;margin-top:10px;min-height:120px}
+.srv{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#ffffff10;border:1px solid #ffffff18;text-align:left;width:100%}
+.srv b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srv small{display:block;color:#b9b2da;font-weight:700;font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srv .pl{font-weight:900;font-size:15px;text-align:right;white-space:nowrap}
+.srv .pl small{text-align:right}
+.srv .go{height:38px;padding:0 14px;border-radius:11px;background:linear-gradient(135deg,#8b6cff,#35b8ff);font-weight:900;font-size:14px;display:grid;place-items:center}
+.srv.full{opacity:.5}.srv.full .go{background:#ffffff22}
+.srv.qp{background:linear-gradient(135deg,#8b6cff33,#35b8ff26);border-color:#8b6cff66}
+.empty{color:#9f98c4;font-weight:700;text-align:center;padding:26px 8px;font-size:14px}
+.ctl{width:min(60%,260px);height:40px;border-radius:11px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:inherit;font-weight:800;font-size:15px;padding:0 10px;-webkit-user-select:text;user-select:text}
+#create .row{flex-wrap:wrap}
+@media (min-width:600px) and (max-height:500px){#create .cg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#create .cg .row:first-child{grid-column:1 / -1}#cHint{display:none}#create .tag{margin-bottom:4px}}
 .net-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#43e97b;margin-right:5px;vertical-align:middle}
 @media (max-height:450px){.who .pic{max-width:120px}h1{font-size:28px}.tag{margin-bottom:6px}.card{padding:12px 16px}.row{margin-top:6px}.big{height:50px}}
 #dead{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,#4a001466,#000a);pointer-events:none}
@@ -191,17 +208,38 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
     <div>
       <button class="big" id="play">▶ PLAY</button>
       <div class="btns" id="pauseBtns" style="display:none"><button class="pri" id="resume">Resume</button><button id="quit">Quit match</button></div>
-      <div class="row">Mode<div class="seg" id="oMode"></div></div>
-      <div class="row" id="botRow">Bots<div class="seg" id="oBots"></div></div>
-      <div class="row" id="diffRow">Difficulty<div class="seg" id="oDiff"></div></div>
-      <div class="row" id="roomRow">Room<div class="seg" id="oRoom"></div></div>
-      <div class="row" id="codeRow">Room code<span class="code"><input id="oCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button id="newCode">New</button></span></div>
+      <div class="row np">Mode<div class="seg" id="oMode"></div></div>
+      <div class="row np" id="botRow">Bots<div class="seg" id="oBots"></div></div>
+      <div class="row np" id="diffRow">Difficulty<div class="seg" id="oDiff"></div></div>
+      <div class="mini2 np" id="onRow"><button id="oBrowse">🌐 Server browser</button><button id="oCreate">➕ Create room</button></div>
+      <div class="row np" id="codeRow">Join with a code<span class="code"><input id="oCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button id="joinCode">Join</button></span></div>
       <div class="row">Look speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
       <div class="row" id="afRow">Auto-fire on target<button class="sw" id="oAuto" aria-label="Auto-fire"></button></div>
       <div class="stats" id="mStats"></div>
     </div>
   </div>
   <p class="hint" id="mHint"></p>
+</div></div>
+
+<div class="ov" id="servers"><div class="card" style="width:min(600px,100%)">
+  <h1 style="font-size:clamp(24px,5vw,34px)">SERVER <span>BROWSER</span></h1>
+  <p class="tag" id="svTag">Public rooms you can jump into right now</p>
+  <div class="srvl" id="svList"><div class="empty">Looking for rooms…</div></div>
+  <div class="btns"><button id="svBack">Back</button><button id="svRefresh">↻ Refresh</button><button class="pri" id="svCreate">➕ Create room</button></div>
+</div></div>
+
+<div class="ov" id="create"><div class="card" style="width:min(560px,100%)">
+  <h1 style="font-size:clamp(24px,5vw,34px)">CREATE <span>ROOM</span></h1>
+  <p class="tag">Pick the rules. You'll get a room code to share with friends.</p>
+  <div class="cg">
+  <div class="row">Room name<input class="ctl" id="cName" maxlength="28" autocomplete="off" spellcheck="false"></div>
+  <div class="row">Who can join<div class="seg" id="cPub"></div></div>
+  <div class="row">Max players<div class="seg" id="cMax"></div></div>
+  <div class="row">Kills to win<div class="seg" id="cGoal"></div></div>
+  <div class="row">Match length<div class="seg" id="cTime"></div></div>
+  </div>
+  <p class="hint" id="cHint"></p>
+  <div class="btns"><button id="cBack">Back</button><button class="pri" id="cGo">▶ Create &amp; play</button></div>
 </div></div>
 
 <div class="ov" id="end"><div class="card">
@@ -226,7 +264,11 @@ const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const settings = Object.assign({ sens: 1, autofire: TOUCH, bots: 5, diff: 1, mode: 'bots', room: 'pub', code: '' }, LS.get('jg_shooter_set', {}));
+const settings = Object.assign({ sens: 1, autofire: TOUCH, bots: 5, diff: 1, mode: 'online', code: '' }, LS.get('jg_shooter_set', {}));
+// online is the default now: switch everyone over once, after that their own choice sticks
+if ((settings.v || 0) < 2) { settings.v = 2; settings.mode = 'online'; LS.set('jg_shooter_set', settings); }
+settings.cr = Object.assign({ name: '', pub: true, max: 8, goal: 20, time: 5 }, settings.cr || {});
+delete settings.room;
 const saveSettings = () => LS.set('jg_shooter_set', settings);
 const ST = Object.assign({ kills: 0, deaths: 0, heads: 0, wins: 0, matches: 0, best: 0, streak: 0 }, LS.get('jg_shooter_v1', {}));
 const saveStats = () => LS.set('jg_shooter_v1', ST);
@@ -261,7 +303,7 @@ const DIFF = [
   { name: 'Hard', err: 0.032, react: 0.28, dmg: 1, rate: 0.85 }
 ];
 const BOT_NAMES = ['Blocky Bob', 'NoobMaster', 'Pixel Pete', 'Sir Oofs', 'Captain Crate', 'Turbo Tim', 'Laser Lisa', 'Johnny Jr', 'Big Brick', 'Zappy Zoe', 'Frosty', 'Mega Mo', 'Dizzy Dan', 'Robo Rita'];
-const KILLS_TO_WIN = 20, MATCH_LEN = 300;
+let KILLS_TO_WIN = 20; const MATCH_LEN = 300;
 
 const setLoad = (t) => { $('loadT').textContent = t; };
 boot().catch((e) => { console.error(e); setLoad('Could not start: ' + (e && e.message || e)); });
@@ -911,7 +953,7 @@ function grantStreak(a, kind) {
 }
 let bannerT = 0;
 function showBanner(big, small) {
-  const b = $('banner'); b.innerHTML = '<b>' + big + '</b><small>' + small + '</small>'; $('msg').classList.remove('on'); msgT = 0; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); bannerT = 2.6;
+  const b = $('banner'); b.innerHTML = '<b>' + big + '</b><small>' + small + '</small>'; $('msg').classList.remove('on'); msgT = 0; $('wait').classList.remove('on'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); bannerT = 2.6;
 }
 function breakApart(a, dir) {
   if (!a.pieces) return; a.breakT = 2.4; if (a.clip) a.clip[0].constant = 1e6;
@@ -1409,6 +1451,7 @@ function openBoard(on) {
 
 // ======================= game flow =======================
 async function setupMatch() {
+  KILLS_TO_WIN = 20;
   // clear old bots, vehicles and rockets
   for (const a of G.actors) exitVehicle(a, true);
   clearRockets(); resetKarts();
@@ -1433,7 +1476,7 @@ async function setupMatch() {
   me.w = 0; VM.setGun(0); hudAmmo(true); lastHp = -1; lastScore = '';
 }
 async function startMatch() {
-  if (settings.mode === 'online') return startOnline();
+  if (settings.mode === 'online') return startOnline({ kind: 'quick' });
   SFX.init();
   closeAll();
   G.state = 'starting';
@@ -1449,7 +1492,8 @@ function pause(on) {
   if (on) {
     IN.fireN = 0; IN.mouseFire = false; IN.jx = IN.jy = 0; PT.clear();
     $('play').style.display = 'none'; $('pauseBtns').style.display = 'flex';
-    $('mTag').textContent = G.online ? (Net.code ? 'Online · room code ' + Net.code + ' · the match keeps going' : 'Online · the match keeps going') : 'Paused';
+    $('menu').classList.add('paused');
+    $('mTag').textContent = G.online ? (Net.info && Net.info.name ? Net.info.name + ' · ' : 'Online · ') + (Net.code ? 'room code ' + Net.code + ' · ' : '') + 'the match keeps going' : 'Paused';
     $('quit').textContent = G.online ? 'Leave match' : 'Quit match';
     $('menu').classList.add('open'); if (document.pointerLockElement) document.exitPointerLock();
   } else {
@@ -1457,14 +1501,14 @@ function pause(on) {
     if (!TOUCH) { try { const r = $('c').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   }
 }
-function closeAll() { ['menu', 'end', 'board'].forEach((id) => $(id).classList.remove('open')); $('dead').classList.remove('open'); }
+function closeAll() { ['menu', 'end', 'board', 'servers', 'create'].forEach((id) => $(id).classList.remove('open')); $('dead').classList.remove('open'); }
 function toMenu() {
   if (G.online) leaveOnline();
   for (const a of G.actors) exitVehicle(a, true);
   clearRockets(); resetKarts(); $('banner').classList.remove('on');
   closeAll(); G.state = 'menu'; G.paused = false; document.documentElement.classList.remove('playing', 'scoped');
   for (const a of G.actors) if (!a.isPlayer) a.root.visible = false;
-  $('play').style.display = ''; $('pauseBtns').style.display = 'none';
+  $('play').style.display = ''; $('pauseBtns').style.display = 'none'; $('menu').classList.remove('paused');
   renderMenu(); $('menu').classList.add('open');
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -1491,6 +1535,14 @@ function showEnd(rows, won) {
 // reports their own hits; the room keeps health, kills, respawns and the clock, and checks every shot.
 const NET_URL = new URLSearchParams(location.search).get('srv') || 'wss://johnny-shooter.johnnygames.workers.dev';
 const PUBLIC_ROOMS = ['pub1', 'pub2', 'pub3', 'pub4', 'pub5', 'pub6'];
+const LOBBY_URL = NET_URL.replace(/^ws/, 'http') + '/rooms';
+// the public room list for the server browser and quick play
+async function fetchRooms() {
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const to = setTimeout(() => ctl && ctl.abort(), 6000);
+  try { const r = await fetch(LOBBY_URL, { cache: 'no-store', signal: ctl && ctl.signal }); const j = await r.json(); return Array.isArray(j.rooms) ? j.rooms : []; }
+  finally { clearTimeout(to); }
+}
 function newCode() { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; return c; }
 function netName() {
   const a = LS.get('jg_account', null);
@@ -1506,12 +1558,12 @@ function feedText(t) {
   setTimeout(() => d.remove(), 4000);
 }
 const Net = {
-  ws: null, id: 0, room: '', code: '', byId: new Map(), sendT: 0, nextT: 0, roomT: 0,
-  connect(room) {
+  ws: null, id: 0, room: '', code: '', info: null, max: 8, created: false, byId: new Map(), sendT: 0, nextT: 0, roomT: 0,
+  connect(room, q) {
     return new Promise((res) => {
       let done = false, ws;
       const fin = (v) => { if (done) return; done = true; clearTimeout(to); res(v); };
-      try { ws = new WebSocket(NET_URL + '/room/' + room); } catch (e) { res('error'); return; }
+      try { ws = new WebSocket(NET_URL + '/room/' + room + (q ? '?' + new URLSearchParams(q) : '')); } catch (e) { res('error'); return; }
       const to = setTimeout(() => { fin('error'); try { ws.close(); } catch (e) {} }, 9000);
       ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: netName(), wear: G.player.wear }));
       ws.onmessage = (e) => {
@@ -1530,6 +1582,8 @@ const Net = {
     this.id = m.id; G.player.netId = m.id; G.player.name = m.name;
     this.byId.clear(); this.byId.set(m.id, G.player);
     G.netLeft = m.left / 1000;
+    KILLS_TO_WIN = m.killsToWin || 20; this.max = m.max || 8; this.info = m.room || null; this.created = !!m.created;
+    this.code = this.info && this.info.code ? this.info.code : '';
     for (const p of m.players) if (p.id !== m.id) this.add(p);
     if (m.over) { G.netWaitRound = true; }
     applyVehicles(m.veh);
@@ -1643,10 +1697,10 @@ const Net = {
     if ((this.roomT -= dt) <= 0) {
       this.roomT = 1;
       const n = G.actors.length, alone = n < 2;
-      $('sRoom').innerHTML = '<span class="net-dot"></span>' + (this.code ? esc(this.code) + ' · ' : '') + n + '/8';
+      $('sRoom').innerHTML = '<span class="net-dot"></span>' + (this.code ? esc(this.code) + ' · ' : '') + n + '/' + this.max;
       const w = $('wait');
-      w.classList.toggle('on', alone || !!G.netWaitRound);
-      w.textContent = G.netWaitRound ? 'Round over — the next one starts in a moment' : this.code ? 'Waiting for friends… room code ' + this.code : 'Waiting for other players to join…';
+      w.classList.toggle('on', (alone || !!G.netWaitRound) && !(bannerT > 0));
+      w.textContent = G.netWaitRound ? 'Round over — the next one starts in a moment' : this.code ? 'Waiting for players… room code ' + this.code : 'Waiting for other players to join…';
     }
   },
   lost() {
@@ -1702,7 +1756,7 @@ function applyVehicles(list) {
     }
   }
 }
-async function startOnline() {
+async function startOnline(target) {
   SFX.init(); closeAll();
   G.state = 'starting';
   for (const a of G.actors) if (!a.isPlayer) scene.remove(a.root);
@@ -1713,30 +1767,45 @@ async function startOnline() {
   exitVehicle(me, true); clearStreak(me); clearRockets(); resetKarts();
   $('feed').innerHTML = ''; G.time = 0; G.ending = false; G.paused = false;
   me.w = 0; VM.setGun(0); hudAmmo(true); lastHp = -1; lastScore = '';
-  let rooms = PUBLIC_ROOMS;
-  Net.code = '';
-  if (settings.room === 'priv') {
-    if (settings.code.length !== 4) { settings.code = newCode(); saveSettings(); }
-    Net.code = settings.code; rooms = ['p-' + settings.code.toLowerCase()];
-  }
-  setLoad(Net.code ? 'Joining room ' + Net.code + '…' : 'Finding a match…'); $('load').style.display = 'grid';
+  const tg = target || { kind: 'quick' };
+  Net.code = ''; Net.info = null;
+  setLoad(tg.kind === 'create' ? 'Creating your room…' : tg.kind === 'join' ? 'Joining ' + (tg.name || 'room ' + tg.code) + '…' : 'Finding a match…'); $('load').style.display = 'grid';
   let res = 'error';
-  for (const r of rooms) { res = await Net.connect(r); if (res !== 'full') break; }
+  if (tg.kind === 'create') {
+    // a fresh code each try; if someone is already using that code we just pick another
+    const c = settings.cr;
+    for (let i = 0; i < 4; i++) {
+      res = await Net.connect('r-' + newCode().toLowerCase(), { create: 1, name: c.name.trim() || G.player.name + "'s room", pub: c.pub ? 1 : 0, max: c.max, goal: c.goal, time: c.time });
+      if (res !== 'ok' || Net.created) break;
+      Net.close(); res = 'error';
+    }
+  } else if (tg.kind === 'join') {
+    res = await Net.connect(tg.id);
+  } else {
+    // quick play: the busiest public room that still has space, then the standing public arenas
+    let list = []; try { list = await fetchRooms(); } catch (e) {}
+    const order = list.filter((r) => r.n < r.max && !r.over).map((r) => r.id);
+    for (const r of PUBLIC_ROOMS) if (!order.includes(r)) order.push(r);
+    for (const r of order.slice(0, 10)) { res = await Net.connect(r); if (res !== 'full') break; }
+  }
   $('load').style.display = 'none';
   if (res !== 'ok') {
     G.online = false; toMenu();
-    $('mHint').textContent = res === 'full' ? (Net.code ? '⚠️ Room ' + Net.code + ' is full (8 players). Try another code.' : '⚠️ All public arenas are full right now — try again in a minute.') : '⚠️ Could not reach the online server. Check your internet and try again.';
+    $('mHint').textContent = res === 'full' ? (tg.kind === 'join' ? '⚠️ That room is full. Pick another one in the server browser.' : '⚠️ All public arenas are full right now — try again in a minute.') : '⚠️ Could not reach the online server. Check your internet and try again, or switch Mode to Vs Bots.';
     return;
   }
   $('sRoom').style.display = ''; Net.roomT = 0;
   G.state = 'play'; document.documentElement.classList.add('playing');
   ST.matches++; saveStats();
-  flashMsg('Online! First to ' + KILLS_TO_WIN + ' wins 🌐');
+  if (Net.info && Net.info.name && !/^pub\d+$/.test(Net.room)) {
+    showBanner(esc(Net.info.name), (Net.code ? 'Room code ' + Net.code + ' · ' : '') + 'first to ' + KILLS_TO_WIN + ' wins');
+    if (tg.kind === 'join' && !tg.listed && Net.byId.size < 2 && !Net.created) feedText('Nobody is in room ' + Net.code + ' yet — share the code with your friends');
+  } else flashMsg('Online! First to ' + KILLS_TO_WIN + ' wins 🌐');
   if (!me.alive) { $('dead').classList.add('open'); $('dName').textContent = G.netWaitRound ? 'Round ending…' : 'Joining…'; $('dFace').innerHTML = ''; me.respawnT = 0; }
   if (!TOUCH) { try { const r = $('c').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 function leaveOnline() {
-  Net.close(); G.online = false; Net.byId.clear(); Net.code = '';
+  Net.close(); G.online = false; Net.byId.clear(); Net.code = ''; Net.info = null; KILLS_TO_WIN = 20;
   for (const a of G.actors) exitVehicle(a, true);
   clearRockets(); resetKarts();
   for (const a of G.actors) if (!a.isPlayer) scene.remove(a.root);
@@ -2009,13 +2078,12 @@ function seg(el, opts, cur, onPick) {
 }
 function renderMenu() {
   const on = settings.mode === 'online';
-  seg($('oMode'), [['bots', 'Vs Bots'], ['online', '🌐 Online']], settings.mode, (v) => { settings.mode = v; saveSettings(); renderMenu(); });
-  seg($('oRoom'), [['pub', 'Quick play'], ['priv', 'With friends']], settings.room, (v) => { settings.room = v; if (v === 'priv' && settings.code.length !== 4) settings.code = newCode(); saveSettings(); renderMenu(); });
+  if (!G.paused) $('menu').classList.remove('paused');
+  seg($('oMode'), [['online', '🌐 Online'], ['bots', '🤖 Vs Bots']], settings.mode, (v) => { settings.mode = v; saveSettings(); renderMenu(); });
   $('botRow').style.display = $('diffRow').style.display = on ? 'none' : '';
-  $('roomRow').style.display = on ? '' : 'none';
-  $('codeRow').style.display = on && settings.room === 'priv' ? '' : 'none';
+  $('onRow').style.display = $('codeRow').style.display = on ? '' : 'none';
   if (document.activeElement !== $('oCode')) $('oCode').value = settings.code;
-  $('play').textContent = on ? '▶ PLAY ONLINE' : '▶ PLAY';
+  $('play').textContent = on ? '▶ QUICK PLAY' : '▶ PLAY';
   if (!G.paused) $('mTag').textContent = on ? 'Online free-for-all · up to 8 players, real avatars' : 'Free-for-all arena · your avatar vs the bots';
   seg($('oBots'), [[3, '3'], [5, '5'], [7, '7']], settings.bots, (v) => { settings.bots = v; saveSettings(); renderMenu(); });
   seg($('oDiff'), DIFF.map((d, i) => [i, d.name]), settings.diff, (v) => { settings.diff = v; saveSettings(); renderMenu(); });
@@ -2025,7 +2093,7 @@ function renderMenu() {
   const fr = friendProfiles().length;
   $('mHint').innerHTML = (TOUCH ? 'Left thumb: move · Right thumb: drag to look · FIRE to shoot (you can drag on it to aim too) · ⇄ switch weapon · 🏎️ DRIVE near a hover kart.' : 'WASD move · Mouse aim · Click shoot · Right-click aim/scope · Space jump · R reload · 1-5 / Q / wheel switch · E drive a kart · T call in a tank · Tab scores.') +
     ' Killstreaks: 3 in a row = 🚀 rockets, 5 = 🌀 minigun, 7 = 🛡️ tank.' +
-    (on ? (settings.room === 'priv' ? ' Send your friends the room code and they join the same arena.' : ' Quick play drops you into a public arena with other players.') : fr ? ' Your friends are in the arena as bots, wearing their real avatars.' : '') + (SITE ? ' Eliminations, headshots and wins earn Johnny Bucks milestones.' : '');
+    (on ? ' Quick play drops you into the busiest public room. Make your own room with Create room and share its code, or pick one in the server browser.' : fr ? ' Your friends are in the arena as bots, wearing their real avatars.' : '') + (SITE ? ' Eliminations, headshots and wins earn Johnny Bucks milestones.' : '');
 }
 function bindMenu() {
   $('play').addEventListener('click', startMatch);
@@ -2037,8 +2105,70 @@ function bindMenu() {
   $('oSens').addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); });
   $('oAuto').addEventListener('click', () => { settings.autofire = !settings.autofire; saveSettings(); renderMenu(); });
   $('oCode').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = v; settings.code = v; saveSettings(); });
+  const joinCode = () => {
+    const c = settings.code;
+    if (c.length !== 4) { $('mHint').textContent = '⚠️ Room codes are 4 letters — ask whoever made the room for theirs.'; $('oCode').focus(); return; }
+    startOnline({ kind: 'join', id: 'r-' + c.toLowerCase(), code: c });
+  };
+  $('joinCode').addEventListener('click', joinCode);
+  $('oCode').addEventListener('keyup', (e) => { if (e.key === 'Enter') joinCode(); });
+  $('oBrowse').addEventListener('click', openServers);
+  $('oCreate').addEventListener('click', openCreate);
+  $('svBack').addEventListener('click', backToMenu);
+  $('svRefresh').addEventListener('click', () => loadServers(true));
+  $('svCreate').addEventListener('click', openCreate);
+  $('svList').addEventListener('click', (e) => {
+    const b = e.target.closest('.srv'); if (!b || b.classList.contains('full')) return;
+    if (b.dataset.id === 'quick') return startOnline({ kind: 'quick' });
+    const r = SV.rooms.find((x) => x.id === b.dataset.id); if (!r) return;
+    startOnline({ kind: 'join', id: r.id, code: r.code, name: r.name, listed: true });
+  });
+  $('cBack').addEventListener('click', backToMenu);
+  $('cGo').addEventListener('click', () => { settings.cr.name = $('cName').value.slice(0, 28); saveSettings(); startOnline({ kind: 'create' }); });
+  $('cName').addEventListener('input', (e) => { settings.cr.name = e.target.value.slice(0, 28); saveSettings(); });
+  $('cName').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('cGo').click(); });
   $('oCode').addEventListener('keydown', (e) => e.stopPropagation());
-  $('newCode').addEventListener('click', () => { settings.code = newCode(); saveSettings(); renderMenu(); });
+}
+
+// ---------- server browser and create room ----------
+const SV = { rooms: [], timer: 0, busy: false };
+function backToMenu() { closeAll(); clearInterval(SV.timer); renderMenu(); $('menu').classList.add('open'); }
+function openServers() {
+  closeAll(); $('servers').classList.add('open');
+  $('svList').innerHTML = '<div class="empty">Looking for rooms…</div>';
+  loadServers(true); clearInterval(SV.timer); SV.timer = setInterval(() => { if ($('servers').classList.contains('open')) loadServers(false); else clearInterval(SV.timer); }, 4000);
+}
+function mmss(ms) { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+async function loadServers(show) {
+  if (SV.busy) return; SV.busy = true;
+  if (show) $('svTag').textContent = 'Looking for rooms…';
+  let ok = true;
+  try { SV.rooms = await fetchRooms(); } catch (e) { ok = false; }
+  SV.busy = false;
+  if (!$('servers').classList.contains('open')) return;
+  if (!ok) { $('svTag').textContent = '⚠️ Could not reach the online server'; if (!SV.rooms.length) $('svList').innerHTML = '<div class="empty">Check your internet and press Refresh.</div>'; return; }
+  const n = SV.rooms.reduce((m, r) => m + r.n, 0);
+  $('svTag').textContent = SV.rooms.length ? SV.rooms.length + ' room' + (SV.rooms.length === 1 ? '' : 's') + ' · ' + n + ' player' + (n === 1 ? '' : 's') + ' online' : 'No public rooms right now';
+  let h = '<button class="srv qp" data-id="quick"><span><b>⚡ Quick play</b><small>Jump into the busiest room with space</small></span><span></span><span class="go">PLAY</span></button>';
+  for (const r of SV.rooms) {
+    const full = r.n >= r.max;
+    h += '<button class="srv' + (full ? ' full' : '') + '" data-id="' + esc(r.id) + '"><span><b>' + esc(r.name) + '</b><small>' +
+      (r.host ? 'by ' + esc(r.host) + ' · ' : '') + '🎯 ' + r.goal + ' kills · ' + (r.over ? 'next round soon' : mmss(r.left) + ' left') + '</small></span>' +
+      '<span class="pl">' + r.n + '/' + r.max + '<small>players</small></span><span class="go">' + (full ? 'FULL' : 'JOIN') + '</span></button>';
+  }
+  if (!SV.rooms.length) h += '<div class="empty">Nobody has made a room yet — create one and send friends the code!</div>';
+  $('svList').innerHTML = h;
+}
+function openCreate() {
+  closeAll(); clearInterval(SV.timer); $('create').classList.add('open');
+  const c = settings.cr, again = () => { saveSettings(); openCreate(); };
+  if (document.activeElement !== $('cName')) $('cName').value = c.name;
+  $('cName').placeholder = G.player.name + "'s room";
+  seg($('cPub'), [[true, '🌐 Public'], [false, '🔒 Private']], c.pub, (v) => { c.pub = v; again(); });
+  seg($('cMax'), [[2, '2'], [4, '4'], [6, '6'], [8, '8']], c.max, (v) => { c.max = v; again(); });
+  seg($('cGoal'), [[10, '10'], [20, '20'], [30, '30'], [50, '50']], c.goal, (v) => { c.goal = v; again(); });
+  seg($('cTime'), [[3, '3 min'], [5, '5 min'], [10, '10 min']], c.time, (v) => { c.time = v; again(); });
+  $('cHint').textContent = c.pub ? 'Public rooms show up in the server browser for everyone. Friends can also join with the room code.' : 'Private rooms are hidden from the server browser — only people with the room code can join.';
 }
 
 // ======================= init =======================
