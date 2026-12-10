@@ -141,6 +141,72 @@ const MODELS = {
     add(g, new THREE.TorusGeometry(0.5, 0.045, 10, 40), m, 0, 3.72, 0.2, 1.15);
     add(g, new THREE.CylinderGeometry(0.17, 0.17, 0.06, 24), m, 0, 3.32, 0.54, Math.PI / 2);
   },
+  // ---------- theme rewards ----------
+  t_helmet(g) {
+    const m = std('#13294b', { roughness: 0.25, metalness: 0.15 }), w = std('#ffffff', { roughness: 0.3 }), r = std('#c8102e', { roughness: 0.3 }), cage = std('#e8e8e8', { roughness: 0.35, metalness: 0.3 });
+    add(g, dome(0.99), m, 0, HEAD.y + 0.12, -0.04, 0, 0, 0, [1, 1.02, 1.08]);
+    add(g, new THREE.CylinderGeometry(0.99, 0.97, 0.62, 40, 1, true, 0.75, Math.PI * 2 - 1.5), Object.assign(m.clone(), { side: THREE.DoubleSide }), 0, HEAD.y - 0.19, -0.04);
+    add(g, new THREE.TorusGeometry(1.005, 0.07, 8, 40, Math.PI), w, 0, HEAD.y + 0.12, -0.04, 0, Math.PI / 2, 0, [1, 1.02, 1.08]);
+    add(g, new THREE.TorusGeometry(1.01, 0.025, 8, 40, Math.PI), r, 0, HEAD.y + 0.12, -0.04, 0, Math.PI / 2, 0, [1, 1.03, 1.09]);
+    [-1, 1].forEach((sd) => {
+      add(g, new THREE.CylinderGeometry(0.14, 0.14, 0.06, 20), std('#0a1a33'), sd * 0.99, HEAD.y - 0.05, 0, 0, 0, Math.PI / 2);
+      add(g, box(0.08, 0.08, 0.5), cage, sd * 0.6, HEAD.y - 0.18, 0.7);
+      add(g, box(0.08, 0.08, 0.5), cage, sd * 0.6, HEAD.y - 0.42, 0.7);
+    });
+    add(g, box(1.28, 0.08, 0.08), cage, 0, HEAD.y - 0.18, 0.94);
+    add(g, box(1.16, 0.08, 0.08), cage, 0, HEAD.y - 0.42, 0.94);
+    add(g, box(0.08, 0.34, 0.08), cage, 0, HEAD.y - 0.3, 0.94);
+  },
+  t_fedora(g) {
+    const m = std('#4a3426', { roughness: 0.85 }), d = std('#2c1f16', { roughness: 0.85 });
+    add(g, new THREE.CylinderGeometry(1.0, 1.0, 0.06, 48), d, 0, TOP + 0.02, 0, 0, 0, 0, [1, 1, 0.92]);
+    add(g, new THREE.CylinderGeometry(0.5, 0.64, 0.62, 40), m, 0, TOP + 0.35, 0);
+    add(g, new THREE.CylinderGeometry(0.645, 0.655, 0.14, 40), std('#141414', { roughness: 0.6 }), 0, TOP + 0.12, 0);
+    add(g, box(0.22, 0.1, 0.7), d, 0, TOP + 0.64, 0);
+  },
+  t_bubble(g) {
+    const glass = new THREE.MeshPhysicalMaterial({ color: '#cfeeff', roughness: 0.05, metalness: 0, transparent: true, opacity: 0.28, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
+    const b = add(g, new THREE.SphereGeometry(1.08, 40, 28), glass, 0, HEAD.y + 0.08, 0); b.castShadow = false; b.renderOrder = 2;
+    const hl = add(g, new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), -0.45, HEAD.y + 0.62, 0.72, 0, 0, 0.6, [1.4, 0.6, 0.3]); hl.castShadow = false;
+    add(g, new THREE.TorusGeometry(0.72, 0.1, 12, 40), std('#9fb8c8', { metalness: 0.5, roughness: 0.3 }), 0, 4.0, 0, Math.PI / 2);
+  },
+  a_visor(g) {
+    const v = std('#1f6fff', { emissive: '#1f6fff', emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.9 });
+    add(g, box(1.42, 0.3, 0.1), v, 0, HEAD.y + 0.12, HEAD.d / 2 + 0.06);
+    add(g, box(1.2, 0.05, 0.04), std('#bfe1ff', { emissive: '#9fd0ff', emissiveIntensity: 1 }), 0, HEAD.y + 0.2, HEAD.d / 2 + 0.12);
+    [-1, 1].forEach((sd) => add(g, box(0.08, 0.2, 1.1), std('#1a1a22', { roughness: 0.3 }), sd * 0.7, HEAD.y + 0.12, 0.05));
+  },
+  a_gasmask(g) {
+    const m = std('#3b3f36', { roughness: 0.75 }), lens = std('#9fb2a0', { roughness: 0.1, metalness: 0.3 }), k = std('#1d1d1d', { roughness: 0.5 });
+    add(g, box(1.12, 0.95, 0.22), m, 0, HEAD.y - 0.08, HEAD.d / 2 + 0.06);
+    [-0.3, 0.3].forEach((x) => {
+      add(g, new THREE.CylinderGeometry(0.21, 0.21, 0.1, 24), k, x, HEAD.y + 0.1, HEAD.d / 2 + 0.17, Math.PI / 2);
+      add(g, new THREE.CylinderGeometry(0.16, 0.16, 0.11, 24), lens, x, HEAD.y + 0.1, HEAD.d / 2 + 0.18, Math.PI / 2);
+    });
+    add(g, new THREE.CylinderGeometry(0.22, 0.25, 0.42, 24), std('#5c6152', { roughness: 0.6, metalness: 0.2 }), 0, HEAD.y - 0.38, HEAD.d / 2 + 0.32, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.2, 0.2, 0.04, 24), k, 0, HEAD.y - 0.38, HEAD.d / 2 + 0.54, Math.PI / 2);
+    [-1, 1].forEach((sd) => add(g, box(0.06, 0.16, 1.2), k, sd * 0.68, HEAD.y + 0.05, -0.05));
+  },
+  a_ring(g) {
+    const m = std('#7bff3a', { emissive: '#6cff2a', emissiveIntensity: 1.4, roughness: 0.3 });
+    for (let i = 0; i < 4; i++) { const t = add(g, new THREE.TorusGeometry(2.2, 0.07, 10, 40, Math.PI / 2 - 0.14), m, 0, 2.05, 0, Math.PI / 2, 0, i * Math.PI / 2 + 0.07); t.castShadow = false; }
+  },
+  a_lightbars(g) {
+    const m = std('#7cc3ff', { emissive: '#4aa8ff', emissiveIntensity: 1.3, roughness: 0.3 });
+    [-1, 1].forEach((sd) => [[-0.45, 2.0], [-0.1, 2.5], [0.25, 2.2], [0.6, 1.7]].forEach(([a, len]) => {
+      const px = sd * 0.5, py = 3.6, dx = Math.cos(a) * sd, dy = Math.sin(a);
+      add(g, box(len, 0.11, 0.08), m, px + dx * (len / 2 + 0.3), py + dy * (len / 2 + 0.3), -0.75, 0, 0, sd * a);
+    }));
+  },
+  a_star(g) {
+    const s = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.17 : 0.4, a = (i / 10) * Math.PI * 2 + Math.PI / 2; const x = Math.cos(a) * r, y = Math.sin(a) * r; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 });
+    add(g, geo, std('#ffe14d', { emissive: '#ffb800', emissiveIntensity: 0.9, metalness: 0.3, roughness: 0.3 }), 1.15, TOP + 0.75, 0.3, 0, -0.4, 0.2);
+    const orbit = add(g, new THREE.TorusGeometry(1.25, 0.015, 6, 64), new THREE.MeshBasicMaterial({ color: '#c9b8ff', transparent: true, opacity: 0.6 }), 0, TOP + 0.65, 0, Math.PI / 2 - 0.25, 0, 0.2); orbit.castShadow = false;
+    [[-1.0, TOP + 0.9, 0.4, 0.06], [0.4, TOP + 1.1, -0.8, 0.05], [-0.6, TOP + 0.45, -1.0, 0.045]].forEach(([x, y, z, r]) =>
+      add(g, new THREE.SphereGeometry(r, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), x, y, z));
+  },
   a_wings(g) {
     const s = new THREE.Shape();
     s.moveTo(0, 0); s.bezierCurveTo(0.6, 1.4, 1.8, 1.9, 2.3, 1.2); s.bezierCurveTo(1.9, 1.0, 2.0, 0.6, 1.6, 0.45);
@@ -171,7 +237,7 @@ export async function build(wear, T) {
   const armM = tex(armT), legM = tex(legT), armTop = edge(armT, skin), legTop = edge(legT, skin);
   [-1.5, 1.5].forEach((x) => add(g, new THREE.BoxGeometry(1, 2, 1), [armM, armM, armTop, skinM, armM, armM], x, 3, 0));
   [-0.5, 0.5].forEach((x) => add(g, new THREE.BoxGeometry(0.98, 2, 1), [legM, legM, legTop, legM, legM, legM], x, 1, 0));
-  [wear.hair, wear.hat].concat(wear.acc || []).forEach((id) => { if (MODELS[id]) MODELS[id](g); });
+  [wear.hat === 't_helmet' ? null : wear.hair, wear.hat].concat(wear.acc || []).forEach((id) => { if (MODELS[id]) MODELS[id](g); });
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   return g;
 }

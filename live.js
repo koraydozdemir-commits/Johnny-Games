@@ -61,7 +61,7 @@
 #jgl-modal .item.on{border-color:#43e97b88;background:#43e97b10}
 #jgl-modal .sw{flex:none;width:58px;height:58px;border-radius:11px;border:1px solid #ffffff30}
 #jgl-modal .tx{flex:1;min-width:0}
-#jgl-modal .tx small{display:block;color:#aaa6bd;font-size:12px}
+#jgl-modal .tx small{display:block;color:#aaa6bd;font-size:12px}#jgl-modal .tx small.gift{margin-top:3px;color:#9fd7ff}#jgl-modal .tx small.gift b{display:inline;font-size:inherit}
 #jgl-modal .acts{display:flex;flex-direction:column;gap:5px;flex:none}
 #jgl-modal .acts button{min-width:86px;height:32px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff14;color:#fff;font:750 12px Inter,system-ui,sans-serif;cursor:pointer}
 #jgl-modal .acts .buy{background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;border-color:#ffd25a}
@@ -203,12 +203,12 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
         '<p class="sub" style="margin-top:-8px">Your player ID: <span class="pid">' + playerId() + '</span></p>' +
         '<div class="shop">' + THEMES.map(function (t) {
-          var own = S.owned[t[0]], on = eq === t[0], btn;
+          var own = S.owned[t[0]], on = eq === t[0], btn, gi = window.JGAvatar && JGAvatar.rewardFor ? JGAvatar.rewardFor(t[0]) : null;
           if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
           else if (own || (t[0] === 'surv' && S.survivor)) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
           else if (t[0] === 'surv') btn = '<button class="buy poor" data-act="buy" data-id="surv">🔒 Survivors</button>';
           else btn = '<button class="buy' + (S.coins < t[2] ? ' poor' : '') + '" data-act="buy" data-id="' + t[0] + '">' + JB + ' ' + t[2] + '</button>';
-          return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small></div><div class="acts">' + btn +
+          return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small>' + (gi ? '<small class="gift">🎁 ' + (own || (t[0] === 'surv' && S.survivor) ? 'Unlocked' : 'Free') + ' avatar item: <b>' + gi.name + '</b></small>' : '') + '</div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
         }).join('') + '</div>';
     } else if (tab === 'admin' && isAdmin()) {
@@ -269,7 +269,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     if (id === 'surv' && !S.survivor && (act === 'buy' || act === 'equip')) { toast('☢️', 'Survivors only', 'This theme is for players who were on Johnny Games on Doomsday'); return; }
     if (act === 'buy') {
       if (S.coins < t[2]) { toast(JB, 'Not enough Johnny Bucks', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
-      S.coins -= t[2]; S.owned[id] = 1; save(); pill(); confetti(); toast('🛍️', 'Unlocked: ' + t[1], 'Equipped and ready'); act = 'equip';
+      var gift = window.JGAvatar && JGAvatar.rewardFor ? JGAvatar.rewardFor(id) : null;
+      S.coins -= t[2]; S.owned[id] = 1; save(); pill(); confetti(); toast('🛍️', 'Unlocked: ' + t[1], gift ? '🎁 Free avatar item: ' + gift.name + '!' : 'Equipped and ready'); act = 'equip';
     }
     if (act === 'equip') {
       clearTimeout(previewT);

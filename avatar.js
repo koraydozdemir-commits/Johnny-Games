@@ -73,10 +73,22 @@
     ['a_pack', 'acc', 'Backpack', 150, function () { return '<rect x="20" y="54" width="80" height="46" rx="8" fill="#e8a23a"/><rect x="24" y="80" width="14" height="16" rx="3" fill="#c98322"/><rect x="82" y="80" width="14" height="16" rx="3" fill="#c98322"/>'; }, 'back'],
     ['a_cape', 'acc', 'Hero Cape', 350, function () { return '<path d="M30 52h60l10 108H20z" fill="#c21f2b"/><path d="M30 52h60l2 10H28z" fill="#9e1822"/>'; }, 'back'],
     ['a_chain', 'acc', 'Gold Chain', 500, function () { return '<path d="M44 52q16 26 32 0" fill="none" stroke="#ffc928" stroke-width="3"/><circle cx="60" cy="72" r="6" fill="#ffc928" stroke="#a36a00" stroke-width="1.5"/><text x="60" y="75" text-anchor="middle" font-family="Arial Black,Arial" font-size="7" fill="#7a4a00">J</text>'; }, 'neck'],
-    ['a_wings', 'acc', 'Angel Wings', 900, function () { return '<path d="M34 60q-30-24-32 14q8-6 14 2q-10 2-8 12q14-8 26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/><path d="M86 60q30-24 32 14q-8-6-14 2q10 2 8 12q-14-8-26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/>'; }, 'back']
+    ['a_wings', 'acc', 'Angel Wings', 900, function () { return '<path d="M34 60q-30-24-32 14q8-6 14 2q-10 2-8 12q14-8 26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/><path d="M86 60q30-24 32 14q-8-6-14 2q10 2 8 12q-14-8-26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/>'; }, 'back'],
+    // theme rewards: free with the theme they come from (price -1, last field = theme id)
+    ['t_helmet', 'hat', 'Football Helmet', -1, function () { return '<path d="M35 36V20q0-18 25-18t25 18v16z" fill="#13294b"/><path d="M57 2.4h6V20h-6z" fill="#fff"/><path d="M60 2.4h1.6V20H60z" fill="#c8102e"/><circle cx="39" cy="28" r="3" fill="#0a1a33"/><circle cx="81" cy="28" r="3" fill="#0a1a33"/><path d="M38 33h44M41 39h38M60 33v9M44 33v8M76 33v8" stroke="#e8e8e8" stroke-width="2.6" fill="none" stroke-linecap="round"/>'; }, null, 'retro'],
+    ['t_fedora', 'hat', 'Classic Fedora', -1, function () { return '<ellipse cx="60" cy="10" rx="31" ry="5" fill="#2c1f16"/><path d="M42 10q0-18 18-18t18 18z" fill="#4a3426"/><path d="M54 -7q6 4 12 0" stroke="#2c1f16" stroke-width="2" fill="none"/><rect x="42" y="3" width="36" height="5" fill="#141414"/>'; }, null, 'rbx16'],
+    ['t_bubble', 'hat', 'Bubble Helmet', -1, function () { return '<defs><radialGradient id="jgav-bub" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".35" stop-color="#bfeaff" stop-opacity=".18"/><stop offset=".9" stop-color="#5cc8ff" stop-opacity=".25"/><stop offset="1" stop-color="#e8fbff" stop-opacity=".8"/></radialGradient></defs><circle cx="60" cy="24" r="33" fill="url(#jgav-bub)" stroke="#e8fbff" stroke-width="1.5"/><ellipse cx="46" cy="6" rx="10" ry="5" fill="#fff" opacity=".8" transform="rotate(-30 46 6)"/><rect x="38" y="47" width="44" height="6" rx="3" fill="#9fb8c8"/>'; }, null, 'aero'],
+    ['a_visor', 'acc', 'Blue Light Visor', -1, function () { return '<rect x="37" y="17" width="46" height="13" rx="6.5" fill="#1f6fff" opacity=".88"/><rect x="41" y="19" width="38" height="3" rx="1.5" fill="#9fd0ff" opacity=".9"/><rect x="37" y="17" width="46" height="13" rx="6.5" fill="none" stroke="#6fb6ff" stroke-width="1.5"/>'; }, 'face', 'ps4'],
+    ['a_gasmask', 'acc', 'Gas Mask', -1, function () { return '<path d="M40 18h40v14q0 13-20 15q-20-2-20-15z" fill="#3b3f36"/><circle cx="51" cy="25" r="5.5" fill="#9fb2a0" stroke="#1d1d1d" stroke-width="2"/><circle cx="69" cy="25" r="5.5" fill="#9fb2a0" stroke="#1d1d1d" stroke-width="2"/><circle cx="60" cy="40" r="6.5" fill="#5c6152" stroke="#1d1d1d" stroke-width="1.5"/><path d="M56 40h8M60 36v8" stroke="#2a2d26" stroke-width="1.5"/><path d="M37 22h4M79 22h4" stroke="#2a2d26" stroke-width="3"/>'; }, 'face', 'surv'],
+    ['a_ring', 'acc', 'Ring of Light', -1, function () { return '<path d="M22 101a38 8 0 0 1 76 0" fill="none" stroke="#7bff3a" stroke-width="3" opacity=".55"/><path d="M22 101a38 8 0 0 0 76 0" fill="none" stroke="#7bff3a" stroke-width="4.5" stroke-dasharray="17 3"/><path d="M22 101a38 8 0 0 0 76 0" fill="none" stroke="#e6ffd6" stroke-width="1.4" stroke-dasharray="17 3"/>'; }, 'waist', 'x360'],
+    ['a_lightbars', 'acc', 'Light-Bar Wings', -1, function () { return '<g fill="#7cc3ff"><rect x="-6" y="44" width="40" height="5" rx="2.5" transform="rotate(-28 32 58)"/><rect x="-10" y="56" width="44" height="5" rx="2.5" transform="rotate(-10 32 58)"/><rect x="-6" y="68" width="40" height="5" rx="2.5" transform="rotate(8 32 58)"/><rect x="86" y="44" width="40" height="5" rx="2.5" transform="rotate(28 88 58)"/><rect x="86" y="56" width="44" height="5" rx="2.5" transform="rotate(10 88 58)"/><rect x="86" y="68" width="40" height="5" rx="2.5" transform="rotate(-8 88 58)"/></g>'; }, 'back', 'rbxx'],
+    ['a_star', 'acc', 'Orbiting Star', -1, function () { return '<ellipse cx="60" cy="-14" rx="30" ry="5" fill="none" stroke="#c9b8ff" stroke-width="1" stroke-dasharray="3 3" opacity=".8"/><path d="M94 -21l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9-7-3.7-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1z" fill="#ffe14d" stroke="#ffb800" stroke-width="1.2"/><circle cx="30" cy="-12" r="1.6" fill="#fff"/><circle cx="78" cy="-6" r="1.1" fill="#fff"/>'; }, 'float', 'galaxy']
   ];
   var BY = {}; ITEMS.forEach(function (i) { BY[i[0]] = i; });
-  var CATS = [['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
+  var CATS = [['fits', 'Outfits'], ['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
+  var TN = { galaxy: 'Galaxy', retro: 'Retro Bowl', ps4: 'PS4', x360: 'Xbox 360', rbx16: 'Roblox 2016', rbxx: 'Roblox Xbox', aero: 'Frutiger Aero', surv: 'Doomsday Survivor' };
+  var REWARD = {}; // theme id -> item
+  function isBack(id) { var it = BY[id]; return !!it && it[5] === 'back'; }
   var DEFAULT = { skin: '#f5c542', face: 'f_smile', hair: 'h_short', hat: 't_none', shirt: 's_blue', pants: 'p_jeans', acc: [] };
 
   function state() {
@@ -85,7 +97,9 @@
     if (!Array.isArray(a.wear.acc)) a.wear.acc = [];
     return a;
   }
-  function owns(id) { var it = BY[id]; return it && (it[3] === 0 || !!state().owned[id]); }
+  ITEMS.forEach(function (i) { if (i[6]) REWARD[i[6]] = i; });
+  function themeOwned(t) { var s = S(); return !!(s.owned && s.owned[t]) || (t === 'surv' && !!s.survivor); }
+  function owns(id) { var it = BY[id]; if (!it) return false; if (it[6]) return themeOwned(it[6]); return it[3] === 0 || !!state().owned[id]; }
 
   // ---------- drawing ----------
   function draw(w, opts) {
@@ -94,8 +108,8 @@
     var acc = (w.acc || []).filter(function (id) { return BY[id]; });
     var slot = function (s) { return acc.filter(function (id) { return BY[id][5] === s; }).map(g).join(''); };
     var head = '<rect x="38" y="6" width="44" height="40" rx="8" fill="' + skin + '"/><rect x="38" y="6" width="44" height="10" rx="7" fill="#fff" opacity=".13"/>';
-    var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('neck') +
-      head + g(w.face || DEFAULT.face) + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat);
+    var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('waist') + slot('neck') +
+      head + g(w.face || DEFAULT.face) + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
     var vb = opts.head ? '24 -24 72 72' : '-4 -24 128 190';
     return '<svg class="' + (opts.cls || 'jgav') + '" viewBox="' + vb + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
   }
@@ -103,48 +117,73 @@
 
   // ---------- editor ----------
   var css = '#jgav-m{position:fixed;inset:0;z-index:99990;display:none;background:#070912f2;backdrop-filter:blur(10px);color:#f2f0fb;font:14px/1.4 Inter,system-ui,sans-serif}#jgav-m.open{display:flex}' +
-    '#jgav-m .stage{flex:0 0 min(42vw,460px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at 50% 60%,#2a2f55,#0d0f1c 70%)}' +
-    '#jgav-m .v3{width:100%;height:min(74vh,640px);display:grid;place-items:center}#jgav-m .hint{margin:0;color:#8d89a3;font-size:12px}#jgav-m .th{display:grid;place-items:center;width:96px;height:96px}#jgav-m .th img{width:96px;height:96px}#jgav-m .th .jgav{width:76px;height:96px}' +
-    '#jgav-m .stage .jgav{width:min(100%,320px);height:auto;max-height:62vh;filter:drop-shadow(0 18px 22px #000a);animation:jgavBob 3s ease-in-out infinite}@keyframes jgavBob{50%{transform:translateY(-6px)}}' +
-    '#jgav-m .floor{width:200px;height:18px;margin-top:-22px;border-radius:50%;background:radial-gradient(#0008,transparent 70%)}' +
-    '#jgav-m .side{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:20px 20px 0}#jgav-m h2{margin:0;font-size:24px}#jgav-m .bal{display:inline-flex;align-items:center;gap:6px;font-weight:800}' +
-    '#jgav-m .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}#jgav-m .x{background:none;border:0;color:#fff;font-size:28px;cursor:pointer}' +
-    '#jgav-m .cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}#jgav-m .cats button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid #ffffff26;background:#ffffff0a;color:#cfcbe0;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}#jgav-m .cats button.on{background:#fff;color:#111}' +
-    '#jgav-m .items{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;align-content:start;padding:6px 2px 20px}' +
-    '#jgav-m .it{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 9px;border-radius:14px;border:2px solid #ffffff14;background:#ffffff08;color:#fff;cursor:pointer;font:600 12.5px Inter,system-ui,sans-serif;text-align:center}' +
-    '#jgav-m .it:hover{border-color:#ffffff55}#jgav-m .it.on{border-color:#43e97b;background:#43e97b14}#jgav-m .it.try{border-color:#ffd25a;background:#ffd25a14}' +
-    '#jgav-m .it .jgav{width:76px;height:96px}#jgav-m .it small{display:inline-flex;align-items:center;gap:4px;color:#aaa6bd;font-weight:700}#jgav-m .it small.free{color:#7be3a0}#jgav-m .it small.own{color:#9ff5bd}' +
-    '#jgav-m .sw{width:56px;height:56px;border-radius:12px;border:2px solid #ffffff30}' +
-    '#jgav-m .buybar{display:none;align-items:center;gap:12px;margin:0 -20px;padding:12px 20px;background:#151829;border-top:1px solid #ffffff1a}#jgav-m .buybar.show{display:flex}' +
-    '#jgav-m .buybar span{flex:1;min-width:0}#jgav-m .buybar button{height:40px;padding:0 18px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}#jgav-m .buybar .ghost{background:none;border-color:#ffffff40;color:#fff}' +
-    '@media(max-width:760px){#jgav-m.open{flex-direction:column}#jgav-m .stage{flex:0 0 auto;padding:12px}#jgav-m .stage .jgav{width:auto;height:30vh}#jgav-m .v3{height:34vh}#jgav-m .hint{display:none}#jgav-m .floor{display:none}#jgav-m .side{padding:12px 12px 0}#jgav-m .items{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}#jgav-m .buybar{margin:0 -12px}}';
-  var m, cat = 'face', trying = null;
+    '.jgav-ui .stage{flex:0 0 min(42vw,460px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at 50% 60%,#2a2f55,#0d0f1c 70%)}' +
+    '.jgav-ui .v3{width:100%;height:min(74vh,640px);display:grid;place-items:center}.jgav-ui .hint{margin:0;color:#8d89a3;font-size:12px}.jgav-ui .th{display:grid;place-items:center;width:96px;height:96px}.jgav-ui .th img{width:96px;height:96px}.jgav-ui .th .jgav{width:76px;height:96px}' +
+    '.jgav-ui .stage .jgav{width:min(100%,320px);height:auto;max-height:62vh;filter:drop-shadow(0 18px 22px #000a);animation:jgavBob 3s ease-in-out infinite}@keyframes jgavBob{50%{transform:translateY(-6px)}}' +
+    '.jgav-ui .floor{width:200px;height:18px;margin-top:-22px;border-radius:50%;background:radial-gradient(#0008,transparent 70%)}' +
+    '.jgav-ui .side{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;padding:20px 20px 0}.jgav-ui h2{margin:0;font-size:24px}.jgav-ui .bal{display:inline-flex;align-items:center;gap:6px;font-weight:800}' +
+    '.jgav-ui .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.jgav-ui .x{background:none;border:0;color:#fff;font-size:28px;cursor:pointer}' +
+    '.jgav-ui .cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.jgav-ui .cats button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid #ffffff26;background:#ffffff0a;color:#cfcbe0;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}.jgav-ui .cats button.on{background:#fff;color:#111}' +
+    '.jgav-ui .items{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;align-content:start;padding:6px 2px 20px}' +
+    '.jgav-ui .it{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 9px;border-radius:14px;border:2px solid #ffffff14;background:#ffffff08;color:#fff;cursor:pointer;font:600 12.5px Inter,system-ui,sans-serif;text-align:center}' +
+    '.jgav-ui .it:hover{border-color:#ffffff55}.jgav-ui .it.on{border-color:#43e97b;background:#43e97b14}.jgav-ui .it.try{border-color:#ffd25a;background:#ffd25a14}' +
+    '.jgav-ui .it .jgav{width:76px;height:96px}.jgav-ui .it small{display:inline-flex;align-items:center;gap:4px;color:#aaa6bd;font-weight:700}.jgav-ui .it small.free{color:#7be3a0}.jgav-ui .it small.own{color:#9ff5bd}' +
+    '.jgav-ui .sw{width:56px;height:56px;border-radius:12px;border:2px solid #ffffff30}' +
+    '.jgav-ui .buybar{display:none;align-items:center;gap:12px;margin:0 -20px;padding:12px 20px;background:#151829;border-top:1px solid #ffffff1a}.jgav-ui .buybar.show{display:flex}' +
+    '.jgav-ui .buybar span{flex:1;min-width:0}.jgav-ui .buybar button{height:40px;padding:0 18px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.jgav-ui .buybar .ghost{background:none;border-color:#ffffff40;color:#fff}' +
+    '@media(max-width:760px){#jgav-m.open{flex-direction:column}.jgav-ui .stage{flex:0 0 auto;padding:12px}.jgav-ui .stage .jgav{width:auto;height:30vh}.jgav-ui .v3{height:34vh}.jgav-ui .hint{display:none}.jgav-ui .floor{display:none}.jgav-ui .side{padding:12px 12px 0}.jgav-ui .items{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.jgav-ui .buybar{margin:0 -12px}}' +
+    '.jgav-ui .it small.lock{color:#ffd25a}.jgav-ui .it small.gift{color:#9fd7ff}.jgav-ui .it.locked .th{opacity:.8}' +
+    '.jgav-ui .of{position:relative}.jgav-ui .of .del{position:absolute;top:4px;right:4px;width:24px;height:24px;border:0;border-radius:50%;background:#0009;color:#fff;font-size:16px;line-height:1;cursor:pointer;opacity:0}.jgav-ui .of:hover .del,.jgav-ui .of:focus-within .del{opacity:1}@media(hover:none){.jgav-ui .of .del{opacity:.85}}' +
+    '.jgav-ui .of.new{border-style:dashed}.jgav-ui .of.new .plus{display:grid;place-items:center;width:76px;height:96px;font-size:40px;opacity:.7}.jgav-ui .empty{grid-column:1/-1;margin:6px 0;opacity:.7}' +
+    '.jgav-panel{display:flex;flex-direction:column;min-width:0}.jgav-panel .items{max-height:min(60vh,560px);padding-bottom:10px}.jgav-panel .buybar{margin:8px 0 0;border-radius:10px}.jgav-panel .top{margin-bottom:8px}.jgav-panel .x{display:none}' +
+    '@media(max-width:760px){.jgav-panel .items{max-height:none;overflow:visible}}';
+  var m, V = null, cat = 'face', trying = null, embedded = false, styled = false;
   function preview() { var w = JSON.parse(JSON.stringify(current())); if (trying) wearInto(w, trying); return w; }
   function wearInto(w, id) {
     var it = BY[id]; if (!it) return;
     if (it[1] === 'acc') { var i = w.acc.indexOf(id); if (i >= 0) w.acc.splice(i, 1); else { w.acc = w.acc.filter(function (x) { return BY[x][5] !== it[5]; }); w.acc.push(id); } }
     else w[it[1]] = id;
   }
+  function style() { if (styled) return; styled = true; var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st); }
+  function closeModal() { if (!m) return; m.classList.remove('open'); doc.documentElement.style.overflow = ''; trying = null; if (V && V.side === m.querySelector('.side')) V = null; }
+  // one click handler for both the pop-up and the panel inside a theme's Avatar page
+  function onClick(e) {
+    var b = e.target.closest('[data-c],[data-i],[data-s],[data-do],[data-of],[data-ofd]'); if (!b) return;
+    e.preventDefault();
+    if (b.dataset.c) { cat = b.dataset.c; trying = null; return render(); }
+    if (b.dataset.s) { var a = state(); a.wear.skin = b.dataset.s; L().save(); changed(); return render(); }
+    if (b.dataset.i) return pick(b.dataset.i);
+    if (b.dataset.ofd) { e.stopPropagation(); API.deleteOutfit(+b.dataset.ofd); return; }
+    if (b.dataset.of) { var o = API.outfits()[+b.dataset.of]; API.wearOutfit(+b.dataset.of); if (o) L().toast('👕', 'Outfit on!', o.name); return; }
+    var d = b.dataset.do;
+    if (d === 'close') { closeModal(); changed(); }
+    else if (d === 'buy') buy(trying);
+    else if (d === 'cancel') { trying = null; render(); }
+    else if (d === 'save') { if (API.saveOutfit()) L().toast('👕', 'Outfit saved', 'Tap it any time to wear it again'); }
+    else if (d === 'theme') { closeModal(); trying = null; render(); if (L().openShop) L().openShop('shop'); }
+  }
   function open(c) {
     if (!L()) return;
-    if (c) cat = c; trying = null;
+    if (c) cat = c; trying = null; style();
     if (!m) {
-      var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
-      m = doc.createElement('div'); m.id = 'jgav-m'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Avatar editor'); doc.body.appendChild(m);
-      m.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-c],[data-i],[data-s],[data-do]'); if (!b) return;
-        if (b.dataset.c) { cat = b.dataset.c; trying = null; return render(); }
-        if (b.dataset.s) { var a = state(); a.wear.skin = b.dataset.s; L().save(); changed(); return render(); }
-        if (b.dataset.i) return pick(b.dataset.i);
-        var d = b.dataset.do;
-        if (d === 'close') { m.classList.remove('open'); doc.documentElement.style.overflow = ''; trying = null; changed(); }
-        else if (d === 'buy') buy(trying);
-        else if (d === 'cancel') { trying = null; render(); }
-      });
-      doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.classList.contains('open')) { m.classList.remove('open'); doc.documentElement.style.overflow = ''; trying = null; } });
+      m = doc.createElement('div'); m.id = 'jgav-m'; m.className = 'jgav-ui'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Avatar editor'); doc.body.appendChild(m);
+      m.innerHTML = '<div class="stage"><div class="v3"></div><p class="hint">Drag to spin</p></div><div class="side"></div>';
+      m.addEventListener('click', onClick);
+      doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && m.classList.contains('open')) closeModal(); });
     }
+    V = { side: m.querySelector('.side'), stage: m.querySelector('.v3'), modal: true };
     render(); m.classList.add('open'); doc.documentElement.style.overflow = 'hidden';
   }
+  // the editor living inside a theme's own Avatar page (stage = where the 3D avatar spins)
+  function embed(side, stage) {
+    if (!L() || !side) return;
+    style();
+    if (!side.dataset.jgav) { side.dataset.jgav = '1'; side.classList.add('jgav-ui', 'jgav-panel'); side.addEventListener('click', onClick); }
+    if (!V || V.side !== side) { trying = null; if (!embedded) { embedded = true; if (cat === 'face') cat = 'fits'; } }
+    V = { side: side, stage: stage, modal: false };
+    render();
+  }
+  function rr() { if (V && V.side.isConnected) render(); }
   function pick(id) {
     var a = state(), it = BY[id];
     if (owns(id)) {
@@ -155,7 +194,7 @@
     trying = trying === id ? null : id; render();
   }
   function buy(id) {
-    var it = BY[id]; if (!it) return;
+    var it = BY[id]; if (!it || it[3] <= 0) return;
     if (!L().spend(it[3])) { L().toast(L().JB, 'Not enough Johnny Bucks', 'You need ' + (it[3] - S().coins).toLocaleString() + ' more. Play games to earn them!'); return; }
     var a = state(); a.owned[id] = 1; wearInto(a.wear, id); trying = null; L().save(); L().confetti(90);
     L().toast('🛍️', 'You got ' + it[2] + '!', 'It\'s in your avatar now'); changed(); render();
@@ -163,6 +202,7 @@
   function label(it) {
     var a = state(), worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0];
     if (worn) return '<small class="own">✓ Wearing</small>';
+    if (it[6]) return owns(it[0]) ? '<small class="gift">🎁 Theme reward</small>' : '<small class="lock">🔒 ' + TN[it[6]] + ' theme</small>';
     if (it[3] === 0) return '<small class="free">Free</small>';
     if (a.owned[it[0]]) return '<small class="own">Owned</small>';
     return '<small>' + L().JB + ' ' + it[3].toLocaleString() + '</small>';
@@ -200,44 +240,45 @@
     if (!snapCache[k]) snapCache[k] = snapQ = snapQ.then(function () { return load3d(); }).then(function (mod) { return mod ? mod.snapshot(wear, texSVG, opts) : null; }).catch(function () { return null; });
     return snapCache[k];
   }
-  function label(it) {
-    var a = state(), worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0];
-    if (worn) return '<small class="own">✓ Wearing</small>';
-    if (it[3] === 0) return '<small class="free">Free</small>';
-    if (a.owned[it[0]]) return '<small class="own">Owned</small>';
-    return '<small>' + L().JB + ' ' + it[3].toLocaleString() + '</small>';
-  }
+  function thumbOpts(it) { return { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' || it[5] === 'face', size: 168, back: it[5] === 'back' }; }
   function render() {
+    if (!V) return;
     var a = state();
-    if (!m.querySelector('.stage')) {
-      m.innerHTML = '<div class="stage"><div class="v3"></div><p class="hint">Drag to spin</p></div><div class="side"></div>';
-      mount(m.querySelector('.v3'), preview());
-    } else if (live && liveBox === m.querySelector('.v3')) live.update(preview());
-    else mount(m.querySelector('.v3'), preview());
-    var h = '<div class="top"><div><h2>Avatar</h2><span class="bal">' + L().JB + ' ' + S().coins.toLocaleString() + '</span></div><button class="x" data-do="close" aria-label="Close">×</button></div>' +
+    if (V.stage) { if (live && liveBox === V.stage) live.update(preview()); else mount(V.stage, preview()); }
+    var h = '<div class="top">' + (V.modal ? '<div><h2>Avatar</h2><span class="bal">' + L().JB + ' ' + S().coins.toLocaleString() + '</span></div><button class="x" data-do="close" aria-label="Close">×</button>' : '<span class="bal">' + L().JB + ' ' + S().coins.toLocaleString() + '</span>') + '</div>' +
       '<div class="cats">' + CATS.map(function (c) { return '<button data-c="' + c[0] + '" class="' + (c[0] === cat ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div><div class="items">';
     var jobs = [];
-    if (cat === 'skin') h += SKINS.map(function (s) { return '<button class="it' + (a.wear.skin === s ? ' on' : '') + '" data-s="' + s + '" aria-label="Skin colour"><span class="sw" style="background:' + s + '"></span><small class="free">' + (a.wear.skin === s ? '✓ Wearing' : 'Free') + '</small></button>'; }).join('');
-    else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it, i) {
+    if (cat === 'fits') {
+      var list = API.outfits();
+      h += list.map(function (o, i) {
+        var w = cleanWear(o.wear); jobs.push(['of' + i, w, { size: 168 }]);
+        return '<div class="it of" role="button" tabindex="0" data-of="' + i + '"><span class="th" data-th="of' + i + '">' + draw(w) + '</span>' + esc(o.name) + '<button class="del" data-ofd="' + i + '" aria-label="Delete outfit">×</button></div>';
+      }).join('');
+      if (list.length < 12) h += '<button class="it of new" data-do="save"><span class="plus">+</span>Save this look<small class="free">New outfit</small></button>';
+      if (!list.length) h += '<p class="empty">Save looks you like as outfits, then switch between them in one tap.</p>';
+    } else if (cat === 'skin') h += SKINS.map(function (s) { return '<button class="it' + (a.wear.skin === s ? ' on' : '') + '" data-s="' + s + '" aria-label="Skin colour"><span class="sw" style="background:' + s + '"></span><small class="free">' + (a.wear.skin === s ? '✓ Wearing' : 'Free') + '</small></button>'; }).join('');
+    else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it) {
       var tw = JSON.parse(JSON.stringify(a.wear)); if (it[1] !== 'acc') tw[it[1]] = it[0]; else { tw.acc = []; wearInto(tw, it[0]); }
-      var worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0], head = it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat';
-      var opts = { head: head, size: 168, back: it[0] === 'a_pack' || it[0] === 'a_cape' || it[0] === 'a_wings' };
-      jobs.push([it[0], tw, opts]);
-      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: head }) + '</span>' + it[2] + label(it) + '</button>';
+      var worn = it[1] === 'acc' ? a.wear.acc.indexOf(it[0]) >= 0 : a.wear[it[1]] === it[0], o = thumbOpts(it);
+      jobs.push([it[0], tw, o]);
+      return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + (it[6] && !owns(it[0]) ? ' locked' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: o.head }) + '</span>' + it[2] + label(it) + '</button>';
     }).join('');
     h += '</div>';
-    var t = trying && BY[trying];
-    h += '<div class="buybar' + (t ? ' show' : '') + '">' + (t ? '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>' : '') + '</div>';
-    var side = m.querySelector('.side'), sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
+    var t = trying && BY[trying], bar = '';
+    if (t && t[6]) bar = '<span>Comes free with the <b>' + TN[t[6]] + '</b> theme</span><button class="ghost" data-do="cancel">Take off</button>' + (t[6] === 'surv' ? '' : '<button data-do="theme">See theme</button>');
+    else if (t) bar = '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>';
+    h += '<div class="buybar' + (t ? ' show' : '') + '">' + bar + '</div>';
+    var side = V.side, sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
     side.innerHTML = h; if (sc && side.dataset.cat === cat) side.querySelector('.items').scrollTop = top; side.dataset.cat = cat;
     // swap the flat previews for 3D renders as they finish
     jobs.forEach(function (j) {
       snap(j[1], j[2]).then(function (url) {
-        var el = url && m.querySelector('[data-th="' + j[0] + '"]');
+        var el = url && side.querySelector('[data-th="' + j[0] + '"]');
         if (el) el.innerHTML = '<img src="' + url + '" alt="">';
       });
     });
   }
+  function esc(x) { return String(x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function cleanWear(w) {
     w = w && typeof w === 'object' ? w : {};
     var o = { skin: /^#[0-9a-f]{6}$/i.test(w.skin) ? w.skin : DEFAULT.skin, acc: [] };
@@ -248,9 +289,15 @@
   var listeners = [];
   function changed() { listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
 
-  window.JGAvatar = {
+  var API = window.JGAvatar = {
     draw: function (opts) { return L() ? draw(current(), opts) : draw(DEFAULT, opts); },
-    open: function (c) { if (c && CATS.some(function (x) { return x[0] === c; })) cat = c; open(); },
+    open: function (c) {
+      if (c && CATS.some(function (x) { return x[0] === c; })) cat = c;
+      if (window.JGShell && JGShell.avatar && JGShell.avatar()) return;
+      open();
+    },
+    embed: embed,
+    rewardFor: function (theme) { var it = REWARD[theme]; return it ? { id: it[0], name: it[2], cat: it[1] } : null; },
     mount: function (box) { mount(box); },
     headshot: function () { return snap(L() ? current() : DEFAULT, { head: true, size: 96, ry: 0.35 }); },
     // other players' avatars come from the server, so only known items and plain colours are allowed
@@ -264,20 +311,20 @@
     outfits: function () { var a = state(); a.outfits = Array.isArray(a.outfits) ? a.outfits : []; return a.outfits; },
     saveOutfit: function (name) {
       var a = state(), list = JGAvatar.outfits(); if (list.length >= 12) return false;
-      list.push({ name: String(name || ('Outfit ' + (list.length + 1))).slice(0, 24), wear: JSON.parse(JSON.stringify(a.wear)) }); L().save(); changed(); return true;
+      list.push({ name: String(name || ('Outfit ' + (list.length + 1))).slice(0, 24), wear: JSON.parse(JSON.stringify(a.wear)) }); L().save(); changed(); rr(); return true;
     },
     wearOutfit: function (i) {
       var o = JGAvatar.outfits()[i]; if (!o) return; var w = cleanWear(o.wear), a = state();
       ['face', 'hair', 'hat', 'shirt', 'pants'].forEach(function (k) { if (!owns(w[k])) w[k] = a.wear[k]; });
-      w.acc = w.acc.filter(owns); a.wear = w; L().save(); changed();
+      w.acc = w.acc.filter(owns); a.wear = w; trying = null; L().save(); changed(); rr();
     },
-    deleteOutfit: function (i) { JGAvatar.outfits().splice(i, 1); L().save(); changed(); },
-    ownedItems: function () { return ITEMS.filter(function (it) { return it[3] > 0 && owns(it[0]); }).map(function (it) { return { id: it[0], cat: it[1], name: it[2] }; }); },
+    deleteOutfit: function (i) { JGAvatar.outfits().splice(i, 1); L().save(); changed(); rr(); },
+    ownedItems: function () { return ITEMS.filter(function (it) { return it[3] !== 0 && owns(it[0]); }).map(function (it) { return { id: it[0], cat: it[1], name: it[2] }; }); },
     shopItems: function () { return ITEMS.filter(function (it) { return it[3] > 0; }).map(function (it) { return { id: it[0], cat: it[1], name: it[2], price: it[3], owned: owns(it[0]) }; }); },
     itemSnap: function (id) {
       var it = BY[id]; if (!it) return Promise.resolve(null);
       var tw = JSON.parse(JSON.stringify(L() ? current() : DEFAULT)); if (it[1] !== 'acc') tw[it[1]] = id; else { tw.acc = []; wearInto(tw, id); }
-      return snap(tw, { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat', size: 168, back: id === 'a_pack' || id === 'a_cape' || id === 'a_wings' });
+      return snap(tw, thumbOpts(it));
     },
     onChange: function (f) { listeners.push(f); }
   };
