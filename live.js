@@ -106,7 +106,20 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     })(t0);
   }
 
-  window.JGL = { toast: toast, confetti: confetti };
+  // ---------- Johnny Bucks symbol (a golden ticket, like the old Tix) ----------
+  if (!doc.getElementById('jg-bucks-sprite')) {
+    var spr = doc.createElement('div'); spr.id = 'jg-bucks-sprite'; spr.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    spr.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="jgbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#ffc928"/><stop offset="1" stop-color="#e8900a"/></linearGradient></defs>' +
+      '<symbol id="jg-bucks" viewBox="0.4 3.9 23.2 16.2"><path d="M3.2 4.5h17.6a2 2 0 0 1 2 2v3.3a2.2 2.2 0 0 0 0 4.4v3.3a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2v-3.3a2.2 2.2 0 0 0 0-4.4V6.5a2 2 0 0 1 2-2z" fill="url(#jgbG)" stroke="#9a5600" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<rect x="4.6" y="6.9" width="14.8" height="10.2" rx="1.2" fill="none" stroke="#b86c00" stroke-width=".7" stroke-dasharray="1.1 .9" opacity=".75"/>' +
+      '<path d="M14.2 8.6v4.6a2.6 2.6 0 0 1-5.2.4" fill="none" stroke="#6b3a00" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.6 8.6h4.6" stroke="#6b3a00" stroke-width="2.3" stroke-linecap="round"/>' +
+      '<path d="M3.6 5.6h16.8" stroke="#fff8d0" stroke-width=".8" stroke-linecap="round" opacity=".9"/></symbol></svg>';
+    (doc.body || doc.documentElement).appendChild(spr);
+    var jbst = doc.createElement('style'); jbst.textContent = '.jbx{display:inline-block;width:1.43em;height:1em;vertical-align:-.14em;flex:none}'; doc.head.appendChild(jbst);
+  }
+  var JB = '<svg class="jbx" role="img" aria-label="Johnny Bucks"><use href="#jg-bucks"/></svg>';
+  window.JGL = { toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
+    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, openShop: function (t) { openModal(t || 'shop'); } };
   // ---------- coins + achievements ----------
   var ACH = [
     ['first', '🎮', 'First Launch', 'Play your first game'],
@@ -127,18 +140,18 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     if (S.ach[id]) return;
     var a = ACH.filter(function (x) { return x[0] === id; })[0]; if (!a) return;
     S.ach[id] = Date.now(); S.coins += 100; save();
-    setTimeout(function () { toast(a[1], 'Achievement unlocked: ' + a[2], a[3] + ' · +100 🪙', 'ach'); confetti(); }, 400);
+    setTimeout(function () { toast(a[1], 'Achievement unlocked: ' + a[2], a[3] + ' · +100 ' + JB, 'ach'); confetti(); }, 400);
     pill();
   }
   function coins(n, why) {
     S.coins += n; save(); pill();
-    toast('🪙', '+' + n + ' Johnny Bucks', why);
+    toast(JB, '+' + n + ' Johnny Bucks', why);
     if (S.coins >= 500) award('rich');
   }
   var pillEl;
   function pill() {
     if (!pillEl) return;
-    pillEl.innerHTML = '<span>🔥 ' + (S.last === today() || S.last === yesterday() ? S.streak : 0) + '</span><span class="c">🪙 ' + S.coins.toLocaleString() + '</span><span>🛒</span>';
+    pillEl.innerHTML = '<span>🔥 ' + (S.last === today() || S.last === yesterday() ? S.streak : 0) + '</span><span class="c">' + JB + ' ' + S.coins.toLocaleString() + '</span><span>🛒</span>';
     pillEl.classList.remove('bump'); void pillEl.offsetWidth; pillEl.classList.add('bump');
   }
 
@@ -171,13 +184,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       m.addEventListener('click', function (e) {
         if (e.target === m || e.target.className === 'x') return m.classList.remove('open');
         var b = e.target.closest('[data-tab],[data-act]'); if (!b) return;
+        if (b.dataset.tab === 'avatar') { m.classList.remove('open'); if (window.JGAvatar) JGAvatar.open(); return; }
         if (b.dataset.tab) openModal(b.dataset.tab); else shopAction(b.dataset.id, b.dataset.act);
       });
     }
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
-      '<div class="stats"><div><b>🪙 ' + S.coins.toLocaleString() + '</b>coins</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' +
+      '<div class="stats"><div><b>' + JB + ' ' + S.coins.toLocaleString() + '</b>Johnny Bucks</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button><button data-tab="avatar">🧍 Avatar</button>' +
       (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
@@ -193,14 +207,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
           else if (own || (t[0] === 'surv' && S.survivor)) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
           else if (t[0] === 'surv') btn = '<button class="buy poor" data-act="buy" data-id="surv">🔒 Survivors</button>';
-          else btn = '<button class="buy' + (S.coins < t[2] ? ' poor' : '') + '" data-act="buy" data-id="' + t[0] + '">🪙 ' + t[2] + '</button>';
+          else btn = '<button class="buy' + (S.coins < t[2] ? ' poor' : '') + '" data-act="buy" data-id="' + t[0] + '">' + JB + ' ' + t[2] + '</button>';
           return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small></div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
         }).join('') + '</div>';
     } else if (tab === 'admin' && isAdmin()) {
       var tev = !!CFG.themesEvents;
       html += '<div class="adm">' +
-        '<section><h3>🪙 Give myself coins</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
+        '<section><h3>' + JB + ' Give myself Johnny Bucks</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
         '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
         '<small>Players see their ID in the theme shop. Gifts arrive within a minute while they have Johnny Games open (or next time they visit, up to 7 days). ALL sends to everyone.</small></section>' +
@@ -208,7 +222,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<small>When ON, anyone who has equipped a shop theme keeps it during Doomsday and other events. Players on the classic look still get the event.</small></section>' +
         '<small id="jga-msg"></small></div>';
     } else {
-      html += '<ul>' + ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3] + ' · +100 🪙') + '</small></div></li>'; }).join('') + '</ul>';
+      html += '<ul>' + ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3] + ' · +100 ' + JB) + '</small></div></li>'; }).join('') + '</ul>';
     }
     m.innerHTML = html + '</div>';
     m.classList.add('open');
@@ -254,7 +268,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
     if (id === 'surv' && !S.survivor && (act === 'buy' || act === 'equip')) { toast('☢️', 'Survivors only', 'This theme is for players who were on Johnny Games on Doomsday'); return; }
     if (act === 'buy') {
-      if (S.coins < t[2]) { toast('🪙', 'Not enough coins', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
+      if (S.coins < t[2]) { toast(JB, 'Not enough Johnny Bucks', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
       S.coins -= t[2]; S.owned[id] = 1; save(); pill(); confetti(); toast('🛍️', 'Unlocked: ' + t[1], 'Equipped and ready'); act = 'equip';
     }
     if (act === 'equip') {
@@ -378,7 +392,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         if (x === 'home') scrollTo({ top: 0, behavior: 'smooth' });
         else if (x === 'games' || x === 'fav') { var t = doc.querySelector('.tab[data-t="' + (x === 'fav' ? 'fav' : 'all') + '"]'); if (t) t.click(); var g = doc.getElementById('allTitle'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (x === 'bucks') openModal('shop');
-        else if (x === 'avatar') toast('🧍', 'Avatars are coming soon', 'You\'ll be able to build your own Johnny Games avatar');
+        else if (x === 'avatar') { if (window.JGAvatar) JGAvatar.open(); }
         else if (x === 'friends') toast('👥', 'Friends are coming soon', 'Add friends and see what they\'re playing');
         else if (x === 'more') { var a2 = doc.getElementById('allTitle'); if (a2) a2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (x === 'account') { if (window.JGAccount) JGAccount.open(); }
@@ -395,7 +409,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     el.innerHTML =
       '<nav class="jgx-nav"><button data-x="home" class="on">Home</button><button data-x="avatar">Avatar</button><button data-x="games">Games</button><button data-x="friends">Friends</button><button data-x="bucks">Johnny Bucks</button></nav>' +
       '<div class="jgx-cols">' +
-        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="' + (acc ? 'avatar' : 'account') + '">' + AVATAR + (acc ? '' : '<span class="jgx-cta">Sign up to save your progress</span>') + '</button>' +
+        '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="avatar">' + (window.JGAvatar ? JGAvatar.draw({ cls: 'jgx-av' }) : AVATAR) + '<span class="jgx-cta">' + (acc ? 'Edit avatar' : 'Edit avatar · sign up to keep it forever') + '</span></button>' +
           '<h3>Friend activity</h3><p class="jgx-none">Your friends are not online</p></div>' +
         '<div class="jgx-col jgx-recent"><h3>Recently played</h3><div class="jgx-rgrid">' + tile(info[recent[0]], 'big') + tile(info[recent[1]]) + tile(info[recent[2]]) + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
         '<div class="jgx-col jgx-feat"><h3>Featured</h3><div class="jgx-fgrid">' + featured.map(function (n) { return tile(info[n]); }).join('') + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
@@ -403,6 +417,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var gridObs = null;
   function watchGrid() {
+    if (window.JGAvatar && !watchGrid.av) { watchGrid.av = 1; JGAvatar.onChange(function () { if (root.classList.contains('jgt-rbxx')) xboxHome(true); }); }
     var g = doc.getElementById('grid'); if (!g || gridObs) return;
     gridObs = new MutationObserver(function () { if (root.classList.contains('jgt-rbxx') && !doc.getElementById('jgx-home')) xboxHome(true); });
     gridObs.observe(g, { childList: true });

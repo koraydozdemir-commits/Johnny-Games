@@ -142,7 +142,7 @@
 
   // ---------- UI ----------
   var css = '#jga-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid #ffffff27;border-radius:10px;background:#ffffff0d;color:#fff;font:750 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:0 0 auto;margin-left:8px}' +
-    '#jga-btn.in{border-color:#43e97b66}#jga-btn:hover{background:#ffffff1c}' +
+    '.jga-head{width:24px;height:24px;margin-left:-4px;border-radius:7px;background:#ffffff22}#jga-btn.in{border-color:#43e97b66}#jga-btn:hover{background:#ffffff1c}' +
     '#jga-m{position:fixed;inset:0;z-index:99985;display:none;place-items:center;padding:16px;background:#05050bd9;backdrop-filter:blur(8px)}#jga-m.open{display:grid}' +
     '#jga-m .box{width:min(400px,100%);padding:22px;border-radius:18px;background:#111322;border:1px solid #ffffff22;color:#f2f0fb;font:14px/1.45 Inter,system-ui,sans-serif;box-shadow:0 30px 80px #000c}' +
     '#jga-m h2{margin:0 0 4px;font-size:21px}#jga-m p{margin:0 0 14px;color:#aaa6bd}#jga-m .x{float:right;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}' +
@@ -157,7 +157,8 @@
   function syncLine() { var a = acct(); if (statusText) return statusText; if (!a || !a.t) return 'Not backed up yet'; var m = Math.round((Date.now() - a.t) / 60000); return 'Last backed up ' + (m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(a.t).toLocaleString()); }
   function render() {
     if (!btn) return; var a = acct();
-    btn.className = a ? 'in' : ''; btn.innerHTML = a ? '👤 <span class="l">' + a.u + '</span> ☁️' : '👤 <span class="l">Sign up</span>';
+    var face = window.JGAvatar ? JGAvatar.draw({ head: true, cls: 'jga-head' }) : '👤';
+    btn.className = a ? 'in' : ''; btn.innerHTML = a ? face + ' <span class="l">' + esc(a.u) + '</span> ☁️' : face + ' <span class="l">Sign up</span>';
     btn.title = a ? 'Your account (' + a.u + ')' : 'Make an account so your progress is never lost';
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -244,6 +245,7 @@
         var after = doc.getElementById('jgl-pill') || rail.querySelector('.rail-link');
         (after ? after.parentNode : rail).insertBefore(btn, after ? after.nextSibling : null);
         btn.onclick = function () { open(); }; render();
+        if (window.JGAvatar) JGAvatar.onChange(render);
       }
       var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
       if (acct()) setTimeout(function () { push({ check: true }); }, 2500);
