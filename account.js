@@ -1,0 +1,256 @@
+/* Johnny Games accounts: sign up with a username + password and your save data
+   (coins, themes, achievements, favorites and in-game saves) is backed up to the
+   Johnny Games server. Log in on any device or any domain to get it back. */
+(function () {
+  'use strict';
+  var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
+  var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
+  var doc = document, isPlay = /play\.html/i.test(location.pathname);
+  var SKIP_LS = /^(jg_account|jg_cfg_themes_events$)/;
+  // Caches and chat sign-in data aren't save data, so they stay out of the backup.
+  var SKIP_DB = /^(UnityCache|CachedXMLHttpRequest|firebase|\/idbfs-test)/;
+  var MAX = 4300000;
+
+  function acct() { try { return JSON.parse(localStorage.getItem('jg_account') || 'null'); } catch (e) { return null; } }
+  function setAcct(a) { try { a ? localStorage.setItem('jg_account', JSON.stringify(a)) : localStorage.removeItem('jg_account'); } catch (e) {} }
+  function api(body, token) {
+    var h = { apikey: KEY, 'content-type': 'application/json' }; if (token) h.authorization = 'Bearer ' + token;
+    return fetch(FN, { method: 'POST', headers: h, body: JSON.stringify(body), cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; });
+    });
+  }
+  function toast(i, t, s) { if (window.JGL && JGL.toast) JGL.toast(i, t, s); }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
+
+  // ---------- browser-database (IndexedDB) saves: Unity, Construct, Spore and others ----------
+  function b64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
+  function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  async function enc(v) {
+    if (v === null || typeof v !== 'object') return v;
+    if (v instanceof Date) return { $d: v.getTime() };
+    if (v instanceof ArrayBuffer) return { $ab: b64(new Uint8Array(v)) };
+    if (ArrayBuffer.isView(v)) return { $ta: v.constructor.name, b: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+    if (typeof Blob !== 'undefined' && v instanceof Blob) return { $blob: v.type, b: b64(new Uint8Array(await v.arrayBuffer())) };
+    if (Array.isArray(v)) { var a = []; for (var i = 0; i < v.length; i++) a.push(await enc(v[i])); return a; }
+    var o = {}; for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = await enc(v[k]);
+    if (o.$d !== undefined || o.$ab !== undefined || o.$ta !== undefined || o.$blob !== undefined) o = { $o: o };
+    return o;
+  }
+  function dec(v) {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(dec);
+    if (v.$o) { var r = {}; for (var k0 in v.$o) r[k0] = dec(v.$o[k0]); return r; }
+    if (v.$d !== undefined) return new Date(v.$d);
+    if (v.$ab !== undefined) return unb64(v.$ab).buffer;
+    if (v.$ta !== undefined) { var u = unb64(v.b), C = window[v.$ta] || Uint8Array; return new C(u.buffer, 0, u.byteLength / (C.BYTES_PER_ELEMENT || 1)); }
+    if (v.$blob !== undefined) return new Blob([unb64(v.b)], { type: v.$blob });
+    var o = {}; for (var k in v) o[k] = dec(v[k]); return o;
+  }
+  function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  async function exportDB(name) {
+    var db = await req(indexedDB.open(name)), out = { v: db.version, s: [] };
+    try {
+      for (var i = 0; i < db.objectStoreNames.length; i++) {
+        var sn = db.objectStoreNames[i], st = db.transaction(sn, 'readonly').objectStore(sn);
+        var vr = st.getAll(), kr = st.getAllKeys(), vals = await req(vr), keys = await req(kr), idx = [];
+        for (var j = 0; j < st.indexNames.length; j++) { var ix = st.index(st.indexNames[j]); idx.push([ix.name, ix.keyPath, ix.unique, ix.multiEntry]); }
+        var rows = []; for (var n = 0; n < vals.length; n++) rows.push([await enc(keys[n]), await enc(vals[n])]);
+        out.s.push({ n: sn, kp: st.keyPath, ai: st.autoIncrement, i: idx, r: rows });
+      }
+    } finally { db.close(); }
+    return out;
+  }
+  async function importDB(name, data) {
+    await new Promise(function (res) { var d = indexedDB.deleteDatabase(name); d.onsuccess = d.onerror = res; d.onblocked = function () { setTimeout(res, 2500); }; });
+    var r = indexedDB.open(name, Math.max(1, data.v || 1));
+    r.onupgradeneeded = function () {
+      var db = r.result;
+      data.s.forEach(function (s) {
+        if (db.objectStoreNames.contains(s.n)) return;
+        var o = {}; if (s.kp !== null && s.kp !== undefined) o.keyPath = s.kp; if (s.ai) o.autoIncrement = true;
+        var st = db.createObjectStore(s.n, o);
+        (s.i || []).forEach(function (x) { try { st.createIndex(x[0], x[1], { unique: x[2], multiEntry: x[3] }); } catch (e) {} });
+      });
+    };
+    var db = await req(r);
+    try {
+      for (var i = 0; i < data.s.length; i++) {
+        var s = data.s[i], tx = db.transaction(s.n, 'readwrite'), st = tx.objectStore(s.n), inline = s.kp !== null && s.kp !== undefined;
+        s.r.forEach(function (row) { inline ? st.put(dec(row[1])) : st.put(dec(row[1]), dec(row[0])); });
+        await new Promise(function (res, rej) { tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; tx.onabort = function () { rej(tx.error); }; });
+      }
+    } finally { db.close(); }
+  }
+
+  // ---------- gather / restore everything ----------
+  var tooBig = false;
+  async function collect() {
+    var s = {};
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (!SKIP_LS.test(k)) s[k] = localStorage.getItem(k); }
+    if (indexedDB && indexedDB.databases) {
+      var list = []; try { list = await indexedDB.databases(); } catch (e) {}
+      for (var j = 0; j < list.length; j++) {
+        var n = list[j].name; if (!n || SKIP_DB.test(n)) continue;
+        try { s['__idb:' + n] = JSON.stringify(await exportDB(n)); } catch (e) {}
+      }
+    }
+    var size = JSON.stringify(s).length; tooBig = false;
+    if (size > MAX) {
+      // Leave out the biggest game databases until it fits.
+      Object.keys(s).filter(function (k) { return k.indexOf('__idb:') === 0; }).sort(function (a, b) { return s[b].length - s[a].length; })
+        .forEach(function (k) { if (size > MAX) { size -= s[k].length; delete s[k]; tooBig = true; } });
+    }
+    return s;
+  }
+  async function apply(save) {
+    var keys = Object.keys(save || {});
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], v = save[k];
+      if (k.indexOf('__idb:') === 0) { try { await importDB(k.slice(6), JSON.parse(v)); } catch (e) { console.warn('[JG account] could not restore', k, e); } }
+      else if (!SKIP_LS.test(k)) { try { localStorage.setItem(k, v); } catch (e) {} }
+    }
+  }
+
+  // ---------- syncing ----------
+  var busy = false;
+  function signedOut() { setAcct(null); render(); toast('👤', 'You were signed out', 'Log in again to keep backing up your saves'); }
+  async function pull(a, d) {
+    await apply(d.save); a.at = d.updated_at; a.h = null; setAcct(a);
+    if (!isPlay) { toast('☁️', 'Loaded your latest save', 'From your account'); setTimeout(function () { location.reload(); }, 1200); }
+  }
+  async function push(opts) {
+    opts = opts || {}; var a = acct(); if (!a || busy) return;
+    busy = true; setStatus('Syncing…');
+    try {
+      if (opts.check && !isPlay) {
+        var p = await api({ action: 'peek' }, a.token);
+        if (p._status === 401) return signedOut();
+        if (p.updated_at && a.at && new Date(p.updated_at).getTime() !== new Date(a.at).getTime()) {
+          var full = await api({ action: 'load' }, a.token); if (full.save) return pull(a, full);
+        }
+      }
+      var s = await collect(), h = hash(JSON.stringify(s));
+      if (!opts.force && h === a.h) return setStatus();
+      var d = await api({ action: 'save', save: s, base: a.at }, a.token);
+      if (d._status === 401) return signedOut();
+      if (d.conflict) { if (!isPlay) return pull(a, d); return setStatus(); }
+      if (d.ok) { a.at = d.updated_at; a.h = h; a.t = Date.now(); setAcct(a); if (opts.loud) toast('☁️', 'Saved to your account', tooBig ? 'Some very big game saves were too large to back up' : 'Everything is backed up'); }
+      else if (opts.loud) toast('⚠️', 'Could not save', d.error || 'Try again soon');
+    } catch (e) { if (opts.loud) toast('⚠️', 'Could not reach the save server', 'Your progress is still saved on this device'); }
+    finally { busy = false; setStatus(); }
+  }
+
+  // ---------- UI ----------
+  var css = '#jga-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid #ffffff27;border-radius:10px;background:#ffffff0d;color:#fff;font:750 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:0 0 auto;margin-left:8px}' +
+    '#jga-btn.in{border-color:#43e97b66}#jga-btn:hover{background:#ffffff1c}' +
+    '#jga-m{position:fixed;inset:0;z-index:99985;display:none;place-items:center;padding:16px;background:#05050bd9;backdrop-filter:blur(8px)}#jga-m.open{display:grid}' +
+    '#jga-m .box{width:min(400px,100%);padding:22px;border-radius:18px;background:#111322;border:1px solid #ffffff22;color:#f2f0fb;font:14px/1.45 Inter,system-ui,sans-serif;box-shadow:0 30px 80px #000c}' +
+    '#jga-m h2{margin:0 0 4px;font-size:21px}#jga-m p{margin:0 0 14px;color:#aaa6bd}#jga-m .x{float:right;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}' +
+    '#jga-m .tabs{display:flex;gap:6px;margin:0 0 12px}#jga-m .tabs button{flex:1;height:36px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff08;color:#cfcbe0;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}#jga-m .tabs button.on{background:#ffffff1c;color:#fff;border-color:#ffd25a88}' +
+    '#jga-m input{display:block;width:100%;box-sizing:border-box;height:42px;margin:0 0 9px;padding:0 12px;border-radius:10px;border:1px solid #ffffff30;background:#0008;color:#fff;font:600 15px Inter,system-ui,sans-serif}' +
+    '#jga-m .go{width:100%;height:42px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer}#jga-m .go:disabled{opacity:.6}' +
+    '#jga-m .sec{width:100%;height:38px;margin-top:8px;border-radius:10px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}' +
+    '#jga-m .err{min-height:18px;margin:8px 0 0;color:#ff8a80;font-size:13px}#jga-m .ok{color:#9ff5bd}#jga-m small{display:block;color:#8d89a3;margin-top:10px;font-size:12px}' +
+    '@media(max-width:600px){#jga-btn{height:32px;padding:0 9px;font-size:12px}#jga-btn .l{display:none}}';
+  var btn, modal, mode = 'signup', statusText = '';
+  function setStatus(t) { statusText = t || ''; if (modal && modal.classList.contains('open')) { var s = doc.getElementById('jga-sync'); if (s) s.textContent = syncLine(); } }
+  function syncLine() { var a = acct(); if (statusText) return statusText; if (!a || !a.t) return 'Not backed up yet'; var m = Math.round((Date.now() - a.t) / 60000); return 'Last backed up ' + (m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(a.t).toLocaleString()); }
+  function render() {
+    if (!btn) return; var a = acct();
+    btn.className = a ? 'in' : ''; btn.innerHTML = a ? '👤 <span class="l">' + a.u + '</span> ☁️' : '👤 <span class="l">Sign up</span>';
+    btn.title = a ? 'Your account (' + a.u + ')' : 'Make an account so your progress is never lost';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function open(m) {
+    if (m) mode = m;
+    if (!modal) {
+      modal = doc.createElement('div'); modal.id = 'jga-m'; doc.body.appendChild(modal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal || e.target.className === 'x') return modal.classList.remove('open');
+        var b = e.target.closest('[data-a]'); if (b) act(b.dataset.a);
+      });
+      modal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') act(mode === 'pw' ? 'pw' : 'go'); });
+    }
+    var a = acct(), h = '<div class="box"><button class="x" aria-label="Close">×</button>';
+    if (a && mode !== 'pw') {
+      h += '<h2>👤 ' + esc(a.u) + '</h2><p>Your coins, themes, achievements, favorites and game saves are backed up to your account. Log in on any device or website address to get them back.</p>' +
+        '<p id="jga-sync" class="ok">' + syncLine() + '</p>' +
+        '<button class="go" data-a="sync">☁️ Back up now</button><button class="sec" data-a="topw">Change password</button><button class="sec" data-a="logout">Log out</button>' +
+        '<div class="err" id="jga-err"></div>';
+    } else if (a) {
+      h += '<h2>Change password</h2><p>Signed in as ' + esc(a.u) + '. Other devices will be signed out.</p><input id="jga-p" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">' +
+        '<button class="go" data-a="pw">Save new password</button><button class="sec" data-a="back">Back</button><div class="err" id="jga-err"></div>';
+    } else {
+      h += '<h2>' + (mode === 'signup' ? 'Make your account' : 'Welcome back') + '</h2>' +
+        '<p>' + (mode === 'signup' ? 'Save your coins, themes, achievements and game progress forever, even if the site moves to a new address.' : 'Log in to load your saved progress on this device.') + '</p>' +
+        '<div class="tabs"><button data-a="tosignup" class="' + (mode === 'signup' ? 'on' : '') + '">Sign up</button><button data-a="tologin" class="' + (mode === 'login' ? 'on' : '') + '">Log in</button></div>' +
+        '<input id="jga-u" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">' +
+        '<input id="jga-p" type="password" placeholder="Password (6+ characters)" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '">' +
+        '<button class="go" data-a="go">' + (mode === 'signup' ? 'Create account' : 'Log in') + '</button><div class="err" id="jga-err"></div>' +
+        (mode === 'signup' ? '<small>Pick a password you\'ll remember. There\'s no email, so it can\'t be reset. Don\'t reuse a password from another site.</small>' :
+          '<small>Logging in loads the progress saved in your account onto this device.</small>');
+    }
+    modal.innerHTML = h + '</div>'; modal.classList.add('open');
+    var f = doc.getElementById('jga-u') || doc.getElementById('jga-p'); if (f) setTimeout(function () { f.focus(); }, 50);
+  }
+  function err(t, ok) { var e = doc.getElementById('jga-err'); if (e) { e.textContent = t || ''; e.className = 'err' + (ok ? ' ok' : ''); } }
+  async function act(x) {
+    if (x === 'tosignup' || x === 'tologin') return open(x.slice(2));
+    if (x === 'topw') return open('pw');
+    if (x === 'back') return open('signup');
+    var a = acct(), go = modal.querySelector('.go');
+    if (x === 'sync') { await push({ force: true, loud: true, check: true }); return open(); }
+    if (x === 'logout') {
+      if (a) api({ action: 'logout' }, a.token).catch(function () {});
+      setAcct(null); render(); modal.classList.remove('open');
+      return toast('👋', 'Logged out', 'Your progress stays on this device too');
+    }
+    if (x === 'pw') {
+      var np = doc.getElementById('jga-p').value; if (np.length < 6) return err('Passwords need at least 6 characters.');
+      go.disabled = true; var r = await api({ action: 'password', password: np }, a.token).catch(function () { return { error: 'Could not reach the server.' }; });
+      go.disabled = false; if (r.ok) { err('Password changed.', true); setTimeout(function () { open('signup'); }, 900); } else err(r.error || 'Something went wrong.');
+      return;
+    }
+    if (x === 'go') {
+      var u = doc.getElementById('jga-u').value.trim().toLowerCase(), p = doc.getElementById('jga-p').value;
+      if (!/^[a-z0-9_]{3,20}$/.test(u)) return err('Usernames are 3–20 letters, numbers or _.');
+      if (p.length < 6) return err('Passwords need at least 6 characters.');
+      go.disabled = true; err(mode === 'signup' ? 'Creating your account and backing up your progress…' : 'Logging in…', true);
+      try {
+        if (mode === 'signup') {
+          var s = await collect(), d = await api({ action: 'signup', username: u, password: p, save: s });
+          if (!d.token) { go.disabled = false; return err(d.error || 'Something went wrong.'); }
+          setAcct({ u: d.username, token: d.token, at: d.updated_at, h: hash(JSON.stringify(s)), t: Date.now() });
+          render(); modal.classList.remove('open');
+          if (window.JGL && JGL.confetti) JGL.confetti();
+          toast('🎉', 'Account created!', 'Your progress is now backed up as ' + d.username);
+        } else {
+          var l = await api({ action: 'login', username: u, password: p });
+          if (!l.token) { go.disabled = false; return err(l.error || 'Something went wrong.'); }
+          var acc = { u: l.username, token: l.token, at: l.updated_at, h: null };
+          setAcct(acc);
+          if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); }
+          else { render(); modal.classList.remove('open'); push({ force: true }); toast('👤', 'Logged in as ' + l.username, ''); }
+        }
+      } catch (e) { go.disabled = false; err('Could not reach the server. Check your connection.'); }
+    }
+  }
+
+  function init() {
+    if (!isPlay) {
+      var rail = doc.querySelector('.console-rail');
+      if (rail) {
+        btn = doc.createElement('button'); btn.id = 'jga-btn'; btn.type = 'button';
+        var after = doc.getElementById('jgl-pill') || rail.querySelector('.rail-link');
+        (after ? after.parentNode : rail).insertBefore(btn, after ? after.nextSibling : null);
+        btn.onclick = function () { open(); }; render();
+      }
+      var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
+      if (acct()) setTimeout(function () { push({ check: true }); }, 2500);
+    } else if (acct()) setTimeout(function () { push(); }, 20000);
+    setInterval(function () { push(); }, isPlay ? 60000 : 45000);
+    doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') push(); });
+    window.JGAccount = { open: open, sync: function () { return push({ force: true, loud: true }); } };
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
+})();
