@@ -191,6 +191,26 @@ const MODELS = {
     add(g, new THREE.SphereGeometry(0.42, 24, 16), sh, 0, TOP + 0.3, 0.48, -0.6, 0, 0, [1.25, 0.6, 0.9]);
     [-1, 1].forEach((sd) => add(g, box(0.07, 0.5, 0.26), m, sd * 0.665, HEAD.y - 0.1, 0.32));
   },
+  h_kingpop(g, o) {
+    // long glossy black curls down to the shoulders, with the famous lock on the forehead
+    const m = hairCap(g, '#0e0e0e', o), sh = hairMat('#121212', o, 0.3);
+    add(g, box(1.44, 1.45, 0.18), sh, 0, TOP - 0.85, -0.65);
+    [-1, 1].forEach((sd) => {
+      add(g, box(0.16, 1.05, 0.95), sh, sd * 0.71, 4.56, -0.17);
+      // curly ends resting on the shoulders
+      [-.55, -.2, .15].forEach((z, i) => add(g, new THREE.SphereGeometry(0.15, 16, 12), sh, sd * 0.72, 4.06 + (i % 2) * 0.06, z));
+    });
+    [-.5, -.17, .17, .5].forEach((x) => add(g, new THREE.SphereGeometry(0.15, 16, 12), sh, x, 3.97, -0.66));
+    // loose waves down the sides
+    [-1, 1].forEach((sd) => [4.35, 4.7].forEach((y, r) => [-.5, -.1, .25].forEach((z) =>
+      add(g, new THREE.SphereGeometry(0.11, 14, 10), sh, sd * 0.78, y, z + r * 0.12))));
+    if (o.hat) return;
+    add(g, new THREE.SphereGeometry(0.75, 28, 16), sh, 0, TOP - 0.02, -0.05, 0, 0, 0, [0.97, 0.4, 0.93]);
+    // S-shaped curl falling onto the forehead
+    const z = HEAD.d / 2 + 0.035, arc = new THREE.TorusGeometry(0.065, 0.026, 8, 20, Math.PI);
+    add(g, arc, m, 0.06, TOP - 0.3, z, 0, 0, Math.PI / 2).castShadow = false;
+    add(g, arc, m, 0.06, TOP - 0.43, z, 0, 0, -Math.PI / 2).castShadow = false;
+  },
   h_moptop(g) {
     const m = std('#5e3b1c', { roughness: 0.85 });
     add(g, dome(0.86), m, 0, TOP - 0.3, -0.02, 0, 0, 0, [1, 0.8, 1]);
