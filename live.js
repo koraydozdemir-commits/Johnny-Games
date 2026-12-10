@@ -193,7 +193,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
       '<div class="stats"><div><b>' + JB + ' ' + S.coins.toLocaleString() + '</b>Johnny Bucks</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' + (window.JGXmas ? '<button data-tab="xmas">🎁 12 Days</button>' : '') +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' + (window.JGXmas && JGXmas.calendar() ? '<button data-tab="xmas">🎁 12 Days</button>' : '') +
       (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
@@ -202,7 +202,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           (eventOn() ? 'On right now. Turn it off to use your own theme.' : 'Switched off for you.') + '</small></div><div class="acts">' +
           (eventOn() ? '<button data-act="eventoff" data-id="x">Turn off</button>' : '<button data-act="eventon" data-id="x">Turn on</button>') + '</div></div>';
       }
-      if (window.JGXmas) {
+      if (window.JGXmas && JGXmas.event()) {
         html += '<div class="item event" style="border-color:#ffd84d66;background:#ff3b4b14"><div class="sw" style="background:radial-gradient(circle at 50% 30%,#fff 0 6%,transparent 7%),linear-gradient(135deg,#d8283a,#1f9a4c)"></div><div class="tx"><b>🎄 Christmas event theme</b><small>' +
           (JGXmas.isOff() ? 'Switched off for you.' : 'Snow and fairy lights until 6 January. Bought themes keep their look and just get the snow.') + '</small></div><div class="acts">' +
           '<button data-act="xmastoggle" data-id="x">' + (JGXmas.isOff() ? 'Turn on' : 'Turn off') + '</button><button class="pv" data-act="xmasopen" data-id="x">🎁 12 Days</button></div></div>';
@@ -210,7 +210,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
         '<p class="sub" style="margin-top:-8px">Your player ID: <span class="pid">' + playerId() + '</span></p>' +
         '<div class="shop">' + THEMES.map(function (t) {
-          var own = S.owned[t[0]], on = eq === t[0], btn, gi = window.JGAvatar && JGAvatar.rewardFor ? JGAvatar.rewardFor(t[0]) : null;
+          var own = S.owned[t[0]] || t[0] === 'xmas', on = eq === t[0], btn, gi = window.JGAvatar && JGAvatar.rewardFor ? JGAvatar.rewardFor(t[0]) : null;
           if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
           else if (own || (t[0] === 'surv' && S.survivor)) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
           else if (t[0] === 'surv') btn = '<button class="buy poor" data-act="buy" data-id="surv">🔒 Survivors</button>';
@@ -245,6 +245,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   var GAL = ['cliffs', 'pillars', 'quintet'].map(function (n) { return 'images/galaxy-' + n + '.jpg'; });
   var THEMES = [
     ['classic', 'Johnny Classic', 0, 'The original purple arcade look.', 'linear-gradient(135deg,#a18aff,#4430a2)'],
+    ['xmas', 'Johnny Christmas', 0, 'Falling snow, twinkling fairy lights and candy-cane red. A Christmas present for everyone: yours to keep all year.', 'radial-gradient(circle at 30% 30%,#fff 0 4%,transparent 5%),radial-gradient(circle at 70% 60%,#fff 0 3%,transparent 4%),linear-gradient(135deg,#d8283a,#7a0d18 55%,#1f7a3a)'],
     ['galaxy', 'Galaxy', 300, 'Real James Webb telescope photos, a new one each day, slowly drifting.', 'url(images/galaxy-cliffs-sm.jpg) center/cover,#04020d'],
     ['retro', 'Retro Bowl', 400, 'Pixel font, turf stripes and scoreboard navy.', 'repeating-linear-gradient(90deg,#3d9140 0 20px,#368638 20px 40px)'],
     ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],

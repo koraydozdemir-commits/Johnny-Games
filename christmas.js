@@ -1,18 +1,21 @@
 /* Johnny Games Christmas 2026: a festive look (snow, fairy lights, Christmas colours)
    and the "12 Days of Johnny" advent calendar: one free gift a day, either a
    Christmas avatar item or Johnny Bucks.
-   - The theme runs 11 Dec 2026 (straight after Doomsday) until the end of 6 Jan 2027.
+   - The event look runs 11 Dec 2026 (straight after Doomsday) until the end of 6 Jan 2027.
+     Everyone also gets a free "Johnny Christmas" shop theme they can keep using all year.
    - Door 1 opens 14 Dec, one more each day at midnight (Dublin), door 12 on Christmas Day.
-   - Missed a door? Every open door can still be claimed until the theme ends.
+   - Anyone can open a door on its own day. Missed doors build up for players whose account
+     existed before that door opened; they can claim them any time until the end of Jan 2027.
    - Claims are saved with your coins, so they sync to your account and pay once.
-   - Players can switch the look off from the calendar or the theme shop.
+   - Players can switch the event look off from the calendar or the theme shop.
    Preview any time: add ?xmaspreview=1 (or =5 to pretend it's day 5, =off to stop).
    In preview nothing is saved or paid out.
    To remove it after Christmas: delete this file and its <script> tag. */
 (function () {
   'use strict';
   var START = Date.UTC(2026, 11, 11, 0, 0, 0);   // theme on (Dublin is on UTC in winter)
-  var END = Date.UTC(2027, 0, 7, 0, 0, 0);       // theme off + last chance to claim
+  var END = Date.UTC(2027, 0, 7, 0, 0, 0);       // event look off
+  var CAL_END = Date.UTC(2027, 1, 1, 0, 0, 0);   // calendar gone: last chance to claim saved-up gifts
   var DAY1 = Date.UTC(2026, 11, 14, 0, 0, 0);    // door 1; door 12 = 25 Dec
   var DAY = 864e5;
   // each day gives avatar items, Johnny Bucks, or both
@@ -53,12 +56,24 @@
     }).catch(function () {});
     return synced;
   }
-  function liveNow() { var t = now(); return t >= START && t < END; }
+  function liveNow() { var t = now(); return t >= START && t < END; }   // event look
+  function calNow() { var t = now(); return t >= START && t < CAL_END; } // calendar + button
   function inEvent() { return !!pv || liveNow(); }
-  function dayNow() { // how many doors are open right now (0-12)
+  function dayNow() { // how many doors have opened so far (0-12)
     if (pv) return pvDay;
-    var t = now(); if (t < DAY1 || t >= END) return 0;
+    var t = now(); if (t < DAY1 || t >= CAL_END) return 0;
     return Math.min(12, Math.floor((t - DAY1) / DAY) + 1);
+  }
+  function released(n) { return DAY1 + (n - 1) * DAY; }
+  function isToday(n) { if (pv) return n === pvDay; var t = now(); return t >= released(n) && t < released(n) + DAY; }
+  // when this player's account was made (from the accounts server), or 0 if they haven't signed up
+  function joinedAt() { try { var a = JSON.parse(localStorage.getItem('jg_account') || 'null'); return a && a.token && a.c ? +a.c : 0; } catch (e) { return 0; } }
+  function signedIn() { try { var a = JSON.parse(localStorage.getItem('jg_account') || 'null'); return !!(a && a.token); } catch (e) { return false; } }
+  // a door can be opened on its day by anyone, or later if your account existed before it opened
+  function canClaim(n) {
+    if (n > dayNow() || claimed(n)) return false;
+    if (isToday(n)) return true;
+    var j = joinedAt(); return !!j && j < released(n);
   }
   function doorDate(n) { return new Date(DAY1 + (n - 1) * DAY).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/Dublin' }); }
 
@@ -67,13 +82,14 @@
   function shopTheme() { try { return localStorage.getItem('jg_shop_theme') || 'classic'; } catch (e) { return 'classic'; } }
   function otherEvent() { return root.classList.contains('jg-doomtheme') || root.classList.contains('jg-horror'); }
   function refresh() {
-    var on = inEvent() && !off() && !otherEvent();
-    root.classList.toggle('jg-xmas', on);
-    // the full Christmas skin replaces the classic look; bought themes keep their look and just get the snow
-    root.classList.toggle('jg-xmas-skin', on && (doc.body ? !/\bjgt-[a-z0-9]/.test(root.className) : shopTheme() === 'classic'));
+    // the free "Johnny Christmas" shop theme: the full look, any time of year
+    var mine = otherEvent() ? false : doc.body ? root.classList.contains('jgt-xmas') : shopTheme() === 'xmas';
+    var ev = inEvent() && !off() && !otherEvent();
+    root.classList.toggle('jg-xmas', ev || mine);
+    // during the event the skin replaces the classic look; other bought themes keep their look and just get the snow
+    root.classList.toggle('jg-xmas-skin', mine || (ev && (doc.body ? !/\bjgt-[a-z0-9]/.test(root.className) : shopTheme() === 'classic')));
     if (doc.body) decorate();
   }
-  if (!inEvent()) { window.JGXmas = null; return; }
   refresh();
 
   // ---------- styles ----------
@@ -134,6 +150,7 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
 .jgx-d:nth-child(4n) .door{background:linear-gradient(145deg,#c99a1a,#7a5608)}
 .jgx-d .door:before{content:"";position:absolute;inset:0;border-radius:12px;background:repeating-linear-gradient(90deg,transparent 0 46%,#ffd84d55 46% 54%,transparent 54%),repeating-linear-gradient(0deg,transparent 0 46%,#ffd84d55 46% 54%,transparent 54%);pointer-events:none}
 .jgx-d.locked{cursor:default}.jgx-d.locked .door{filter:saturate(.35) brightness(.6)}
+.jgx-d.missed{cursor:default}.jgx-d.missed .door{filter:grayscale(1) brightness(.45)}.jgx-d.missed .door small:before{content:"⏰ "}
 .jgx-d.locked .door small:before{content:"🔒 "}
 .jgx-d.ready .door{animation:jgxGlow 1.6s ease-in-out infinite}
 .jgx-d.ready .door small{color:#fff6c8}
@@ -218,7 +235,7 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
   function L() { return window.JGL; }
   function R() { var S = L() && L().state; if (!S) return null; S.xmas = S.xmas || {}; S.xmas.got = S.xmas.got || {}; return S.xmas; }
   function claimed(n) { var r = R(); return !!(r && r.got[n]); }
-  function readyCount() { var d = dayNow(), c = 0; for (var i = 1; i <= d; i++) if (!claimed(i)) c++; return c; }
+  function readyCount() { if (!calNow() && !pv) return 0; var d = dayNow(), c = 0; for (var i = 1; i <= d; i++) if (canClaim(i)) c++; return c; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (ch) { return '&#' + ch.charCodeAt(0) + ';'; }); }
   function rewardText(n) {
     var d = DAYS[n - 1], parts = (d.items || []).map(function (id) { return NAMES[id] || id; });
@@ -230,7 +247,7 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
     var r = R(); if (!r || !L()) return Promise.resolve(false);
     if (pv) return Promise.resolve('preview');
     return sync().then(function () {
-      if (n > dayNow() || r.got[n]) return false;
+      if (!canClaim(n)) return false;
       var d = DAYS[n - 1];
       r.got[n] = now(); L().save(); // record first so it can never pay twice
       (d.items || []).forEach(function (id) { if (window.JGAvatar && JGAvatar.grant) JGAvatar.grant(id, false); });
@@ -246,29 +263,30 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
   var cal, tick;
   function art(id) { return window.JGAvatar && JGAvatar.itemSnap ? JGAvatar.itemSnap(id) : Promise.resolve(null); }
   function doorHTML(n) {
-    var d = DAYS[n - 1], open = dayNow() >= n, got = claimed(n), first = (d.items || [])[0];
-    var cls = got ? 'open' : open ? 'ready' : 'locked';
-    if (n === dayNow() && !pv && liveNow()) cls += ' today';
+    var d = DAYS[n - 1], out = dayNow() >= n, got = claimed(n), first = (d.items || [])[0], open = out && canClaim(n);
+    var cls = got ? 'open' : open ? 'ready' : out ? 'missed' : 'locked';
+    if (isToday(n) && !pv) cls += ' today';
     var inside = first ? '<span class="ic" data-art="' + first + '">' + d.icon + '</span>' : '<span class="ic">' + (L() ? L().JB : '💰') + '</span>';
-    return '<button class="jgx-d ' + cls + '" data-n="' + n + '" aria-label="Day ' + n + (got ? ', opened: ' + esc(rewardText(n)) : open ? ', ready to open' : ', opens ' + doorDate(n)) + '">' +
+    return '<button class="jgx-d ' + cls + '" data-n="' + n + '" aria-label="Day ' + n + (got ? ', opened: ' + esc(rewardText(n)) : open ? ', ready to open' : out ? ', missed' : ', opens ' + doorDate(n)) + '">' +
       '<span class="in">' + (got ? '<span class="ok">✅</span>' : '') + inside + '<b>' + esc(rewardText(n)) + '</b></span>' +
-      '<span class="door"><span class="num">' + n + '</span><small>' + (got ? 'Opened' : open ? 'Tap to open!' : doorDate(n)) + '</small></span></button>';
+      '<span class="door"><span class="num">' + n + '</span><small>' + (got ? 'Opened' : open ? 'Tap to open!' : out ? 'Missed' : doorDate(n)) + '</small></span></button>';
   }
   function status() {
     var t = now(), d = dayNow();
     if (pv) return '👀 Preview: pretending ' + (pvDay ? 'door ' + pvDay + ' is the latest' : 'the doors are still shut') + '. Nothing you open here is saved.';
     if (t < DAY1) { var days = Math.ceil((DAY1 - t) / DAY); return '⏳ The first door opens on 14 December — ' + (days === 1 ? 'tomorrow!' : 'in ' + days + ' days.'); }
     if (d < 12) { var next = DAY1 + d * DAY - t, h = Math.floor(next / 36e5), m = Math.floor(next / 6e4) % 60; return '⏰ Door ' + (d + 1) + ' opens in ' + h + 'h ' + m + 'm.'; }
-    return '🎄 All 12 doors are open. Unopened gifts can be claimed until 6 January.';
+    return signedIn() ? '🎄 All 12 doors have opened. Gifts you saved up can be claimed until 31 January.' : '🎄 All 12 doors have opened. Merry Christmas!';
   }
   function render() {
     if (!cal) return;
     var h = '<div class="box"><button class="x" data-x aria-label="Close">×</button>' +
       '<h2>🎁 <span>12 Days of Johnny</span></h2>' +
-      '<p class="sub">A free Christmas gift every day from 14 December to Christmas Day: avatar items you can\'t get anywhere else, or Johnny Bucks. Missed a day? You can still open it until 6 January.</p>' +
+      '<p class="sub">A free Christmas gift every day from 14 December to Christmas Day: avatar items you can\'t get anywhere else, or Johnny Bucks. ' +
+        (signedIn() ? 'You have an account, so any gift you miss waits for you here (gifts that came out before you signed up don\'t count).' : 'Open each one on its day, or <b>make an account</b> and gifts you miss from then on will wait for you.') + '</p>' +
       (pv ? '<p class="pvw">' + status() + '</p>' : '') +
       '<div class="grid">' + DAYS.map(function (d, i) { return doorHTML(i + 1); }).join('') + '</div>' +
-      '<div class="foot"><span id="jgx-st">' + (pv ? '' : status()) + '</span><button data-look>' + (off() ? '🎄 Turn the Christmas look on' : 'Turn the Christmas look off') + '</button></div>' +
+      '<div class="foot"><span id="jgx-st">' + (pv ? '' : status()) + '</span><span>' + (!signedIn() && window.JGAccount ? '<button data-signup style="border-color:#ffd84d;background:linear-gradient(135deg,#ffd84d,#ff9f1a);color:#2a1a00">☁️ Sign up to save missed gifts</button> ' : '') + '<button data-look>' + (off() ? '🎄 Turn the Christmas look on' : 'Turn the Christmas look off') + '</button></span></div>' +
       '<div id="jgx-rev"></div></div>';
     cal.innerHTML = h;
     // swap emoji for the 3D item pictures on opened doors
@@ -303,11 +321,16 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
     if (e.target === cal || e.target.closest('[data-x]')) return close();
     if (e.target.closest('[data-back]')) return render();
     if (e.target.closest('[data-look]')) { toggle(); return render(); }
+    if (e.target.closest('[data-signup]')) { close(); if (window.JGAccount) JGAccount.open('signup'); return; }
     var w = e.target.closest('[data-wear]');
     if (w) { (DAYS[+w.dataset.wear - 1].items || []).forEach(function (id) { JGAvatar.grant(id, true); }); close(); if (window.JGAvatar) JGAvatar.open('xmas'); return; }
     var b = e.target.closest('.jgx-d'); if (!b) return;
     var n = +b.dataset.n;
     if (b.classList.contains('locked')) { if (L()) L().toast('🔒', 'Door ' + n + ' opens on ' + doorDate(n), 'Come back then for your gift!'); return; }
+    if (b.classList.contains('missed')) {
+      if (L()) L().toast('⏰', 'Door ' + n + ' was ' + doorDate(n), signedIn() ? 'It came out before you made your account' : 'Make an account so gifts you miss wait for you');
+      return;
+    }
     if (b.classList.contains('open')) return reveal(n, false);
     if (b.classList.contains('opening')) return;
     b.classList.add('opening');
@@ -326,7 +349,8 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
   function placeButton() {
     if (!doc.body) return;
     var b = doc.getElementById('jgx-btn'), n = readyCount();
-    if (/play\.html/i.test(location.pathname)) { if (b) b.remove(); return; }
+    // after Christmas Day it only shows while someone still has saved-up gifts to open
+    if (/play\.html/i.test(location.pathname) || !(calNow() || pv) || (!pv && now() >= released(13) && !n)) { if (b) b.remove(); return; }
     if (!b) {
       b = doc.createElement('button'); b.id = 'jgx-btn'; b.type = 'button'; b.title = '12 Days of Johnny';
       b.onclick = open;
@@ -350,18 +374,21 @@ html.jg-xmas-skin #allTitle{color:#fff3d6;text-shadow:0 0 14px #ffd84d55,0 2px 1
     var tries = 0, iv = setInterval(function () { placeButton(); if (++tries > 10) clearInterval(iv); }, 600);
     if (window.JGShell) setTimeout(decorate, 800);
     setTimeout(function () {
-      if (!L() || /play\.html/i.test(location.pathname)) return;
+      if (!L() || /play\.html/i.test(location.pathname) || !(calNow() || pv)) return;
       var r = R(), n = readyCount();
+      if (!r.themeToast && liveNow() && !pv) { r.themeToast = 1; L().save(); setTimeout(function () { L().toast('🎄', 'Free Christmas theme!', 'Johnny Christmas is yours in the theme shop. Keep it all year'); }, 4200); }
       if (n && !pv) L().toast('🎁', n === 1 ? 'Day ' + dayNow() + ' of the 12 Days of Johnny is ready!' : n + ' Christmas gifts are waiting for you!', 'Tap the 🎁 12 Days button to open ' + (n === 1 ? 'it' : 'them'));
-      else if (!r.seenIntro && !pv) {
+      else if (!r.seenIntro && !pv && now() < released(13)) {
         r.seenIntro = 1; L().save();
         L().toast('🎄', 'Merry Christmas from Johnny Games!', dayNow() ? 'Open a free gift every day in 12 Days of Johnny' : '12 Days of Johnny starts 14 Dec: a free gift every day');
       }
     }, 2600);
     // a new door opens at midnight: refresh the badge every minute
     setInterval(placeButton, 60000);
+    // signing up / logging in changes which missed doors can be claimed
+    doc.addEventListener('jg-account', function () { placeButton(); if (cal && cal.classList.contains('open') && !cal.querySelector('#jgx-rev.show')) render(); });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 
-  window.JGXmas = { open: open, toggle: toggle, refresh: refresh, isOn: function () { return root.classList.contains('jg-xmas'); }, isOff: off, ready: readyCount, preview: !!pv };
+  window.JGXmas = { calendar: function () { return calNow() || !!pv; }, event: inEvent, open: open, toggle: toggle, refresh: refresh, isOn: function () { return root.classList.contains('jg-xmas'); }, isOff: off, ready: readyCount, preview: !!pv };
 })();

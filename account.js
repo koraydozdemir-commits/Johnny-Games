@@ -19,6 +19,8 @@
       return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; });
     });
   }
+  // tell the rest of the site (e.g. the 12 Days of Johnny) when we learn when this account was made
+  function joined() { try { doc.dispatchEvent(new CustomEvent('jg-account')); } catch (e) {} }
   function toast(i, t, s) { if (window.JGL && JGL.toast) JGL.toast(i, t, s); }
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + s.length; }
 
@@ -113,7 +115,7 @@
 
   // ---------- syncing ----------
   var busy = false;
-  function signedOut() { setAcct(null); render(); toast('👤', 'You were signed out', 'Log in again to keep backing up your saves'); }
+  function signedOut() { setAcct(null); joined(); render(); toast('👤', 'You were signed out', 'Log in again to keep backing up your saves'); }
   async function pull(a, d) {
     await apply(d.save); a.at = d.updated_at; a.h = null; setAcct(a);
     if (!isPlay) { toast('☁️', 'Loaded your latest save', 'From your account'); setTimeout(function () { location.reload(); }, 1200); }
@@ -125,6 +127,7 @@
       if (opts.check && !isPlay) {
         var p = await api({ action: 'peek' }, a.token);
         if (p._status === 401) return signedOut();
+        if (p.created_at) { var c = Date.parse(p.created_at); if (c && a.c !== c) { a.c = c; setAcct(a); joined(); } }
         if (p.updated_at && a.at && new Date(p.updated_at).getTime() !== new Date(a.at).getTime()) {
           var full = await api({ action: 'load' }, a.token); if (full.save) return pull(a, full);
         }
@@ -232,15 +235,15 @@
         if (mode === 'signup') {
           var s = await collect(), d = await api({ action: 'signup', username: u, password: p, save: s });
           if (!d.token) { go.disabled = false; return err(d.error || 'Something went wrong.'); }
-          setAcct({ u: d.username, token: d.token, at: d.updated_at, h: hash(JSON.stringify(s)), t: Date.now() });
+          setAcct({ u: d.username, token: d.token, at: d.updated_at, h: hash(JSON.stringify(s)), t: Date.now(), c: Date.parse(d.created_at || '') || Date.now() }); joined();
           render(); modal.classList.remove('open');
           if (window.JGL && JGL.confetti) JGL.confetti();
           toast('🎉', 'Account created!', 'Your progress is now backed up as ' + d.username);
         } else {
           var l = await api({ action: 'login', username: u, password: p });
           if (!l.token) { go.disabled = false; return err(l.error || 'Something went wrong.'); }
-          var acc = { u: l.username, token: l.token, at: l.updated_at, h: null };
-          setAcct(acc);
+          var acc = { u: l.username, token: l.token, at: l.updated_at, h: null, c: Date.parse(l.created_at || '') || undefined };
+          setAcct(acc); joined();
           if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); }
           else { render(); modal.classList.remove('open'); push({ force: true }); toast('👤', 'Logged in as ' + l.username, ''); }
         }

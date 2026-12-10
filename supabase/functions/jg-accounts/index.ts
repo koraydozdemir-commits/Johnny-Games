@@ -218,29 +218,29 @@ Deno.serve(async (req) => {
         const salt = hex(rand(16));
         const { data, error } = await db.from("jg_accounts")
           .insert({ username, salt, pass_hash: await hashPassword(password, salt), save })
-          .select("id,updated_at").single();
+          .select("id,updated_at,created_at").single();
         if (error) {
           if (error.code === "23505") return reply({ error: "That username is taken." }, 409);
           throw error;
         }
-        return reply({ token: await newSession(data.id), username, save, updated_at: data.updated_at });
+        return reply({ token: await newSession(data.id), username, save, updated_at: data.updated_at, created_at: data.created_at });
       }
-      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at").eq("username", username).maybeSingle();
+      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at").eq("username", username).maybeSingle();
       const check = await hashPassword(password, acc?.salt || "00".repeat(16));
       if (!acc || !sameText(check, acc.pass_hash)) return reply({ error: "Wrong username or password." }, 401);
-      return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at });
+      return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at, created_at: acc.created_at });
     }
 
     const me = await accountFromToken(req);
     if (!me) return reply({ error: "Signed out. Please log in again." }, 401);
 
     if (action === "peek") {
-      const { data, error } = await db.from("jg_accounts").select("username,updated_at").eq("id", me.id).single();
+      const { data, error } = await db.from("jg_accounts").select("username,updated_at,created_at").eq("id", me.id).single();
       if (error) throw error;
       return reply(data);
     }
     if (action === "load") {
-      const { data, error } = await db.from("jg_accounts").select("username,save,updated_at").eq("id", me.id).single();
+      const { data, error } = await db.from("jg_accounts").select("username,save,updated_at,created_at").eq("id", me.id).single();
       if (error) throw error;
       return reply(data);
     }

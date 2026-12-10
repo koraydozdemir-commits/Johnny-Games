@@ -342,7 +342,7 @@
     var t = trying && BY[trying], bar = '', tb = trying && BUND[trying];
     if (tb) { var tp = bundlePrice(tb); bar = '<span>Trying on <b>' + tb[1] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + tp.price.toLocaleString() + '</button>'; t = tb; }
     if (tb) {} else if (t && t[6]) bar = '<span>Comes free with the <b>' + TN[t[6]] + '</b> theme</span><button class="ghost" data-do="cancel">Take off</button>' + (t[6] === 'surv' ? '' : '<button data-do="theme">See theme</button>');
-    else if (t && t[3] === -2) bar = '<span>Free from the <b>12 Days of Johnny</b></span><button class="ghost" data-do="cancel">Take off</button>' + (window.JGXmas ? '<button data-do="xmas">🎁 Open calendar</button>' : '');
+    else if (t && t[3] === -2) bar = '<span>Free from the <b>12 Days of Johnny</b></span><button class="ghost" data-do="cancel">Take off</button>' + (window.JGXmas && JGXmas.calendar() ? '<button data-do="xmas">🎁 Open calendar</button>' : '');
     else if (t) bar = '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>';
     h += '<div class="buybar' + (t ? ' show' : '') + '">' + bar + '</div>';
     var side = V.side, sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
