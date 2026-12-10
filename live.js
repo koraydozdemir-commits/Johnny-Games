@@ -52,7 +52,7 @@
 #jgl-modal li .i{font-size:24px;width:30px;text-align:center}
 #jgl-modal li small{display:block;color:#aaa6bd}
 #jgl-modal .x{float:right;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
-#jgl-modal .tabs{display:flex;gap:6px;margin:0 0 12px}
+#jgl-modal .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}#jgl-modal .tabs button{min-width:max-content;padding:0 10px}#jgl-time .pt-total{margin:4px 0 12px;color:#cfcbe0}#jgl-time .pt-total b{font-size:22px;color:#fff;margin-right:4px}#jgl-time .pt-empty{color:#aaa6bd;margin:8px 0 12px}#jgl-time ul.pt{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}#jgl-time .pt li{position:relative;border-radius:10px;background:#ffffff0a;overflow:hidden}#jgl-time .pt i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffd25a33,#ffd25a14);pointer-events:none}#jgl-time .pt a{position:relative;z-index:1;display:flex;width:100%;box-sizing:border-box;justify-content:space-between;gap:10px;padding:10px 12px;color:#fff;text-decoration:none;font-weight:650}#jgl-time .pt .t{color:#ffd25a;white-space:nowrap}
 #jgl-modal .tabs button{flex:1;height:38px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff08;color:#cfcbe0;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
 #jgl-modal .tabs button.on{background:#ffffff1c;color:#fff;border-color:#ffd25a88}
 #jgl-modal .shop{display:grid;gap:9px}
@@ -118,7 +118,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var jbst = doc.createElement('style'); jbst.textContent = '.jbx{display:inline-block;width:1.43em;height:1em;vertical-align:-.14em;flex:none}'; doc.head.appendChild(jbst);
   }
   var JB = '<svg class="jbx" role="img" aria-label="Johnny Bucks"><use href="#jg-bucks"/></svg>';
-  window.JGL = { toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
+  window.JGL = { adminGrant: function (g) { return adminGrant(g); }, themes: function () { return THEMES.map(function (t) { return { id: t[0], name: t[1] }; }); }, toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
     spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, earn: function (n, why) { coins(n, why); }, openShop: function (t) { openModal(t || 'shop'); }, award: function (id) { award(id); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
   // ---------- coins + achievements ----------
   var ACH = [
@@ -193,7 +193,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
       '<div class="stats"><div><b>' + JB + ' ' + S.coins.toLocaleString() + '</b>Johnny Bucks</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' + (window.JGXmas && JGXmas.calendar() ? '<button data-tab="xmas">🎁 12 Days</button>' : '') +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button><button data-tab="time" class="' + (tab === 'time' ? 'on' : '') + '">⏱ Playtime</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' + (window.JGXmas && JGXmas.calendar() ? '<button data-tab="xmas">🎁 12 Days</button>' : '') +
       (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
@@ -218,6 +218,9 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small>' + (gi ? '<small class="gift">🎁 ' + (own || (t[0] === 'surv' && S.survivor) ? 'Unlocked' : 'Free') + ' avatar item: <b>' + gi.name + '</b></small>' : '') + '</div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
         }).join('') + '</div>';
+    } else if (tab === 'time') {
+      html += '<div id="jgl-time"><p class="pt-empty">Loading your playtime…</p></div>';
+      setTimeout(fillPlaytime, 0);
     } else if (tab === 'rewards' && window.JGRewards) {
       html += JGRewards.html();
     } else if (tab === 'admin' && isAdmin()) {
@@ -227,7 +230,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<section><h3>' + JB + ' Give myself Johnny Bucks</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
         '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
-        '<small>Players see their ID in the theme shop. Gifts arrive within a minute while they have Johnny Games open (or next time they visit, up to 7 days). ALL sends to everyone.</small></section>' +
+        '<small>Players see their ID in the theme shop. Gifts arrive within a minute while they have Johnny Games open (or next time they visit, up to 7 days). ALL only goes to players who already have an account when you send it. To give a theme, open the Players panel and pick a player.</small></section>' +
         '<section><h3>☢️ Doomsday on this device</h3><div class="row">' + (function () { var off = false; try { off = localStorage.getItem('jg_event_off') === '1'; } catch (e) {} return off ? '<button data-act="eventon" data-id="x" class="off">OFF here: turn Doomsday back on</button>' : '<button data-act="eventoff" data-id="x">ON here: turn Doomsday off</button>'; })() + '</div>' +
         '<small>Only changes this browser. Everyone else still gets the Doomsday theme and clock.</small></section>' +
         '<section><h3>🎨 Shop themes during events</h3><div class="row"><button data-act="admevents" data-id="x" class="' + (tev ? '' : 'off') + '">' + (tev ? '✓ ON: players\' own themes beat the event' : 'OFF: the event theme takes over') + '</button></div>' +
@@ -300,6 +303,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var previewT = 0;
   function shopAction(id, act) {
+    if (act === 'ptacct') { var mm = doc.getElementById('jgl-modal'); if (mm) mm.classList.remove('open'); JGAccount.open(); return; }
     if (act === 'eventoff' || act === 'eventon') {
       try {
         if (act === 'eventoff') localStorage.setItem('jg_event_off', '1'); else localStorage.removeItem('jg_event_off');
@@ -355,6 +359,40 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       return fetch(ADS, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pw }, body: JSON.stringify(d) });
     }).then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? 'Admin session expired. Sign in again.' : 'The server rejected the save.'); });
   }
+  // gifts older than a week are dropped; a theme given to one account is kept for 90 days so they get it next time they log in
+  var KEEP = 7 * 864e5, KEEP_USER = 90 * 864e5;
+  function prune(j) {
+    var g = j.grants || {}, now = Date.now();
+    Object.keys(g).forEach(function (k) { var x = g[k]; if (!x || x.t < now - (x.user ? KEEP_USER : KEEP)) delete g[k]; });
+    j.grants = g;
+  }
+  function adminGrant(gr) {
+    var gid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return adminSave(function (j) { prune(j); gr.t = Date.now(); j.grants[gid] = gr; });
+  }
+  // this device's account: when it was made (0 = no account / not known yet) and its username
+  function acct() { try { return JSON.parse(localStorage.getItem('jg_account') || 'null') || {}; } catch (e) { return {}; } }
+  function joinedAt() { var a = acct(); return a.token && a.c ? +a.c : 0; }
+  // ---------- your playtime (recorded by the accounts server while you play, so it follows you across devices) ----------
+  function hm(s) { s = +s || 0; if (s < 60) return s ? '<1m' : '0m'; var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? h + 'h ' + m + 'm' : m + 'm'; }
+  function fillPlaytime() {
+    var box = doc.getElementById('jgl-time'); if (!box) return;
+    var esc2 = function (x) { return String(x).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    if (!window.JGAccount || !JGAccount.playtime || !acct().token) {
+      box.innerHTML = '<p class="pt-empty">Make a free account (or log in) and Johnny Games will keep track of how long you play each game, on every device.</p>' + (window.JGAccount ? '<div class="row"><button data-act="ptacct" data-id="x">Sign up / log in</button></div>' : '');
+      return;
+    }
+    JGAccount.playtime().then(function (d) {
+      if (!doc.getElementById('jgl-time')) return;
+      if (!d || d.error) { box.innerHTML = '<p class="pt-empty">' + esc2(d && d.error || 'Could not load your playtime right now.') + '</p>'; return; }
+      var gs = d.games || [], top = gs.length ? gs[0].seconds : 1;
+      box.innerHTML = '<div class="pt-total"><b>' + hm(d.total) + '</b> played in total across ' + gs.length + ' game' + (gs.length === 1 ? '' : 's') + '</div>' +
+        (gs.length ? '<ul class="pt">' + gs.map(function (g) {
+          return '<li><a href="play.html?g=' + encodeURIComponent(g.game) + '"><span class="n">' + esc2(g.game) + '</span><span class="t">' + hm(g.seconds) + '</span></a><i style="width:' + Math.max(3, Math.round(g.seconds / top * 100)) + '%"></i></li>';
+        }).join('') + '</ul>' : '<p class="pt-empty">No playtime yet. Play any game while logged in and it shows up here.</p>') +
+        '<small style="opacity:.65">Counted while a game is open and you\'re logged in. Updates every 30 seconds.</small>';
+    }).catch(function () { var b = doc.getElementById('jgl-time'); if (b) b.innerHTML = '<p class="pt-empty">Could not reach the Johnny Games server.</p>'; });
+  }
   function admMsg(t, bad) { var m = doc.getElementById('jga-msg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
   function adminAction(act) {
     if (!isAdmin()) return toast('🛡️', 'Admin only', 'Sign in with the Admin button first');
@@ -372,11 +410,9 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       admMsg('Sending…');
       var gid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       adminSave(function (j) {
-        var g = j.grants || {}, cut = Date.now() - 7 * 864e5;
-        Object.keys(g).forEach(function (k) { if (!g[k] || g[k].t < cut) delete g[k]; });
-        g[gid] = { to: to, amount: amt, note: note, t: Date.now() }; j.grants = g;
+        prune(j); j.grants[gid] = { to: to, amount: amt, note: note, t: Date.now() };
       }).then(function () {
-        if (to === 'ALL' || to === playerId()) S.claimed[gid] = 1, coins(amt, 'Admin gift' + (note ? ': ' + note : ''));
+        if (to === playerId() || (to === 'ALL' && joinedAt())) S.claimed[gid] = 1, coins(amt, 'Admin gift' + (note ? ': ' + note : ''));
         admMsg('🎁 Sent ' + amt.toLocaleString() + ' coins to ' + (to === 'ALL' ? 'everyone' : to) + '.');
       }).catch(function (e) { admMsg(e.message, true); });
       return;
@@ -402,9 +438,24 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     fetch(ADS, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d) return; var j = d.jg || {};
       setCfgFlag(!!j.themesEvents);
-      var g = j.grants || {}, me = playerId(), cut = Date.now() - 7 * 864e5;
+      var g = j.grants || {}, me = playerId(), now = Date.now(), joined = joinedAt(), a = acct(), user = a.token && a.u ? String(a.u).toLowerCase() : '';
       Object.keys(g).sort().forEach(function (k) {
-        var x = g[k]; if (!x || S.claimed[k] || x.t < cut || (x.to !== 'ALL' && x.to !== me)) return;
+        var x = g[k]; if (!x || S.claimed[k]) return;
+        if (x.user) {
+          // a theme given to one account from the Players panel
+          if (!user || String(x.user).toLowerCase() !== user || x.t < now - KEEP_USER) return;
+          S.claimed[k] = 1;
+          var th = THEMES.filter(function (t) { return t[0] === x.theme; })[0];
+          if (th && !S.owned[th[0]]) { S.owned[th[0]] = 1; save(); toast('🎨', 'New theme: ' + th[1], '🎁 A gift from the admin' + (x.note ? ': ' + String(x.note).replace(/[<>&]/g, '') : '') + '. Equip it in the theme shop!'); confetti(); }
+          else save();
+          return;
+        }
+        if (x.t < now - KEEP) return;
+        if (x.to === 'ALL') {
+          // only players who already had an account when the gift was sent; wait (don't mark it) until this device knows when its account was made
+          if (!joined) return;
+          if (joined > x.t) { S.claimed[k] = 1; save(); return; }
+        } else if (x.to !== me) return;
         var n = Math.min(100000, Math.max(0, Math.floor(+x.amount) || 0)); S.claimed[k] = 1; save();
         if (n) { coins(n, '🎁 Gift from the admin' + (x.note ? ': ' + String(x.note).replace(/[<>&]/g, '') : '')); confetti(); }
       });
@@ -502,6 +553,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     });
     loadStats(); setInterval(loadStats, 60000);
     loadCfg(); setInterval(loadCfg, 60000);
+    doc.addEventListener('jg-account', function () { setTimeout(loadCfg, 1500); });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 })();

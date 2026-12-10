@@ -78,12 +78,21 @@
       '<div class="stat"><b>' + num(u.themes) + '</b><small>Themes owned</small></div><div class="stat"><b>' + num(u.achievements) + '</b><small>Achievements</small></div>' +
       '<div class="stat"><b>' + (u.friends || 0) + '</b><small>Friends</small></div><div class="stat"><b>' + (u.reports || 0) + '</b><small>Times reported</small></div></div>' +
       '<small style="opacity:.6">Johnny Bucks and stats are from their last cloud save (' + ago(u.last_save) + ').</small>' +
+      themeForm(u) +
       '<h4>Most played</h4><ul class="games">' + games + '</ul>' +
       (b ? '<div class="banf"><b>Banned ' + (b.until ? 'until ' + new Date(b.until).toLocaleString() : 'permanently') + '</b><span>Reason: ' + esc(b.reason || 'none given') + '</span><small style="opacity:.7">Banned ' + ago(b.at) + '</small><div class="r"><button class="b ok" data-unban>Unban ' + esc(u.username) + '</button></div></div>'
         : '<div class="banf"><b>Ban this player</b><div class="r"><input id="jgap-reason" maxlength="300" placeholder="Reason (they will see this)"></div>' +
           '<div class="r"><select id="jgap-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Permanent</option></select>' +
           '<button class="b" data-ban>Ban ' + esc(u.username) + '</button></div><small style="opacity:.7">They are signed out everywhere straight away and can\'t log in until the ban ends.</small></div>') +
       '<div id="jgap-msg" style="margin-top:10px"></div></div>';
+  }
+  function themeForm(u) {
+    var L = window.JGL, list = L && L.themes ? L.themes().filter(function (t) { return t.id !== 'classic' && t.id !== 'xmas'; }) : [];
+    if (!list.length || !L.adminGrant) return '';
+    return '<div class="banf" style="margin:6px 0 14px;background:#18233a"><b>🎨 Give a theme</b><div class="r"><select id="jgap-theme">' +
+      list.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join('') + '</select>' +
+      '<input id="jgap-tnote" maxlength="60" placeholder="Message (optional)"><button class="b ok" data-theme>Give to ' + esc(u.username) + '</button></div>' +
+      '<small style="opacity:.7">Added to their account the next time they have Johnny Games open while logged in (within a minute if they\'re on now). Waits up to 90 days.</small><div id="jgap-tmsg"></div></div>';
   }
   function render(note) {
     if (!root) return;
@@ -112,6 +121,15 @@
     if (t.closest('[data-back]')) { sel = null; return render(); }
     var tr = t.closest('tr[data-u]'); if (tr) { sel = tr.getAttribute('data-u'); render(); root.querySelector('.det').scrollTop = 0; return; }
     var name = sel; if (!name) return;
+    var gb = t.closest('[data-theme]');
+    if (gb) {
+      var sl = doc.getElementById('jgap-theme'), th = sl.value, tn = sl.options[sl.selectedIndex].text, note = (doc.getElementById('jgap-tnote').value || '').trim().slice(0, 60);
+      var tm = function (x, bad) { var m = doc.getElementById('jgap-tmsg'); if (m) { m.textContent = x; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } };
+      gb.disabled = true; tm('Sending…');
+      window.JGL.adminGrant({ user: name, theme: th, note: note }).then(function () { gb.disabled = false; tm('🎁 ' + tn + ' is on its way to ' + name + '.'); })
+        .catch(function (er) { gb.disabled = false; tm(er.message || 'Could not send.', true); });
+      return;
+    }
     var btn = t.closest('[data-ban],[data-unban]'); if (!btn) return;
     if (btn.hasAttribute('data-ban')) {
       var reason = (doc.getElementById('jgap-reason').value || '').trim(), days = +doc.getElementById('jgap-days').value;

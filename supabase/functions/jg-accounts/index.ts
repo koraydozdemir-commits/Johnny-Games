@@ -339,6 +339,14 @@ Deno.serve(async (req) => {
       if (error) throw error;
       return reply(data);
     }
+    if (action === "my_playtime") {
+      const [{ data: acc }, { data: pt, error }] = await Promise.all([
+        db.from("jg_accounts").select("play_seconds").eq("id", me.id).single(),
+        db.from("jg_playtime").select("game,seconds,last_played").eq("account_id", me.id).order("seconds", { ascending: false }).limit(300),
+      ]);
+      if (error) throw error;
+      return reply({ total: Number(acc?.play_seconds) || 0, games: (pt || []).map((r) => ({ game: r.game, seconds: Number(r.seconds), last_played: r.last_played })) });
+    }
     if (action === "load") {
       const { data, error } = await db.from("jg_accounts").select("username,save,updated_at,created_at").eq("id", me.id).single();
       if (error) throw error;

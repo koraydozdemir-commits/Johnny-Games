@@ -303,7 +303,9 @@
     } else if (acct()) setTimeout(function () { push(); }, 20000);
     setInterval(function () { push(); }, isPlay ? 60000 : 45000);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') push(); });
-    window.JGAccount = { open: open, sync: function () { return push({ force: true, loud: true }); } };
+    window.JGAccount = { open: open, sync: function () { return push({ force: true, loud: true }); },
+      // this account's server-recorded playtime: { total, games: [{ game, seconds, last_played }] }
+      playtime: function () { var a = acct(); if (!a || !a.token) return Promise.resolve(null); return api({ action: 'my_playtime' }, a.token); } };
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
   if (document.body) checkBan(); else document.addEventListener('DOMContentLoaded', function () { checkBan(); });
