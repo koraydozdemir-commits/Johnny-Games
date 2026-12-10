@@ -20,8 +20,10 @@ const WEAPONS = [
 ];
 const STREAKS = { 3: 'rockets', 5: 'minigun', 7: 'tank' };
 const ROCKETS = 3, MINIGUN_MS = 25000, TANK_MS = 25000, TANK_ARMOUR = 0.35;
+const KART_HP = 200, KART_BACK_MS = 12000, W_KBOOM = 9; // karts can be shot up; a destroyed kart comes back after a while
 const KART_HOMES = [[8, -26, 0], [-8, 26, Math.PI], [26, -8, -Math.PI / 2], [-26, 8, Math.PI / 2]];
 const SPAWNS = [[23, 23], [-23, 23], [23, -23], [-23, -23], [26, 3], [-26, -3], [3, -26], [-3, 26], [12, 12], [-12, -12], [12, -12], [-12, 12]];
+const TSPAWNS = [SPAWNS.filter((s) => s[1] < 0), SPAWNS.filter((s) => s[1] > 0)]; // team deathmatch: red on -z, blue on +z
 const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -48,27 +50,29 @@ function cleanWear(w) {
 export class Room {
   constructor(state, env) {
     this.state = state; this.env = env || {}; this.players = new Map(); this.nextId = 1; this.timer = null;
-    this.rid = ''; this.cfg = { name: '', host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS };
+    this.rid = ''; this.cfg = { name: '', host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS, mode: 'ffa' }; this.ts = [0, 0];
     this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.restartAt = 0; this.reportAt = 0; this.reported = '';
     this.resetKarts();
   }
   // set the room up when its first player arrives (an empty room forgets its old settings)
   configure(rid, q) {
     this.rid = rid;
-    const pubN = /^pub(\d+)$/.exec(rid);
-    if (pubN) { this.cfg = { name: 'Johnny Arena ' + pubN[1], host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS }; return false; }
+    const pubN = /^pub(\d+)$/.exec(rid), tdmN = /^tdm(\d+)$/.exec(rid);
+    if (pubN) { this.cfg = { name: 'Johnny Arena ' + pubN[1], host: '', pub: true, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS, mode: 'ffa' }; return false; }
+    if (tdmN) { this.cfg = { name: 'Team Arena ' + tdmN[1], host: '', pub: true, max: MAX_PLAYERS, goal: 30, time: MATCH_MS, mode: 'tdm' }; return false; }
     const code = rid.startsWith('r-') ? rid.slice(2).toUpperCase() : '';
     if (q && q.get('create') === '1') {
       this.cfg = { name: cleanTitle(q.get('name')) || 'Room ' + code, host: '', pub: q.get('pub') !== '0',
         max: pick(q.get('max'), [2, 4, 6, 8], MAX_PLAYERS), goal: pick(q.get('goal'), [10, 20, 30, 50], KILLS_TO_WIN),
-        time: pick(q.get('time'), [3, 5, 10], 5) * 60000 };
+        time: pick(q.get('time'), [3, 5, 10], 5) * 60000, mode: q.get('mode') === 'tdm' ? 'tdm' : 'ffa' };
       return true;
     }
     // joined by code with nobody inside yet: a private room with the default rules
-    this.cfg = { name: 'Room ' + code, host: '', pub: false, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS };
+    this.cfg = { name: 'Room ' + code, host: '', pub: false, max: MAX_PLAYERS, goal: KILLS_TO_WIN, time: MATCH_MS, mode: 'ffa' };
     return false;
   }
-  roomInfo() { const c = this.cfg; return { id: this.rid, code: this.rid.startsWith('r-') ? this.rid.slice(2).toUpperCase() : '', name: c.name, host: c.host, pub: c.pub, max: c.max, goal: c.goal, time: c.time }; }
+  roomInfo() { const c = this.cfg; return { id: this.rid, code: this.rid.startsWith('r-') ? this.rid.slice(2).toUpperCase() : '', name: c.name, host: c.host, pub: c.pub, max: c.max, goal: c.goal, time: c.time, mode: c.mode }; }
+  get tdm() { return this.cfg.mode === 'tdm'; }
   // tell the lobby how this room is doing, so the server browser can list it
   report(force) {
     const L = this.env.LOBBY; if (!L || !this.rid) return;
@@ -83,9 +87,29 @@ export class Room {
       if (r && r.catch) r.catch(() => {});
     } catch (e) {}
   }
-  resetKarts() { this.karts = KART_HOMES.map((h, i) => ({ id: i, x: h[0], z: h[1], yaw: h[2], d: 0 })); }
+  resetKarts() { this.karts = KART_HOMES.map((h, i) => ({ id: i, x: h[0], z: h[1], yaw: h[2], d: 0, hp: KART_HP, dead: false, back: 0 })); }
+  kartPos(k) { const d = k.d && this.players.get(k.d); return d ? [d.pos[0], d.pos[2]] : [k.x, k.z]; }
+  // damage a kart; at zero it explodes, taking the driver and anyone close with it
+  kartDamage(k, dmg, by, now, wi) {
+    if (!k || k.dead || this.over) return;
+    const driver = k.d ? this.players.get(k.d) : null;
+    if (driver && (driver === by || now < driver.prot || (this.tdm && driver.team === by.team))) return;
+    k.hp = Math.max(0, k.hp - dmg);
+    this.all({ t: 'khp', v: k.id, hp: Math.round(k.hp), by: by.id });
+    if (k.hp > 0) return;
+    const [x, z] = this.kartPos(k);
+    k.dead = true; k.back = now + KART_BACK_MS; k.x = x; k.z = z; k.d = 0;
+    if (driver) driver.veh = null;
+    this.all({ t: 'kboom', v: k.id, by: by.id, x: r2(x), z: r2(z) });
+    if (driver && driver.alive) this.damage(driver, 999, by, false, now, W_KBOOM);
+    for (const t of this.players.values()) {
+      if (t === driver || !t.alive || !t.ready || now < t.prot) continue;
+      const d = Math.hypot(t.pos[0] - x, t.pos[2] - z); if (d > 3.5) continue;
+      this.damage(t, 60 * (1 - 0.7 * d / 3.5), t === by ? t : by, false, now, W_KBOOM);
+    }
+  }
   vehicles() {
-    const now = Date.now(), out = this.karts.map((k) => ({ v: k.id, type: 'kart', x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw), d: k.d }));
+    const now = Date.now(), out = this.karts.map((k) => ({ v: k.id, type: 'kart', x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw), d: k.d, hp: Math.round(k.hp), dead: k.dead }));
     for (const p of this.players.values()) if (p.veh && p.veh.kind === 'tank') out.push({ v: 't' + p.id, type: 'tank', d: p.id, left: Math.max(0, p.veh.until - now) });
     return out;
   }
@@ -113,7 +137,7 @@ export class Room {
   }
   send(p, m) { try { p.ws.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch (e) {} }
   all(m, except) { const s = JSON.stringify(m); for (const p of this.players.values()) if (p.ready && p !== except) this.send(p, s); }
-  pub(p) { return { id: p.id, name: p.name, wear: p.wear, hp: p.hp, alive: p.alive, kills: p.kills, deaths: p.deaths, heads: p.heads, pos: p.pos, yaw: p.yaw, w: p.w }; }
+  pub(p) { return { id: p.id, name: p.name, wear: p.wear, hp: p.hp, alive: p.alive, kills: p.kills, deaths: p.deaths, heads: p.heads, pos: p.pos, yaw: p.yaw, w: p.w, team: p.team }; }
   leave(p) {
     if (!this.players.has(p.id)) return;
     this.dropVehicle(p);
@@ -141,10 +165,15 @@ export class Room {
       p.name = cleanName(m.name); p.wear = cleanWear(m.wear); p.ready = true;
       const taken = new Set([...this.players.values()].filter((o) => o !== p && o.ready).map((o) => o.name.toLowerCase()));
       if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name.slice(0, 15) + ' ' + i).toLowerCase())) i++; p.name = p.name.slice(0, 15) + ' ' + i; }
-      if (!this.cfg.host && !/^pub\d+$/.test(this.rid)) this.cfg.host = p.name;
+      if (!this.cfg.host && !/^(pub|tdm)\d+$/.test(this.rid)) this.cfg.host = p.name;
+      if (this.tdm) {
+        // join the smaller team (a coin flip when they're even)
+        const n = [0, 0]; for (const o of this.players.values()) if (o !== p && o.ready && o.team != null) n[o.team]++;
+        p.team = n[0] === n[1] ? (Math.random() < 0.5 ? 0 : 1) : n[0] < n[1] ? 0 : 1;
+      } else p.team = null;
       this.send(p, { t: 'welcome', id: p.id, name: p.name, players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
         left: Math.max(0, this.matchEnd - now), over: this.over, killsToWin: this.cfg.goal, max: this.cfg.max, veh: this.vehicles(),
-        room: this.roomInfo(), created: p.created });
+        room: this.roomInfo(), created: p.created, team: p.team, ts: this.ts });
       this.all({ t: 'join', p: this.pub(p) }, p);
       this.report(true);
       if (!this.over) this.spawn(p);
@@ -161,7 +190,7 @@ export class Room {
     if (m.t === 'x') return this.onBoom(p, m, now);
     if (m.t === 'enter') {
       const k = this.karts[Math.round(num(m.v, -1, 99))];
-      if (!k || k.d || !p.alive || p.veh || this.over) return;
+      if (!k || k.d || k.dead || !p.alive || p.veh || this.over) return;
       if (Math.hypot(p.pos[0] - k.x, p.pos[2] - k.z) > 5) return;
       k.d = p.id; p.veh = { kind: 'kart', k: k.id }; p.vy = k.yaw;
       this.all({ t: 'veh', v: k.id, d: p.id, x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw) });
@@ -195,7 +224,7 @@ export class Room {
     if (W.ram) {
       // ramming someone with a kart: the target has to be right next to the driver
       const t = this.players.get(Math.round(num(m.h && m.h[0] && m.h[0].id, 0, 1e6)));
-      if (!t || t === p || !t.alive || now < t.prot) return;
+      if (!t || t === p || !t.alive || now < t.prot || (this.tdm && t.team === p.team)) return;
       if (Math.hypot(t.pos[0] - p.pos[0], t.pos[2] - p.pos[2]) > 4.5 || Math.hypot(p.vel[0], p.vel[1]) < 6) return;
       this.damage(t, W.dmg, p, false, now, wi);
       return;
@@ -212,6 +241,17 @@ export class Room {
     let pelletsLeft = W.pellets;
     const dealt = new Map();
     for (const h of m.h.slice(0, 9)) {
+      if (h && h.k != null) {
+        // pellets that hit a kart
+        const k = this.karts[Math.round(num(h.k, -1, 99))], n = Math.min(pelletsLeft, Math.max(1, Math.round(num(h.n, 1, 9))));
+        if (!k || k.dead || n <= 0) continue;
+        pelletsLeft -= n;
+        const [kx, kz] = this.kartPos(k), d = Math.hypot(kx - p.pos[0], kz - p.pos[2]);
+        if (d > W.range + 6) continue;
+        let dmg = W.dmg * n; if (W.falloff) dmg *= Math.max(0.25, Math.min(1, 1.25 - d / 22));
+        this.kartDamage(k, dmg, p, now, wi);
+        continue;
+      }
       const t = this.players.get(Math.round(num(h && h.id, 0, 1e6)));
       const n = Math.min(pelletsLeft, Math.max(1, Math.round(num(h && h.n, 1, 9))));
       if (!t || t === p || !t.alive || !t.ready || now < t.prot || n <= 0) continue;
@@ -234,6 +274,11 @@ export class Room {
     const x = num(m.p[0], -40, 40), y = num(m.p[1], -2, 25), z = num(m.p[2], -40, 40);
     if (Math.hypot(x - p.pos[0], z - p.pos[2]) > 170) return;
     this.all({ t: 'boom', id: p.id, w: wi, p: [r2(x), r2(y), r2(z)] }, p);
+    for (const k of this.karts) {
+      if (k.dead) continue;
+      const [kx, kz] = this.kartPos(k), d = Math.hypot(kx - x, 0.6 - y, kz - z);
+      if (d < W.radius + 1) this.kartDamage(k, W.dmg * 1.3 * (1 - 0.7 * Math.min(1, d / W.radius)), p, now, wi);
+    }
     for (const t of this.players.values()) {
       if (t === p || !t.alive || !t.ready || now < t.prot) continue;
       const d = Math.hypot(t.pos[0] - x, t.pos[1] + 0.9 - y, t.pos[2] - z);
@@ -243,6 +288,7 @@ export class Room {
   }
   damage(t, dmg, by, head, now, wi) {
     if (!t.alive || this.over) return;
+    if (this.tdm && by !== t && by.team === t.team) return; // no friendly fire
     if (t.veh && t.veh.kind === 'tank') dmg *= TANK_ARMOUR;
     t.hp = Math.max(0, t.hp - dmg);
     this.all({ t: 'hit', by: by.id, to: t.id, dmg: Math.round(dmg), hp: Math.round(t.hp), head: !!head, w: wi });
@@ -250,9 +296,10 @@ export class Room {
     t.alive = false; t.deaths++; t.respawnAt = now + RESPAWN_MS;
     t.streak = 0; t.rockets = 0; t.minigunUntil = 0; t.tankReady = false;
     this.dropVehicle(t);
-    by.kills++; if (head) by.heads++;
-    by.streak++;
-    this.all({ t: 'kill', by: by.id, to: t.id, head: !!head, k: by.kills, w: wi, s: by.streak });
+    const self = by === t;
+    if (!self) { by.kills++; if (head) by.heads++; by.streak++; if (this.tdm) this.ts[by.team]++; }
+    this.all({ t: 'kill', by: self ? 0 : by.id, to: t.id, head: !!head, k: by.kills, w: wi, s: by.streak, ts: this.tdm ? this.ts : undefined });
+    if (self) return;
     const reward = STREAKS[by.streak];
     if (reward) {
       if (reward === 'rockets') by.rockets = ROCKETS;
@@ -260,13 +307,14 @@ export class Room {
       else by.tankReady = true;
       this.all({ t: 'ks', id: by.id, kind: reward });
     }
-    if (by.kills >= this.cfg.goal) this.endMatch(now);
+    if (this.tdm ? this.ts[by.team] >= this.cfg.goal : by.kills >= this.cfg.goal) this.endMatch(now);
   }
   spawn(p) {
-    let best = SPAWNS[0], bs = -1;
-    for (const sp of SPAWNS) {
+    const list = this.tdm ? TSPAWNS[p.team || 0] : SPAWNS;
+    let best = list[0], bs = -1;
+    for (const sp of list) {
       let m = 1e9;
-      for (const o of this.players.values()) if (o !== p && o.alive) m = Math.min(m, Math.hypot(o.pos[0] - sp[0], o.pos[2] - sp[1]));
+      for (const o of this.players.values()) if (o !== p && o.alive && !(this.tdm && o.team === p.team)) m = Math.min(m, Math.hypot(o.pos[0] - sp[0], o.pos[2] - sp[1]));
       m += Math.random() * 6;
       if (m > bs) { bs = m; best = sp; }
     }
@@ -278,18 +326,22 @@ export class Room {
     this.over = true; this.restartAt = now + BREAK_MS;
     for (const p of this.players.values()) this.dropVehicle(p);
     const board = [...this.players.values()].filter((p) => p.ready).map((p) => [p.id, p.kills, p.deaths, p.heads]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
-    this.all({ t: 'end', board, next: BREAK_MS });
+    this.all({ t: 'end', board, next: BREAK_MS, ts: this.tdm ? this.ts : undefined, win: this.tdm ? (this.ts[0] === this.ts[1] ? -1 : this.ts[1] > this.ts[0] ? 1 : 0) : undefined });
     this.report(true);
   }
   tick() {
     const now = Date.now();
     if (!this.over && now >= this.matchEnd) this.endMatch(now);
     if (this.over && now >= this.restartAt) {
-      this.over = false; this.matchEnd = now + this.cfg.time; this.resetKarts();
+      this.over = false; this.matchEnd = now + this.cfg.time; this.resetKarts(); this.ts = [0, 0];
       for (const p of this.players.values()) { p.kills = p.deaths = p.heads = 0; p.alive = false; p.streak = 0; p.rockets = 0; p.minigunUntil = 0; p.tankReady = false; p.veh = null; p.booms = 0; }
       this.all({ t: 'start', left: this.cfg.time, veh: this.vehicles() });
       this.report(true);
       for (const p of this.players.values()) if (p.ready) this.spawn(p);
+    }
+    for (const k of this.karts) if (k.dead && now >= k.back) {
+      const h = KART_HOMES[k.id]; k.dead = false; k.hp = KART_HP; k.d = 0; k.x = h[0]; k.z = h[1]; k.yaw = h[2];
+      this.all({ t: 'veh', v: k.id, d: 0, x: k.x, z: k.z, yaw: r2(k.yaw), hp: KART_HP, back: 1 });
     }
     const ps = [];
     for (const p of this.players.values()) {
@@ -318,7 +370,7 @@ export class Lobby {
     const list = [];
     for (const [id, r] of this.rooms) {
       if (now - r.at > 16000) { this.rooms.delete(id); continue; }
-      list.push({ id: r.id, code: r.code, name: r.name, host: r.host, n: r.n, max: r.max, goal: r.goal, time: r.time, over: !!r.over, left: Math.max(0, r.left - (now - r.at)) });
+      list.push({ id: r.id, code: r.code, name: r.name, host: r.host, n: r.n, max: r.max, goal: r.goal, time: r.time, mode: r.mode || 'ffa', over: !!r.over, left: Math.max(0, r.left - (now - r.at)) });
     }
     list.sort((a, b) => (b.n < b.max) - (a.n < a.max) || b.n - a.n || a.name.localeCompare(b.name));
     return new Response(JSON.stringify({ rooms: list.slice(0, 60) }), { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });

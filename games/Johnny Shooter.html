@@ -188,8 +188,6 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
 <div id="tc">
   <div id="tz"></div>
   <div id="stk"><div id="knob"></div></div>
-  <button class="tb" id="fire2" aria-label="Fire">FIRE</button>
-  <button class="tb" id="fire" aria-label="Fire">FIRE</button>
   <button class="tb" id="jump" aria-label="Jump">JUMP</button>
   <button class="tb" id="reload" aria-label="Reload">↻</button>
   <button class="tb" id="ads" aria-label="Aim">AIM</button>
@@ -209,12 +207,12 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
       <button class="big" id="play">▶ PLAY</button>
       <div class="btns" id="pauseBtns" style="display:none"><button class="pri" id="resume">Resume</button><button id="quit">Quit match</button></div>
       <div class="row np">Mode<div class="seg" id="oMode"></div></div>
+      <div class="row np">Game<div class="seg" id="oGame"></div></div>
       <div class="row np" id="botRow">Bots<div class="seg" id="oBots"></div></div>
       <div class="row np" id="diffRow">Difficulty<div class="seg" id="oDiff"></div></div>
       <div class="mini2 np" id="onRow"><button id="oBrowse">🌐 Server browser</button><button id="oCreate">➕ Create room</button></div>
       <div class="row np" id="codeRow">Join with a code<span class="code"><input id="oCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button id="joinCode">Join</button></span></div>
       <div class="row">Look speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
-      <div class="row" id="afRow">Auto-fire on target<button class="sw" id="oAuto" aria-label="Auto-fire"></button></div>
       <div class="stats" id="mStats"></div>
     </div>
   </div>
@@ -233,6 +231,7 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
   <p class="tag">Pick the rules. You'll get a room code to share with friends.</p>
   <div class="cg">
   <div class="row">Room name<input class="ctl" id="cName" maxlength="28" autocomplete="off" spellcheck="false"></div>
+  <div class="row">Game<div class="seg" id="cGame"></div></div>
   <div class="row">Who can join<div class="seg" id="cPub"></div></div>
   <div class="row">Max players<div class="seg" id="cMax"></div></div>
   <div class="row">Kills to win<div class="seg" id="cGoal"></div></div>
@@ -264,11 +263,11 @@ const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const settings = Object.assign({ sens: 1, autofire: TOUCH, bots: 5, diff: 1, mode: 'online', code: '' }, LS.get('jg_shooter_set', {}));
+const settings = Object.assign({ sens: 1, bots: 5, diff: 1, mode: 'online', game: 'ffa', code: '' }, LS.get('jg_shooter_set', {}));
 // online is the default now: switch everyone over once, after that their own choice sticks
 if ((settings.v || 0) < 2) { settings.v = 2; settings.mode = 'online'; LS.set('jg_shooter_set', settings); }
-settings.cr = Object.assign({ name: '', pub: true, max: 8, goal: 20, time: 5 }, settings.cr || {});
-delete settings.room;
+settings.cr = Object.assign({ name: '', pub: true, max: 8, goal: 20, time: 5, game: 'ffa' }, settings.cr || {});
+delete settings.room; delete settings.autofire;
 const saveSettings = () => LS.set('jg_shooter_set', settings);
 const ST = Object.assign({ kills: 0, deaths: 0, heads: 0, wins: 0, matches: 0, best: 0, streak: 0 }, LS.get('jg_shooter_v1', {}));
 const saveStats = () => LS.set('jg_shooter_v1', ST);
@@ -293,7 +292,8 @@ const WEAPONS = [
   { id: 'cannon', name: 'Tank Cannon', icon: '💣', dmg: 120, radius: 5, rate: 0.9, mag: 99, reload: 0, spread: 0.002, move: 0, pellets: 1, range: 160, speed: 55, color: 0xffd45a, recoil: 0.05, sound: 'cannon', explosive: true, hidden: true, noReload: true },
   { id: 'ram', name: 'Hover Kart', icon: '🏎️', dmg: 150, rate: 4, mag: 0, reload: 0, spread: 0, move: 0, pellets: 0, range: 0, color: 0xffffff, recoil: 0, sound: 'blaster', hidden: true, noReload: true }
 ];
-const W_ROCKET = 5, W_MINIGUN = 6, W_CANNON = 7, W_RAM = 8, GUNS = [0, 1, 2, 3, 4];
+const W_ROCKET = 5, W_MINIGUN = 6, W_CANNON = 7, W_RAM = 8, W_KBOOM = 9, GUNS = [0, 1, 2, 3, 4];
+const KART_HP = 200, KART_BACK = 12; // kart health, and seconds before a destroyed kart comes back
 const STREAK_AT = { 3: 'rockets', 5: 'minigun', 7: 'tank' }, MINIGUN_TIME = 25, TANK_TIME = 25, TANK_ARMOUR = 0.35;
 const STREAK_INFO = { rockets: ['🚀', 'Rocket Launcher'], minigun: ['🌀', 'Mega Minigun'], tank: ['🛡️', 'Johnny Tank'] };
 const fullAmmo = () => WEAPONS.map((w) => (w.streak || w.hidden ? 0 : w.mag));
@@ -367,6 +367,12 @@ let renderer, scene, cam, vmScene, vmCam, clock = 0;
 const boxes = []; // {min:[x,y,z], max:[x,y,z]}
 const HALF = 30;
 const SPAWNS = [[23, 23], [-23, 23], [23, -23], [-23, -23], [26, 3], [-26, -3], [3, -26], [-3, 26], [12, 12], [-12, -12], [12, -12], [-12, 12]];
+// team deathmatch: red spawns on the -z half, blue on the +z half
+const TEAMS = [{ name: 'Red', c: '#ff4d6d', e: '🔴' }, { name: 'Blue', c: '#35b8ff', e: '🔵' }];
+const TEAM_SPAWNS = [SPAWNS.filter((s) => s[1] < 0), SPAWNS.filter((s) => s[1] > 0)];
+const TDM_GOAL = 30;
+// can a hurt b? (no friendly fire in team deathmatch)
+const foe = (a, b) => !G.tdm || !a || !b || a === b || a.team !== b.team;
 const PACKS = [[7.5, 0], [-7.5, 0], [0, 7.5], [0, -7.5], [27, -27], [-27, 27]];
 
 function canvasTex(size, draw, rep) {
@@ -516,17 +522,28 @@ function worldHit(o, d, maxT) {
   return best;
 }
 const _hm = [0, 0, 0], _hx = [0, 0, 0], _bm = [0, 0, 0], _bx = [0, 0, 0];
+const _ko = [0, 0, 0], _kd = [0, 0, 0], KART_MIN = [-0.78, 0.12, -1.2], KART_MAX = [0.78, 1.15, 1.42];
 function castShot(o, d, range, shooter) {
-  let best = worldHit(o, d, range), hit = null, head = false;
+  let best = worldHit(o, d, range), hit = null, head = false, kart = null;
+  // karts: test the ray in the kart's own (rotated) frame
+  for (const v of G.vehicles) {
+    if (v.dead || (shooter && v.driver && (v.driver === shooter || !foe(shooter, v.driver)))) continue;
+    const c = Math.cos(v.yaw), s = Math.sin(v.yaw), ox = o[0] - v.pos.x, oz = o[2] - v.pos.z;
+    if (ox * ox + oz * oz > (best + 2) * (best + 2)) continue;
+    _ko[0] = ox * c - oz * s; _ko[1] = o[1] - v.pos.y; _ko[2] = ox * s + oz * c;
+    _kd[0] = d[0] * c - d[2] * s; _kd[1] = d[1]; _kd[2] = d[0] * s + d[2] * c;
+    const t = rayBox(_ko, _kd, KART_MIN, KART_MAX, best); if (t >= 0 && t < best) { best = t; kart = v; }
+  }
   for (const a of G.actors) {
-    if (a === shooter || !a.alive) continue;
+    if (a === shooter || !a.alive || (shooter && !foe(shooter, a))) continue;
     const p = a.pos;
     _hm[0] = p.x - 0.27; _hm[1] = p.y + 1.38; _hm[2] = p.z - 0.27; _hx[0] = p.x + 0.27; _hx[1] = p.y + 1.88; _hx[2] = p.z + 0.27;
     _bm[0] = p.x - 0.42; _bm[1] = p.y; _bm[2] = p.z - 0.42; _bx[0] = p.x + 0.42; _bx[1] = p.y + 1.38; _bx[2] = p.z + 0.42;
     let t = rayBox(o, d, _hm, _hx, best); if (t >= 0 && t < best) { best = t; hit = a; head = true; }
     t = rayBox(o, d, _bm, _bx, best); if (t >= 0 && t < best) { best = t; hit = a; head = false; }
   }
-  return { t: best, actor: hit, head };
+  if (hit) kart = null;
+  return { t: best, actor: hit, head, kart };
 }
 function canSee(a, b) {
   const o = [a.pos.x, a.pos.y + EYE, a.pos.z], tx = b.pos.x - o[0], ty = b.pos.y + 1.2 - o[1], tz = b.pos.z - o[2];
@@ -657,10 +674,10 @@ function makeGun(id) {
   g.userData = Object.assign(g.userData || {}, { muzzle, flash: fl, id });
   return g;
 }
-function nameplate(text, friend) {
+function nameplate(text, friend, team) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.font = '900 54px -apple-system,Segoe UI,Arial'; const label = (friend ? '★ ' : '') + text, w = Math.min(500, x.measureText(label).width + 44);
-  x.fillStyle = 'rgba(10,8,28,.62)'; x.beginPath(); x.roundRect ? x.roundRect(256 - w / 2, 22, w, 84, 26) : x.rect(256 - w / 2, 22, w, 84); x.fill();
+  x.fillStyle = team != null ? (team ? 'rgba(25,110,190,.85)' : 'rgba(200,40,70,.85)') : 'rgba(10,8,28,.62)'; x.beginPath(); x.roundRect ? x.roundRect(256 - w / 2, 22, w, 84, 26) : x.rect(256 - w / 2, 22, w, 84); x.fill();
   x.fillStyle = friend ? '#7dffb2' : '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, 256, 66, 480);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(1.9, 0.475, 1); s.position.y = 2.3;
@@ -768,7 +785,7 @@ const SFX = {
 };
 
 // ======================= actors =======================
-const G = { state: 'loading', actors: [], player: null, time: 0, paused: false, packs: [], feed: [], vehicles: [], tanks: [], shake: 0 };
+const G = { state: 'loading', actors: [], player: null, time: 0, paused: false, packs: [], feed: [], vehicles: [], tanks: [], shake: 0, tdm: false, teamScore: [0, 0] };
 function makeActor(p) {
   const a = {
     name: p.name, wear: p.wear, isPlayer: !!p.isPlayer, friend: !!p.friend,
@@ -789,7 +806,7 @@ async function prepareActor(a) {
   }
   const av = await buildAvatar(a); a.model = av.g; a.rig = av.rig; a.clip = av.clip;
   a.root.add(a.model);
-  a.plate = nameplate(a.name, a.friend); a.root.add(a.plate);
+  a.plate = nameplate(a.name, a.friend, G.tdm ? a.team : null); a.root.add(a.plate);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; a.shadow = sh; a.root.add(sh);
   a.pieces = a.model.children.map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), v: new THREE.Vector3(), w: new THREE.Vector3() }));
@@ -798,9 +815,10 @@ async function prepareActor(a) {
   a.root.visible = false; scene.add(a.root);
 }
 function spawn(a) {
-  let best = SPAWNS[0], bs = -1;
-  for (const sp of SPAWNS) {
-    let m = 1e9; for (const o of G.actors) if (o !== a && o.alive) m = Math.min(m, Math.hypot(o.pos.x - sp[0], o.pos.z - sp[1]));
+  const list = G.tdm ? TEAM_SPAWNS[a.team || 0] : SPAWNS;
+  let best = list[0], bs = -1;
+  for (const sp of list) {
+    let m = 1e9; for (const o of G.actors) if (o !== a && o.alive && foe(a, o)) m = Math.min(m, Math.hypot(o.pos.x - sp[0], o.pos.z - sp[1]));
     m += Math.random() * 6; if (m > bs) { bs = m; best = sp; }
   }
   a.pos.set(best[0], 0, best[1]); a.vel.set(0, 0, 0); a.hp = 100; a.alive = true; a.prot = 1.6; a.reloadT = 0; a.fireCD = 0.3;
@@ -847,7 +865,7 @@ function fire(a, dir) {
   a.ammo[a.w]--; a.fireCD = 1 / (a.isPlayer ? W.rate : W.rate * DIFF[settings.diff].rate);
   const o = eye(a), mz = muzzleOf(a), spread = spreadFor(a, W);
   const oA = [o.x, o.y, o.z]; let anyHit = false, killed = false, headHit = false;
-  const net = G.online && a.isPlayer, hits = net ? new Map() : null, ends = [];
+  const net = G.online && a.isPlayer, hits = net ? new Map() : null, ends = [], kh = net ? new Map() : null;
   if (W.explosive) {
     // rockets and tank shells fly as projectiles from the muzzle towards whatever the crosshair is on
     const d0 = jitter(dir, spread), r = castShot(oA, [d0.x, d0.y, d0.z], W.range, a);
@@ -873,6 +891,11 @@ function fire(a, dir) {
       const k = damage(r.actor, dmg, a, r.head, d, a.w);
       anyHit = true; headHit = headHit || r.head; killed = killed || k;
       puff(end, r.head ? '#ff4d6d' : '#ff9a9a', 0.35);
+    } else if (r.kart) {
+      // shooting a kart: sparks, and enough damage blows it up
+      puff(end, '#ffe28a', 0.3); anyHit = true;
+      if (net) kh.set(r.kart.id, (kh.get(r.kart.id) || 0) + 1);
+      else { let dmg = W.dmg; if (W.falloff) dmg *= clamp(1.25 - r.t / 22, 0.25, 1); damageKart(r.kart, dmg, a, a.w); }
     } else if (r.t < W.range - 0.01) puff(end, W.id === 'sniper' ? '#9ef3ff' : '#ffd27a', W.id === 'shotgun' ? 0.22 : 0.3);
   }
   // sound + flash
@@ -884,7 +907,7 @@ function fire(a, dir) {
     if (W.explosive) G.shake = Math.max(G.shake || 0, 0.25);
     if (anyHit) hitmark(headHit, killed);
     if (G.scoped && W.scope) setScope(false, true);
-    if (net && !W.explosive) Net.send({ t: 'f', w: a.w, e: ends.map((e) => e.map((v) => Math.round(v * 100) / 100)), h: [...hits.values()] });
+    if (net && !W.explosive) Net.send({ t: 'f', w: a.w, e: ends.map((e) => e.map((v) => Math.round(v * 100) / 100)), h: [...hits.values()].concat([...kh].map(([k, n]) => ({ k, n }))) });
   }
   if (a.ammo[a.w] <= 0) startReload(a);
   return true;
@@ -917,6 +940,7 @@ function kill(t, by, head, dir, wi) {
   clearStreak(t);
   if (by && by !== t) {
     by.kills++; if (head) by.heads++;
+    if (G.tdm && !G.online && by.team != null) G.teamScore[by.team]++;
     by.streak = (by.streak || 0) + 1;
     if (by.isPlayer) { ST.streak = Math.max(ST.streak || 0, by.streak); if (!G.online && STREAK_AT[by.streak]) grantStreak(by, STREAK_AT[by.streak]); }
   }
@@ -927,7 +951,7 @@ function kill(t, by, head, dir, wi) {
   }
   if (t.isPlayer) { ST.deaths++; saveStats(); showDead(by); setScope(false); }
   else breakApart(t, dir);
-  if (!G.online && by && by.kills >= KILLS_TO_WIN) setTimeout(() => endMatch(), 600);
+  if (!G.online && by && (G.tdm ? G.teamScore[by.team] >= KILLS_TO_WIN : by.kills >= KILLS_TO_WIN)) setTimeout(() => endMatch(), 600);
 }
 // ======================= killstreaks =======================
 function clearStreak(a) {
@@ -1007,8 +1031,13 @@ function explode(at, owner, wi, live) {
   if (!live) return;
   if (G.online) { if (owner === G.player) Net.send({ t: 'x', w: wi, p: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100) }); return; }
   let any = false, killed = false;
+  for (const v of G.vehicles) {
+    if (v.dead || (v.driver && (v.driver === owner || !foe(owner, v.driver)))) continue;
+    const d = Math.hypot(v.pos.x - at.x, v.pos.y + 0.6 - at.y, v.pos.z - at.z);
+    if (d < W.radius + 1) { damageKart(v, W.dmg * 1.3 * (1 - 0.7 * Math.min(1, d / W.radius)), owner, wi); any = true; }
+  }
   for (const t of [...G.actors]) {
-    if (t === owner || !t.alive) continue;
+    if (t === owner || !t.alive || !foe(owner, t)) continue;
     const d = Math.hypot(t.pos.x - at.x, t.pos.y + 0.9 - at.y, t.pos.z - at.z);
     if (d >= W.radius) continue;
     let dmg = W.dmg * (1 - 0.7 * d / W.radius);
@@ -1066,15 +1095,46 @@ function makeTank() {
   g.userData = { turret, barrel, muzzle, flash: fl };
   return g;
 }
+// ---------- kart damage ----------
+function damageKart(v, dmg, by, wi) {
+  if (v.dead || G.online) return;
+  if (v.driver && v.driver.prot > 0) return;
+  v.hp -= dmg; v.hitT = 0.12;
+  if (v.hp <= 0) destroyKart(v, by, wi, true);
+}
+// blow a kart up: the driver goes with it, and anyone close gets caught in the blast
+function destroyKart(v, by, wi, live) {
+  if (v.dead) return;
+  const at = new THREE.Vector3(v.pos.x, v.pos.y + 0.6, v.pos.z), driver = v.driver;
+  v.dead = true; v.hp = 0; v.backT = KART_BACK; v.g.visible = false;
+  explodeFx(at, 1.35);
+  for (let k = 0; k < 6; k++) puff(at.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2)), '#3b3346', 1.4, 1.2);
+  if (driver) exitVehicle(driver, true);
+  v.driver = null;
+  if (!live) return;
+  if (driver && driver.alive) kill(driver, by && by !== driver ? by : null, false, null, W_KBOOM);
+  for (const t of [...G.actors]) {
+    if (t === driver || !t.alive || t.prot > 0 || (by && t !== by && !foe(by, t))) continue;
+    const d = Math.hypot(t.pos.x - at.x, t.pos.z - at.z); if (d > 3.5) continue;
+    const dir = new THREE.Vector3(t.pos.x - at.x, 0, t.pos.z - at.z); if (dir.lengthSq() > 1e-6) dir.normalize();
+    damage(t, 60 * (1 - 0.7 * d / 3.5), by && by !== t ? by : t, false, dir, W_KBOOM);
+  }
+  if (by && by.isPlayer) { hitmark(false, true); flashMsg('💥 Kart destroyed!'); }
+}
+function respawnKart(v, x, z, yaw) {
+  v.dead = false; v.hp = KART_HP; v.backT = 0; v.driver = null; v.lastDriver = null;
+  v.pos.set(x != null ? x : v.home[0], 0, z != null ? z : v.home[1]); v.pos.y = groundAt(v.pos.x, v.pos.z, 3); v.yaw = yaw != null ? yaw : v.home[2];
+  v.g.visible = true; puff(new THREE.Vector3(v.pos.x, v.pos.y + 0.6, v.pos.z), '#c8b8ff', 2.2, 0.5);
+}
 function buildKarts() {
   KART_HOMES.forEach((h, i) => {
     const g = makeKart(KART_COLORS[i]); scene.add(g);
-    G.vehicles.push({ id: i, type: 'kart', g, pos: new THREE.Vector3(h[0], 0, h[1]), yaw: h[2], driver: null, home: h, bob: i * 1.7, lean: 0 });
+    G.vehicles.push({ id: i, type: 'kart', g, pos: new THREE.Vector3(h[0], 0, h[1]), yaw: h[2], driver: null, home: h, bob: i * 1.7, lean: 0, hp: KART_HP, dead: false, backT: 0, smokeT: 0 });
   });
 }
 function resetKarts() {
   for (const a of G.actors) exitVehicle(a, true);
-  for (const v of G.vehicles) { v.driver = null; v.lastDriver = null; v.pos.set(v.home[0], 0, v.home[1]); v.yaw = v.home[2]; }
+  for (const v of G.vehicles) { v.driver = null; v.lastDriver = null; v.pos.set(v.home[0], 0, v.home[1]); v.yaw = v.home[2]; v.hp = KART_HP; v.dead = false; v.backT = 0; v.g.visible = true; }
 }
 function addTank(a) {
   const g = makeTank(); scene.add(g);
@@ -1082,7 +1142,7 @@ function addTank(a) {
   G.tanks.push(v); return v;
 }
 function enterVehicle(a, v) {
-  if (!a.alive || a.veh || (v.driver && v.driver !== a)) return false;
+  if (!a.alive || a.veh || v.dead || (v.driver && v.driver !== a)) return false;
   v.driver = a; a.veh = v; a.vyaw = v.yaw; a.vel.set(0, 0, 0);
   if (v.type === 'kart') a.pos.copy(v.pos);
   else { v.pos.copy(a.pos); if (a.isPlayer) { if (!WEAPONS[a.w].hidden) a.prevW2 = a.w; a.w = W_CANNON; a.ammo[W_CANNON] = 99; a.reloadT = 0; a.fireCD = 0.4; } }
@@ -1111,7 +1171,7 @@ function exitVehicle(a, dead) {
 function nearKart(p) {
   let best = null, bd = 3.2;
   for (const v of G.vehicles) {
-    if (v.driver) continue;
+    if (v.driver || v.dead) continue;
     const d = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
     if (d < bd && Math.abs(v.pos.y - p.pos.y) < 1.5) { bd = d; best = v; }
   }
@@ -1149,7 +1209,7 @@ function driveVehicle(p, dt, mx, my) {
 }
 function ramCheck(p) {
   for (const t of G.actors) {
-    if (t === p || !t.alive || t.prot > 0) continue;
+    if (t === p || !t.alive || t.prot > 0 || !foe(p, t)) continue;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 1.6 || Math.abs(t.pos.y - p.pos.y) > 1.4) continue;
     if (clock - (t.rammedAt || -9) < 1) continue;
     t.rammedAt = clock;
@@ -1176,11 +1236,11 @@ function tpCam(p) {
 function aimInfo(p) {
   const cp = Math.cos(p.pitch), dir = new THREE.Vector3(-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp);
   const o = eye(p), range = WEAPONS[p.w].range || 100;
-  if (!p.veh) { const r = castShot([o.x, o.y, o.z], [dir.x, dir.y, dir.z], range, p); return { dir, actor: r.actor, t: r.t }; }
+  if (!p.veh) { const r = castShot([o.x, o.y, o.z], [dir.x, dir.y, dir.z], range, p); return { dir, actor: r.actor, kart: r.kart, t: r.t }; }
   const c = tpCam(p), r = castShot([c.x, c.y, c.z], [dir.x, dir.y, dir.z], range + 8, p);
   const d2 = c.addScaledVector(dir, r.t).sub(o), L = d2.length();
-  if (L < 0.5) return { dir, actor: r.actor, t: r.t };
-  return { dir: d2.divideScalar(L), actor: r.actor, t: L };
+  if (L < 0.5) return { dir, actor: r.actor, kart: r.kart, t: r.t };
+  return { dir: d2.divideScalar(L), actor: r.actor, kart: r.kart, t: L };
 }
 function poseRider(a, pitch) {
   const tank = a.veh.type === 'tank';
@@ -1196,7 +1256,16 @@ function poseRider(a, pitch) {
   if (a.clip) a.clip[0].constant = a.clip[1] * S + a.pos.y + lift;
 }
 function updateVehicles(dt) {
+  for (const v of G.vehicles) {
+    if (v.dead) { if (!G.online && (v.backT -= dt) <= 0) respawnKart(v); continue; }
+    // damaged karts smoke, badly damaged ones burn
+    if (v.hp < KART_HP * 0.6 && (v.smokeT -= dt) <= 0) {
+      const bad = v.hp < KART_HP * 0.3; v.smokeT = bad ? 0.07 : 0.16;
+      puff(new THREE.Vector3(v.pos.x + (Math.random() - 0.5) * 0.5, v.pos.y + 1.0, v.pos.z + (Math.random() - 0.5) * 0.5), bad && Math.random() < 0.5 ? '#ff7b3a' : '#4a4256', bad ? 0.7 : 0.5, 0.7);
+    }
+  }
   for (const v of G.vehicles.concat(G.tanks)) {
+    if (v.dead) continue;
     const a = v.driver;
     if (a) { v.pos.copy(a.pos); v.yaw = a.vyaw; } else v.lean *= 0.9;
     v.bob += dt;
@@ -1292,9 +1361,6 @@ function bindInput() {
     const end = (e) => { if (!ids.delete(e.pointerId)) return; if (!ids.size) el.classList.remove('on'); if (up) up(e); PT.delete(e.pointerId); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
   };
-  const fireDown = (e) => { IN.fireN = (IN.fireN || 0) + 1; PT.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY }); };
-  const fireUp = () => { IN.fireN = Math.max(0, (IN.fireN || 0) - 1); };
-  btn('fire', fireDown, fireUp); btn('fire2', fireDown, fireUp);
   btn('jump', () => { IN.jump = true; });
   btn('reload', () => { if (G.player) startReload(G.player); });
   btn('swap', () => swapWeapon(1));
@@ -1380,7 +1446,8 @@ function hurtFx(by, dmg) {
 }
 function addFeed(by, t, head, wi) {
   const d = document.createElement('div'); const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  if (by && by !== t) d.innerHTML = esc(by.name) + '<em>' + (head ? '🎯' : (WEAPONS[wi != null ? wi : by.w] || WEAPONS[0]).icon) + '</em>' + esc(t.name); else d.innerHTML = '💀 ' + esc(t.name);
+  const nm = (a) => G.tdm && a.team != null ? '<span style="color:' + TEAMS[a.team].c + '">' + esc(a.name) + '</span>' : esc(a.name);
+  if (by && by !== t) d.innerHTML = nm(by) + '<em>' + (head ? '🎯' : wi === W_KBOOM ? '💥' : (WEAPONS[wi != null ? wi : by.w] || WEAPONS[0]).icon) + '</em>' + nm(t); else d.innerHTML = '💀 ' + nm(t);
   if ((by && by.isPlayer) || t.isPlayer) d.className = 'me';
   const f = $('feed'); f.prepend(d); while (f.children.length > 5) f.lastChild.remove();
   setTimeout(() => d.remove(), 5000);
@@ -1392,7 +1459,7 @@ function hudAmmo(force) {
   if (v && v.type === 'tank') { main = '🛡️ ' + Math.max(0, Math.ceil(v.left)) + 's'; sub = '💣 Tank cannon'; }
   else {
     main = p.reloadT > 0 ? '↻ …' : W.id === 'rocket' ? '🚀 × ' + p.ammo[p.w] : W.id === 'minigun' ? p.ammo[p.w] + ' · ' + Math.ceil(p.ks.minigunT) + 's' : p.ammo[p.w] + ' / ' + W.mag;
-    sub = (v ? '🏎️ ' : '') + W.icon + ' ' + W.name;
+    sub = (v ? '🏎️ ' + Math.max(0, Math.ceil(v.hp)) + ' HP · ' : '') + W.icon + ' ' + W.name;
   }
   const s = main + '|' + sub + '|' + G.scoped;
   if (s === lastAmmo && !force) return; lastAmmo = s;
@@ -1419,11 +1486,18 @@ function hud(dt) {
   hudAmmo(); hudButtons();
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').classList.remove('on');
   const left = Math.max(0, G.online ? G.netLeft : MATCH_LEN - G.time), lead = G.actors.reduce((m, a) => a.kills > m.kills ? a : m, G.actors[0]);
-  const sc = p.kills + '|' + Math.ceil(left) + '|' + lead.kills + lead.name;
+  const sc = p.kills + '|' + Math.ceil(left) + '|' + lead.kills + lead.name + '|' + G.tdm + G.teamScore + p.team;
   if (sc !== lastScore) {
-    lastScore = sc; $('sMe').textContent = '🎯 ' + p.kills + ' / ' + KILLS_TO_WIN;
+    lastScore = sc;
     $('sTime').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
-    $('sLead').textContent = lead === p ? '👑 You lead' : '👑 ' + lead.name.slice(0, 10) + ' ' + lead.kills;
+    if (G.tdm) {
+      const me = p.team || 0, o = 1 - me;
+      $('sMe').textContent = TEAMS[me].e + ' ' + G.teamScore[me] + ' – ' + G.teamScore[o] + ' ' + TEAMS[o].e;
+      $('sLead').textContent = '🎯 First to ' + KILLS_TO_WIN;
+    } else {
+      $('sMe').textContent = '🎯 ' + p.kills + ' / ' + KILLS_TO_WIN;
+      $('sLead').textContent = lead === p ? '👑 You lead' : '👑 ' + lead.name.slice(0, 10) + ' ' + lead.kills;
+    }
   }
   if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on');
   if (hmT > 0 && (hmT -= dt) <= 0) $('hm').className = '';
@@ -1438,7 +1512,12 @@ function showDead(by) {
 function boardHTML() {
   const rows = [...G.actors].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  return '<tr><th></th><th>Player</th><th>K</th><th>D</th></tr>' + rows.map((a, i) => '<tr class="' + (a.isPlayer ? 'me' : '') + '"><td><span class="face" data-f="' + G.actors.indexOf(a) + '"></span></td><td class="n">' + (i === 0 ? '👑 ' : '') + esc(a.name) + (a.friend ? '<span class="fr">friend</span>' : '') + '</td><td class="k">' + a.kills + '</td><td class="k">' + a.deaths + '</td></tr>').join('');
+  const row = (a, crown) => '<tr class="' + (a.isPlayer ? 'me' : '') + '"><td><span class="face" data-f="' + G.actors.indexOf(a) + '"></span></td><td class="n">' + (crown ? '👑 ' : '') + esc(a.name) + (a.friend ? '<span class="fr">friend</span>' : '') + '</td><td class="k">' + a.kills + '</td><td class="k">' + a.deaths + '</td></tr>';
+  if (!G.tdm) return '<tr><th></th><th>Player</th><th>K</th><th>D</th></tr>' + rows.map((a, i) => row(a, i === 0)).join('');
+  // team deathmatch: the leading team first
+  const order = G.teamScore[1] > G.teamScore[0] ? [1, 0] : [0, 1];
+  return order.map((t) => '<tr><th></th><th style="text-align:left;color:' + TEAMS[t].c + ';font-size:13px">' + TEAMS[t].e + ' ' + TEAMS[t].name + ' team · ' + G.teamScore[t] + '</th><th>K</th><th>D</th></tr>' +
+    rows.filter((a) => (a.team || 0) === t).map((a) => row(a, false)).join('')).join('');
 }
 function fillFaces(root) {
   root.querySelectorAll('[data-f]').forEach((el) => { const a = G.actors[+el.dataset.f]; faceOf(a).then((u) => { if (u) el.innerHTML = '<img src="' + u + '" alt="">'; }); });
@@ -1451,7 +1530,8 @@ function openBoard(on) {
 
 // ======================= game flow =======================
 async function setupMatch() {
-  KILLS_TO_WIN = 20;
+  G.tdm = settings.game === 'tdm'; G.teamScore = [0, 0];
+  KILLS_TO_WIN = G.tdm ? TDM_GOAL : 20;
   // clear old bots, vehicles and rockets
   for (const a of G.actors) exitVehicle(a, true);
   clearRockets(); resetKarts();
@@ -1465,6 +1545,10 @@ async function setupMatch() {
   G.actors = [me];
   setLoad('Dressing the bots…'); $('load').style.display = 'grid';
   const list = bots.map((b) => makeActor(b));
+  // teams: you are blue, your friends join you first, then the bots are split evenly
+  me.team = G.tdm ? 1 : null;
+  const blue = Math.ceil((list.length + 1) / 2) - 1;
+  list.forEach((a, i) => { a.team = G.tdm ? (i < blue ? 1 : 0) : null; });
   await Promise.all(list.map((a) => prepareActor(a)));
   G.actors.push(...list);
   $('load').style.display = 'none';
@@ -1483,7 +1567,8 @@ async function startMatch() {
   await setupMatch();
   G.state = 'play'; document.documentElement.classList.add('playing');
   ST.matches++; saveStats();
-  flashMsg('First to ' + KILLS_TO_WIN + ' wins! 🔫');
+  if (G.tdm) showBanner('🔵 TEAM BATTLE', 'You are on Blue · first team to ' + KILLS_TO_WIN + ' eliminations wins');
+  else flashMsg('First to ' + KILLS_TO_WIN + ' wins! 🔫');
   if (!TOUCH) { try { const r = $('c').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 function pause(on) {
@@ -1515,15 +1600,17 @@ function toMenu() {
 function endMatch() {
   if (G.state !== 'play' || G.ending) return; G.ending = true;
   const rows = [...G.actors].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), p = G.player;
+  if (G.tdm) { const ts = G.teamScore, win = ts[0] === ts[1] ? -1 : ts[1] > ts[0] ? 1 : 0; return showEnd(rows, win === p.team, win); }
   const won = rows[0] === p && p.kills > 0 && (rows.length < 2 || rows[1].kills < p.kills);
   showEnd(rows, won);
 }
-function showEnd(rows, won) {
+function showEnd(rows, won, teamWin) {
   const p = G.player;
   if (won) ST.wins++; ST.best = Math.max(ST.best, p.kills); saveStats();
   G.state = 'end'; document.documentElement.classList.remove('playing', 'scoped'); $('dead').classList.remove('open'); $('board').classList.remove('open');
   if (document.pointerLockElement) document.exitPointerLock();
-  $('eTitle').textContent = won ? '🏆 Victory!' : rows[0] === p ? 'Draw!' : rows[0].name + ' wins';
+  if (G.tdm) $('eTitle').textContent = teamWin == null || teamWin < 0 ? 'Draw!' : (won ? '🏆 ' : '') + TEAMS[teamWin].e + ' ' + TEAMS[teamWin].name + ' team wins!';
+  else $('eTitle').textContent = won ? '🏆 Victory!' : rows[0] === p ? 'Draw!' : rows[0].name + ' wins';
   $('eSub').textContent = 'You got ' + p.kills + ' elimination' + (p.kills === 1 ? '' : 's') + ' and ' + p.heads + ' headshot' + (p.heads === 1 ? '' : 's') + (SITE ? ' · milestones earn Johnny Bucks' : '');
   $('again').disabled = !!G.online; if (!G.online) $('again').textContent = 'Play again';
   $('eTab').innerHTML = boardHTML(); fillFaces($('eTab')); $('end').classList.add('open');
@@ -1534,7 +1621,7 @@ function showEnd(rows, won) {
 // One Cloudflare Durable Object per room (workers/johnny-shooter/worker.js). Each player moves themselves and
 // reports their own hits; the room keeps health, kills, respawns and the clock, and checks every shot.
 const NET_URL = new URLSearchParams(location.search).get('srv') || 'wss://johnny-shooter.johnnygames.workers.dev';
-const PUBLIC_ROOMS = ['pub1', 'pub2', 'pub3', 'pub4', 'pub5', 'pub6'];
+const PUBLIC_ROOMS = ['pub1', 'pub2', 'pub3', 'pub4', 'pub5', 'pub6'], TEAM_ROOMS = ['tdm1', 'tdm2', 'tdm3', 'tdm4'];
 const LOBBY_URL = NET_URL.replace(/^ws/, 'http') + '/rooms';
 // the public room list for the server browser and quick play
 async function fetchRooms() {
@@ -1583,6 +1670,7 @@ const Net = {
     this.byId.clear(); this.byId.set(m.id, G.player);
     G.netLeft = m.left / 1000;
     KILLS_TO_WIN = m.killsToWin || 20; this.max = m.max || 8; this.info = m.room || null; this.created = !!m.created;
+    G.tdm = !!(this.info && this.info.mode === 'tdm'); G.teamScore = (m.ts || [0, 0]).slice(); G.player.team = G.tdm ? m.team : null;
     this.code = this.info && this.info.code ? this.info.code : '';
     for (const p of m.players) if (p.id !== m.id) this.add(p);
     if (m.over) { G.netWaitRound = true; }
@@ -1590,7 +1678,7 @@ const Net = {
   },
   add(p) {
     const a = makeActor({ name: p.name, wear: clean(p.wear || {}) });
-    a.remote = true; a.netId = p.id; a.buf = []; a.kills = p.kills || 0; a.deaths = p.deaths || 0; a.heads = p.heads || 0; a.w = p.w || 0;
+    a.remote = true; a.netId = p.id; a.buf = []; a.team = G.tdm ? p.team : null; a.kills = p.kills || 0; a.deaths = p.deaths || 0; a.heads = p.heads || 0; a.w = p.w || 0;
     a.alive = !!p.alive; a.hp = p.hp; if (p.pos) a.pos.set(p.pos[0], p.pos[1], p.pos[2]); a.yaw = (p.yaw || 0) + Math.PI;
     this.byId.set(p.id, a);
     prepareActor(a).then(() => {
@@ -1615,7 +1703,7 @@ const Net = {
       const t = A(m.to), by = A(m.by); if (!t) return;
       t.hp = m.hp;
       if (t === G.player) { SFX.hurt(); hurtFx(by && by !== t ? by : null, m.dmg); }
-      if (by === G.player && t !== by && WEAPONS[m.w] && WEAPONS[m.w].explosive) hitmark(false, m.hp <= 0);
+      if (by === G.player && t !== by && ((WEAPONS[m.w] && WEAPONS[m.w].explosive) || m.w === W_KBOOM)) hitmark(false, m.hp <= 0);
     } else if (m.t === 'kill') {
       const t = A(m.to), by = A(m.by); if (!t) return;
       let dir = null;
@@ -1623,6 +1711,16 @@ const Net = {
       if (by === G.player) hitmark(m.head, true);
       kill(t, by, m.head, dir, m.w);
       if (by) { by.kills = m.k; if (m.s != null) by.streak = m.s; }
+      if (m.ts) G.teamScore = m.ts.slice();
+    } else if (m.t === 'khp') {
+      const v = G.vehicles[m.v]; if (!v) return;
+      v.hp = m.hp; v.hitT = 0.12;
+      if (m.by === this.id) hitmark(false, false);
+    } else if (m.t === 'kboom') {
+      const v = G.vehicles[m.v]; if (!v) return;
+      if (v.driver) { v.pos.copy(v.driver.pos); }
+      destroyKart(v, A(m.by), W_KBOOM, false);
+      if (m.by === this.id) { hitmark(false, true); flashMsg('💥 Kart destroyed!'); }
     } else if (m.t === 'spawn') {
       const a = A(m.id); if (!a) return;
       if (a === G.player) {
@@ -1641,6 +1739,9 @@ const Net = {
         if (v.driver && v.driver !== a) exitVehicle(v.driver, true);
         v.pos.set(m.x, v.pos.y, m.z); v.yaw = m.yaw;
         if (a.veh !== v) { exitVehicle(a, true); enterVehicle(a, v); }
+      } else if (m.back) {
+        if (v.driver) exitVehicle(v.driver, true);
+        respawnKart(v, m.x, m.z, m.yaw);
       } else {
         const mine = v.lastDriver === G.player && G.player.alive && !v.driver;
         if (v.driver) exitVehicle(v.driver, v.driver !== G.player || !G.player.alive);
@@ -1663,14 +1764,16 @@ const Net = {
       for (const a of G.actors) exitVehicle(a, true);
       for (const r of m.board) { const a = A(r[0]); if (a) { a.kills = r[1]; a.deaths = r[2]; a.heads = r[3]; } }
       const top = m.board[0], me = this.id;
-      const won = !!top && top[0] === me && top[1] > 0 && (!m.board[1] || m.board[1][1] < top[1]);
+      let won = !!top && top[0] === me && top[1] > 0 && (!m.board[1] || m.board[1][1] < top[1]);
+      if (m.ts) G.teamScore = m.ts.slice();
+      if (G.tdm) won = m.win === G.player.team;
       this.nextT = m.next / 1000; G.netWaitRound = false;
       if (G.state !== 'play') { G.netWaitRound = true; return; }
       G.ending = true;
       const rows = m.board.map((r) => A(r[0])).filter((a) => a && (a === G.player || G.actors.includes(a)));
-      showEnd(rows.length ? rows : [G.player], won);
+      showEnd(rows.length ? rows : [G.player], won, m.win);
     } else if (m.t === 'start') {
-      G.netLeft = m.left / 1000; G.netWaitRound = false;
+      G.netLeft = m.left / 1000; G.netWaitRound = false; G.teamScore = [0, 0];
       for (const a of G.actors) { a.kills = a.deaths = a.heads = 0; clearStreak(a); }
       clearRockets(); resetKarts(); applyVehicles(m.veh);
       if (G.state === 'end') {
@@ -1749,6 +1852,7 @@ function applyVehicles(list) {
       const v = G.vehicles[e.v]; if (!v) continue;
       if (v.driver) exitVehicle(v.driver, true);
       v.pos.set(e.x, 0, e.z); v.pos.y = groundAt(e.x, e.z, 3); v.yaw = e.yaw;
+      v.hp = e.hp != null ? e.hp : KART_HP; v.dead = !!e.dead; v.g.visible = !v.dead;
       const a = e.d && Net.byId.get(e.d); if (a) enterVehicle(a, v);
     } else if (e.type === 'tank') {
       const a = Net.byId.get(e.d); if (!a || a.veh) continue;
@@ -1775,7 +1879,7 @@ async function startOnline(target) {
     // a fresh code each try; if someone is already using that code we just pick another
     const c = settings.cr;
     for (let i = 0; i < 4; i++) {
-      res = await Net.connect('r-' + newCode().toLowerCase(), { create: 1, name: c.name.trim() || G.player.name + "'s room", pub: c.pub ? 1 : 0, max: c.max, goal: c.goal, time: c.time });
+      res = await Net.connect('r-' + newCode().toLowerCase(), { create: 1, name: c.name.trim() || G.player.name + "'s room", pub: c.pub ? 1 : 0, max: c.max, goal: c.goal, time: c.time, mode: c.game === 'tdm' ? 'tdm' : 'ffa' });
       if (res !== 'ok' || Net.created) break;
       Net.close(); res = 'error';
     }
@@ -1784,8 +1888,9 @@ async function startOnline(target) {
   } else {
     // quick play: the busiest public room that still has space, then the standing public arenas
     let list = []; try { list = await fetchRooms(); } catch (e) {}
-    const order = list.filter((r) => r.n < r.max && !r.over).map((r) => r.id);
-    for (const r of PUBLIC_ROOMS) if (!order.includes(r)) order.push(r);
+    const want = settings.game === 'tdm' ? 'tdm' : 'ffa';
+    const order = list.filter((r) => r.n < r.max && !r.over && (r.mode || 'ffa') === want).map((r) => r.id);
+    for (const r of want === 'tdm' ? TEAM_ROOMS : PUBLIC_ROOMS) if (!order.includes(r)) order.push(r);
     for (const r of order.slice(0, 10)) { res = await Net.connect(r); if (res !== 'full') break; }
   }
   $('load').style.display = 'none';
@@ -1797,7 +1902,10 @@ async function startOnline(target) {
   $('sRoom').style.display = ''; Net.roomT = 0;
   G.state = 'play'; document.documentElement.classList.add('playing');
   ST.matches++; saveStats();
-  if (Net.info && Net.info.name && !/^pub\d+$/.test(Net.room)) {
+  if (G.tdm) {
+    const t = TEAMS[G.player.team || 0];
+    showBanner(t.e + ' YOU ARE ' + t.name.toUpperCase(), (Net.info && Net.info.name ? Net.info.name + ' · ' : '') + 'first team to ' + KILLS_TO_WIN + ' wins' + (Net.code ? ' · code ' + Net.code : ''));
+  } else if (Net.info && Net.info.name && !/^pub\d+$/.test(Net.room)) {
     showBanner(esc(Net.info.name), (Net.code ? 'Room code ' + Net.code + ' · ' : '') + 'first to ' + KILLS_TO_WIN + ' wins');
     if (tg.kind === 'join' && !tg.listed && Net.byId.size < 2 && !Net.created) feedText('Nobody is in room ' + Net.code + ' yet — share the code with your friends');
   } else flashMsg('Online! First to ' + KILLS_TO_WIN + ' wins 🌐');
@@ -1805,7 +1913,7 @@ async function startOnline(target) {
   if (!TOUCH) { try { const r = $('c').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 }
 function leaveOnline() {
-  Net.close(); G.online = false; Net.byId.clear(); Net.code = ''; Net.info = null; KILLS_TO_WIN = 20;
+  Net.close(); G.online = false; Net.byId.clear(); Net.code = ''; Net.info = null; KILLS_TO_WIN = 20; G.tdm = false; G.teamScore = [0, 0]; G.player.team = null;
   for (const a of G.actors) exitVehicle(a, true);
   clearRockets(); resetKarts();
   for (const a of G.actors) if (!a.isPlayer) scene.remove(a.root);
@@ -1841,14 +1949,14 @@ function updatePlayer(dt) {
     IN.jump = false;
   }
   if (!p.alive) return; // the ram can't hurt you, but a tank running out mid-frame is fine
-  // aim helpers (touch): auto-fire and a little slow-down when an enemy is under the crosshair
+  // auto-shoot: the gun fires by itself whenever an enemy (or an enemy's kart) is under the crosshair and in range
   const aim = aimInfo(p);
-  const onEnemy = !!(aim.actor && aim.actor.prot <= 0);
+  const onEnemy = !!((aim.actor && aim.actor.prot <= 0) || (aim.kart && aim.kart.driver && aim.kart.driver.prot <= 0));
   $('xh').classList.toggle('enemy', onEnemy);
   G.assist = TOUCH && onEnemy;
   const W = WEAPONS[p.w];
-  let want = (IN.fireN > 0) || IN.mouseFire || (settings.autofire && TOUCH && onEnemy && aim.t < (W.range || 100) * 0.85);
-  if (want) fire(p, aim.dir);
+  const inRange = aim.t < (W.range || 100) * (W.falloff ? 0.8 : 0.95);
+  if (IN.mouseFire || (onEnemy && inRange)) fire(p, aim.dir);
 }
 function botUpdate(b, dt) {
   const ai = b.ai, D = DIFF[settings.diff], W = WEAPONS[b.w];
@@ -1858,7 +1966,7 @@ function botUpdate(b, dt) {
     ai.scan = 0.18 + Math.random() * 0.12;
     let best = null, bd = 1e9; const fwdx = Math.sin(b.yaw), fwdz = Math.cos(b.yaw);
     for (const o of G.actors) {
-      if (o === b || !o.alive) continue;
+      if (o === b || !o.alive || !foe(b, o)) continue;
       const dx = o.pos.x - b.pos.x, dz = o.pos.z - b.pos.z, d = Math.hypot(dx, dz);
       if (d > 55) continue;
       const inFov = (dx * fwdx + dz * fwdz) / (d || 1) > -0.1 || d < 6 || (ai.alertT > 0 && ai.alert === o);
@@ -1909,7 +2017,7 @@ function botUpdate(b, dt) {
       if (b.hp < 45 && pk) goal = [pk.x, pk.z];
       else if (ai.last && ai.target) goal = ai.last;
       else if (Math.random() < 0.6) {
-        const others = G.actors.filter((o) => o !== b && o.alive); const o = others[Math.floor(Math.random() * others.length)];
+        const others = G.actors.filter((o) => o !== b && o.alive && foe(b, o)); const o = others[Math.floor(Math.random() * others.length)];
         goal = o ? [o.pos.x + (Math.random() - 0.5) * 8, o.pos.z + (Math.random() - 0.5) * 8] : randomFreeSpot();
       } else goal = randomFreeSpot();
       ai.path = findPath(b.pos.x, b.pos.z, goal[0], goal[1]);
@@ -2080,18 +2188,21 @@ function renderMenu() {
   const on = settings.mode === 'online';
   if (!G.paused) $('menu').classList.remove('paused');
   seg($('oMode'), [['online', '🌐 Online'], ['bots', '🤖 Vs Bots']], settings.mode, (v) => { settings.mode = v; saveSettings(); renderMenu(); });
+  seg($('oGame'), [['ffa', '⚔️ Free for all'], ['tdm', '🔴🔵 Teams']], settings.game, (v) => { settings.game = v; settings.cr.game = v; saveSettings(); renderMenu(); });
   $('botRow').style.display = $('diffRow').style.display = on ? 'none' : '';
   $('onRow').style.display = $('codeRow').style.display = on ? '' : 'none';
   if (document.activeElement !== $('oCode')) $('oCode').value = settings.code;
   $('play').textContent = on ? '▶ QUICK PLAY' : '▶ PLAY';
-  if (!G.paused) $('mTag').textContent = on ? 'Online free-for-all · up to 8 players, real avatars' : 'Free-for-all arena · your avatar vs the bots';
+  const tm = settings.game === 'tdm';
+  if (!G.paused) $('mTag').textContent = on ? (tm ? 'Online team battle · Red vs Blue, up to 8 players' : 'Online free-for-all · up to 8 players, real avatars') : tm ? 'Team battle · you and your team vs the red bots' : 'Free-for-all arena · your avatar vs the bots';
   seg($('oBots'), [[3, '3'], [5, '5'], [7, '7']], settings.bots, (v) => { settings.bots = v; saveSettings(); renderMenu(); });
   seg($('oDiff'), DIFF.map((d, i) => [i, d.name]), settings.diff, (v) => { settings.diff = v; saveSettings(); renderMenu(); });
-  $('oSens').value = settings.sens; $('oAuto').classList.toggle('on', !!settings.autofire);
-  $('afRow').style.display = TOUCH ? '' : 'none';
+  $('oSens').value = settings.sens;
   $('mStats').innerHTML = '<span>🎯 ' + ST.kills + ' eliminations</span><span>🏆 ' + ST.wins + ' wins</span><span>💀 ' + ST.heads + ' headshots</span><span>⭐ Best ' + ST.best + '</span><span>🔥 Streak ' + (ST.streak || 0) + '</span>';
   const fr = friendProfiles().length;
-  $('mHint').innerHTML = (TOUCH ? 'Left thumb: move · Right thumb: drag to look · FIRE to shoot (you can drag on it to aim too) · ⇄ switch weapon · 🏎️ DRIVE near a hover kart.' : 'WASD move · Mouse aim · Click shoot · Right-click aim/scope · Space jump · R reload · 1-5 / Q / wheel switch · E drive a kart · T call in a tank · Tab scores.') +
+  $('mHint').innerHTML = '' +
+    (TOUCH ? 'Left thumb: move · Right thumb: drag to look. Your gun shoots by itself when an enemy is under the crosshair · ⇄ switch weapon · 🏎️ DRIVE near a hover kart.' : 'WASD move · Mouse aim — your gun shoots by itself when an enemy is under the crosshair (click to shoot anything else) · Right-click aim/scope · Space jump · R reload · 1-5 / Q / wheel switch · E drive a kart · T call in a tank · Tab scores.') +
+    ' Karts can be shot and blown up — the driver goes with them!' +
     ' Killstreaks: 3 in a row = 🚀 rockets, 5 = 🌀 minigun, 7 = 🛡️ tank.' +
     (on ? ' Quick play drops you into the busiest public room. Make your own room with Create room and share its code, or pick one in the server browser.' : fr ? ' Your friends are in the arena as bots, wearing their real avatars.' : '') + (SITE ? ' Eliminations, headshots and wins earn Johnny Bucks milestones.' : '');
 }
@@ -2103,7 +2214,6 @@ function bindMenu() {
   $('toMenu').addEventListener('click', toMenu);
   $('bClose').addEventListener('click', () => openBoard(false));
   $('oSens').addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); });
-  $('oAuto').addEventListener('click', () => { settings.autofire = !settings.autofire; saveSettings(); renderMenu(); });
   $('oCode').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = v; settings.code = v; saveSettings(); });
   const joinCode = () => {
     const c = settings.code;
@@ -2153,7 +2263,7 @@ async function loadServers(show) {
   for (const r of SV.rooms) {
     const full = r.n >= r.max;
     h += '<button class="srv' + (full ? ' full' : '') + '" data-id="' + esc(r.id) + '"><span><b>' + esc(r.name) + '</b><small>' +
-      (r.host ? 'by ' + esc(r.host) + ' · ' : '') + '🎯 ' + r.goal + ' kills · ' + (r.over ? 'next round soon' : mmss(r.left) + ' left') + '</small></span>' +
+      (r.mode === 'tdm' ? '🔴🔵 Teams · ' : '⚔️ FFA · ') + (r.host ? 'by ' + esc(r.host) + ' · ' : '') + '🎯 ' + r.goal + ' · ' + (r.over ? 'next round soon' : mmss(r.left) + ' left') + '</small></span>' +
       '<span class="pl">' + r.n + '/' + r.max + '<small>players</small></span><span class="go">' + (full ? 'FULL' : 'JOIN') + '</span></button>';
   }
   if (!SV.rooms.length) h += '<div class="empty">Nobody has made a room yet — create one and send friends the code!</div>';
@@ -2164,11 +2274,13 @@ function openCreate() {
   const c = settings.cr, again = () => { saveSettings(); openCreate(); };
   if (document.activeElement !== $('cName')) $('cName').value = c.name;
   $('cName').placeholder = G.player.name + "'s room";
+  seg($('cGame'), [['ffa', '⚔️ Free for all'], ['tdm', '🔴🔵 Teams']], c.game, (v) => { c.game = v; again(); });
   seg($('cPub'), [[true, '🌐 Public'], [false, '🔒 Private']], c.pub, (v) => { c.pub = v; again(); });
   seg($('cMax'), [[2, '2'], [4, '4'], [6, '6'], [8, '8']], c.max, (v) => { c.max = v; again(); });
   seg($('cGoal'), [[10, '10'], [20, '20'], [30, '30'], [50, '50']], c.goal, (v) => { c.goal = v; again(); });
   seg($('cTime'), [[3, '3 min'], [5, '5 min'], [10, '10 min']], c.time, (v) => { c.time = v; again(); });
-  $('cHint').textContent = c.pub ? 'Public rooms show up in the server browser for everyone. Friends can also join with the room code.' : 'Private rooms are hidden from the server browser — only people with the room code can join.';
+  $('cGoal').previousSibling.textContent = c.game === 'tdm' ? 'Team kills to win' : 'Kills to win';
+  $('cHint').textContent = (c.game === 'tdm' ? 'Teams: players are split into Red and Blue, no friendly fire. ' : '') + (c.pub ? 'Public rooms show up in the server browser for everyone. Friends can also join with the room code.' : 'Private rooms are hidden from the server browser — only people with the room code can join.');
 }
 
 // ======================= init =======================
@@ -2191,7 +2303,7 @@ async function init() {
   $('load').style.display = 'none';
   requestAnimationFrame(frame);
   window.__jgs = G; // handy for testing
-  G.dbg = { ROCKETS, explode, muzzleOf, castShot, Net, eye, fire, grantStreak, useVehicleKey, callTank, nearKart, swapWeapon, damage, hasWeapon, tpCam, get cam() { return cam; } };
+  G.dbg = { ROCKETS, explode, muzzleOf, castShot, Net, eye, fire, grantStreak, useVehicleKey, callTank, nearKart, swapWeapon, damage, hasWeapon, tpCam, get cam() { return cam; }, damageKart, destroyKart, aimInfo };
 }
 </script>
 </body>
