@@ -39,9 +39,18 @@ function add(g, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s) {
 const box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.08);
 const dome = (r) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
 
-function hairCap(g, color) {
-  const m = std(color, { roughness: 0.8 });
-  add(g, box(1.38, 0.34, 1.33), m, 0, TOP - 0.06, 0);
+// hats that cover the top of the head: hair under them is trimmed so nothing pokes through
+// (number = height where the hat's band starts; hair above it is cut away)
+const COVER = { t_cap: TOP - 0.17, t_beanie: TOP - 0.2, t_viking: TOP - 0.17, t_cone: 0, t_top: 0, t_crown: 0, t_fedora: 0 };
+function hairMat(color, o, rough) {
+  const m = std(color, { roughness: rough });
+  if (o.clip) m.clippingPlanes = [o.clip];
+  return m;
+}
+function hairCap(g, color, o = {}) {
+  const m = hairMat(color, o, 0.8);
+  if (o.hat) add(g, box(1.38, 0.24, 1.33), m, 0, TOP - 0.11, 0);
+  else add(g, box(1.38, 0.34, 1.33), m, 0, TOP - 0.06, 0);
   add(g, box(1.38, 0.62, 0.14), m, 0, TOP - 0.36, -0.62);
   add(g, box(0.12, 0.42, 1.0), m, -0.68, TOP - 0.3, -0.12);
   add(g, box(0.12, 0.42, 1.0), m, 0.68, TOP - 0.3, -0.12);
@@ -50,80 +59,89 @@ function hairCap(g, color) {
 
 // ---------- 3D models for hats, hair and accessories ----------
 const MODELS = {
-  h_short(g) { hairCap(g, '#5a3a1e'); },
-  h_spiky(g) {
-    const m = hairCap(g, '#1f1f24');
+  h_short(g, o) { hairCap(g, '#5a3a1e', o); },
+  h_spiky(g, o) {
+    const m = hairCap(g, '#1f1f24', o);
+    if (o.hat) return;
     [[-.45, .3, -.4], [0, .35, -.45], [.45, .3, -.4], [-.3, .4, .05], [.3, .4, .05], [0, .45, .3], [-.5, .3, .35], [.5, .3, .35]].forEach(([x, h, z], i) =>
       add(g, new THREE.ConeGeometry(0.17, h + 0.15, 4), m, x, TOP + h / 2, z, z * 0.6, i * 0.7, -x * 0.7));
   },
-  h_long(g) {
-    const m = hairCap(g, '#f2d06b');
+  h_long(g, o) {
+    const m = hairCap(g, '#f2d06b', o);
     add(g, box(1.42, 1.5, 0.16), m, 0, TOP - 0.85, -0.64);
-    add(g, box(0.14, 1.25, 0.7), m, -0.69, TOP - 0.8, -0.25);
-    add(g, box(0.14, 1.25, 0.7), m, 0.69, TOP - 0.8, -0.25);
+    // side locks rest on the shoulders instead of sinking into them
+    add(g, box(0.14, 1.06, 0.7), m, -0.69, 4.56, -0.25);
+    add(g, box(0.14, 1.06, 0.7), m, 0.69, 4.56, -0.25);
   },
-  h_afro(g) { add(g, new THREE.SphereGeometry(0.95, 32, 24), std('#2b1a10', { roughness: 0.95 }), 0, TOP + 0.05, -0.12, 0, 0, 0, [1.05, 0.82, 1]); },
-  h_pink(g) {
-    const m = hairCap(g, '#ff6fb5');
+  h_afro(g, o) {
+    const m = hairMat('#2b1a10', o, 0.95);
+    // under a hat the afro squashes down and puffs out at the sides and back
+    if (o.hat) add(g, new THREE.SphereGeometry(0.95, 32, 24), m, 0, TOP - 0.3, -0.3, 0, 0, 0, [1.06, 0.5, 0.95]);
+    else add(g, new THREE.SphereGeometry(0.95, 32, 24), m, 0, TOP + 0.05, -0.12, 0, 0, 0, [1.05, 0.82, 1]);
+  },
+  h_pink(g, o) {
+    const m = hairCap(g, '#ff6fb5', o);
     add(g, box(1.46, 0.95, 0.16), m, 0, TOP - 0.6, -0.65);
     add(g, box(0.16, 0.9, 1.1), m, -0.71, TOP - 0.55, -0.08);
     add(g, box(0.16, 0.9, 1.1), m, 0.71, TOP - 0.55, -0.08);
   },
-  h_mohawk(g) {
+  h_mohawk(g, o) {
+    if (o.hat) return;
     const m = std('#3ee06b', { roughness: 0.7 });
     add(g, box(0.24, 0.3, 1.25), m, 0, TOP + 0.12, 0);
     [-.45, -.15, .15, .45].forEach((z) => add(g, new THREE.ConeGeometry(0.13, 0.55, 4), m, 0, TOP + 0.5, z));
   },
   t_cap(g) {
     const m = std('#e2312f'), d = std('#b3201e');
-    add(g, dome(0.74), m, 0, TOP - 0.18, 0, 0, 0, 0, [1, 0.62, 0.95]);
-    add(g, new THREE.CylinderGeometry(0.75, 0.75, 0.1, 32), d, 0, TOP - 0.16, 0);
-    add(g, box(0.95, 0.07, 0.62), d, 0, TOP - 0.15, 0.82, 0.08);
+    add(g, dome(0.88), m, 0, TOP - 0.2, 0, 0, 0, 0, [1, 0.6, 0.97]);
+    add(g, new THREE.CylinderGeometry(0.89, 0.89, 0.1, 40), d, 0, TOP - 0.19, 0, 0, 0, 0, [1, 1, 0.97]);
+    add(g, box(1.0, 0.07, 0.62), d, 0, TOP - 0.17, 1.08, 0.08);
   },
   t_beanie(g) {
     const m = std('#2e7dd7', { roughness: 0.9 });
-    add(g, dome(0.76), m, 0, TOP - 0.25, 0, 0, 0, 0, [1, 0.85, 0.96]);
-    add(g, new THREE.CylinderGeometry(0.77, 0.77, 0.26, 32), std('#1f5fae', { roughness: 0.9 }), 0, TOP - 0.18, 0);
-    add(g, new THREE.SphereGeometry(0.17, 16, 12), std('#ffffff', { roughness: 1 }), 0, TOP + 0.5, 0);
+    add(g, dome(0.88), m, 0, TOP - 0.28, 0, 0, 0, 0, [1, 0.85, 0.97]);
+    add(g, new THREE.CylinderGeometry(0.9, 0.9, 0.26, 40), std('#1f5fae', { roughness: 0.9 }), 0, TOP - 0.21, 0, 0, 0, 0, [1, 1, 0.97]);
+    add(g, new THREE.SphereGeometry(0.17, 16, 12), std('#ffffff', { roughness: 1 }), 0, TOP + 0.55, 0);
   },
   t_cone(g) {
-    add(g, box(1.35, 0.1, 1.35), std('#e86100'), 0, TOP + 0.03, 0);
+    add(g, box(1.46, 0.1, 1.46), std('#e86100'), 0, TOP + 0.05, 0);
     add(g, new THREE.ConeGeometry(0.52, 1.35, 32), std('#ff7a1a'), 0, TOP + 0.75, 0);
     add(g, new THREE.CylinderGeometry(0.29, 0.36, 0.22, 32), std('#ffffff'), 0, TOP + 0.82, 0);
   },
   t_phones(g) {
     const m = std('#222'), c = std('#7c5cff');
-    add(g, new THREE.TorusGeometry(0.76, 0.06, 12, 40, Math.PI), m, 0, HEAD.y + 0.05, 0);
-    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, -0.76, HEAD.y, 0, 0, 0, Math.PI / 2);
-    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, 0.76, HEAD.y, 0, 0, 0, Math.PI / 2);
+    add(g, new THREE.TorusGeometry(0.86, 0.06, 12, 40, Math.PI), m, 0, HEAD.y + 0.05, 0, 0, 0, 0, [1, 0.92, 1]);
+    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, -0.86, HEAD.y, 0, 0, 0, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.3, 0.3, 0.2, 24), c, 0.86, HEAD.y, 0, 0, 0, Math.PI / 2);
   },
   t_top(g) {
     const m = std('#1b1b1f', { roughness: 0.35 });
-    add(g, new THREE.CylinderGeometry(0.84, 0.84, 0.07, 40), m, 0, TOP + 0.02, 0);
+    add(g, new THREE.CylinderGeometry(0.9, 0.9, 0.07, 40), m, 0, TOP + 0.04, 0);
     add(g, new THREE.CylinderGeometry(0.5, 0.5, 0.95, 40), m, 0, TOP + 0.5, 0);
     add(g, new THREE.CylinderGeometry(0.505, 0.505, 0.16, 40), std('#b3201e'), 0, TOP + 0.15, 0);
   },
   t_viking(g) {
     const m = std('#9aa3ad', { metalness: 0.6, roughness: 0.35 }), h = std('#f3ead2');
-    add(g, dome(0.76), m, 0, TOP - 0.22, 0, 0, 0, 0, [1, 0.8, 0.96]);
-    add(g, new THREE.CylinderGeometry(0.78, 0.78, 0.16, 32), std('#7b838c', { metalness: 0.6, roughness: 0.4 }), 0, TOP - 0.15, 0);
-    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, -0.92, TOP + 0.22, 0, 0, 0, 0.85);
-    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, 0.92, TOP + 0.22, 0, 0, 0, -0.85);
+    add(g, dome(0.88), m, 0, TOP - 0.24, 0, 0, 0, 0, [1, 0.8, 0.97]);
+    add(g, new THREE.CylinderGeometry(0.9, 0.9, 0.16, 40), std('#7b838c', { metalness: 0.6, roughness: 0.4 }), 0, TOP - 0.17, 0, 0, 0, 0, [1, 1, 0.97]);
+    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, -1.0, TOP + 0.22, 0, 0, 0, 0.85);
+    add(g, new THREE.ConeGeometry(0.14, 0.75, 16), h, 1.0, TOP + 0.22, 0, 0, 0, -0.85);
   },
   t_halo(g) { add(g, new THREE.TorusGeometry(0.55, 0.07, 16, 48), std('#ffd84d', { emissive: '#ffcc33', emissiveIntensity: 0.9, metalness: 0.3 }), 0, TOP + 0.55, 0, Math.PI / 2); },
   t_crown(g) {
     const m = gold();
-    add(g, new THREE.CylinderGeometry(0.62, 0.62, 0.32, 40, 1, true), Object.assign(m, { side: THREE.DoubleSide }), 0, TOP + 0.14, 0);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, new THREE.ConeGeometry(0.1, 0.32, 4), m, Math.sin(a) * 0.6, TOP + 0.45, Math.cos(a) * 0.6); }
-    add(g, new THREE.SphereGeometry(0.09, 12, 8), std('#e2312f', { roughness: 0.2 }), 0, TOP + 0.14, 0.62);
-    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), -0.42, TOP + 0.14, 0.45);
-    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), 0.42, TOP + 0.14, 0.45);
+    add(g, new THREE.CylinderGeometry(0.7, 0.7, 0.32, 40, 1, true), Object.assign(m, { side: THREE.DoubleSide }), 0, TOP + 0.15, 0);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, new THREE.ConeGeometry(0.1, 0.32, 4), m, Math.sin(a) * 0.68, TOP + 0.46, Math.cos(a) * 0.68); }
+    add(g, new THREE.SphereGeometry(0.09, 12, 8), std('#e2312f', { roughness: 0.2 }), 0, TOP + 0.15, 0.7);
+    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), -0.48, TOP + 0.15, 0.51);
+    add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), 0.48, TOP + 0.15, 0.51);
   },
   a_shades(g) {
     const m = std('#111', { roughness: 0.15, metalness: 0.4 });
     add(g, box(0.44, 0.25, 0.06), m, -0.26, HEAD.y + 0.1, HEAD.d / 2 + 0.03);
     add(g, box(0.44, 0.25, 0.06), m, 0.26, HEAD.y + 0.1, HEAD.d / 2 + 0.03);
     add(g, box(0.12, 0.05, 0.05), m, 0, HEAD.y + 0.15, HEAD.d / 2 + 0.03);
+    [-1, 1].forEach((sd) => add(g, box(0.05, 0.05, 0.72), m, sd * 0.68, HEAD.y + 0.16, 0.28));
   },
   a_scarf(g) {
     const m = std('#2f9e4f', { roughness: 0.95 });
@@ -133,13 +151,24 @@ const MODELS = {
   a_pack(g) {
     const m = std('#e8a23a', { roughness: 0.8 });
     add(g, box(1.5, 1.6, 0.6), m, 0, 3.05, -0.82);
-    add(g, box(1.0, 0.6, 0.2), std('#c98322', { roughness: 0.8 }), 0, 2.6, -1.18);
+    const d = std('#c98322', { roughness: 0.8 });
+    add(g, box(1.0, 0.6, 0.2), d, 0, 2.6, -1.18);
+    // straps over the shoulders and down the chest
+    [-1, 1].forEach((sd) => {
+      add(g, box(0.2, 0.06, 1.08), d, sd * 0.76, 4.03, -0.02);
+      add(g, box(0.2, 1.2, 0.06), d, sd * 0.72, 3.42, 0.53);
+    });
   },
   a_cape(g) { add(g, box(1.95, 3.0, 0.06), std('#c21f2b', { roughness: 0.7, side: THREE.DoubleSide }), 0, 2.5, -0.62, 0.13); },
   a_chain(g) {
     const m = gold();
-    add(g, new THREE.TorusGeometry(0.5, 0.045, 10, 40), m, 0, 3.72, 0.2, 1.15);
-    add(g, new THREE.CylinderGeometry(0.17, 0.17, 0.06, 24), m, 0, 3.32, 0.54, Math.PI / 2);
+    const path = new THREE.CatmullRomCurve3([
+      [0, 4.06, -0.45], [0.72, 4.05, -0.3], [0.74, 4.05, 0.2], [0.66, 4.0, 0.51], [0.48, 3.78, 0.55], [0.24, 3.52, 0.55],
+      [0, 3.44, 0.55], [-0.24, 3.52, 0.55], [-0.48, 3.78, 0.55], [-0.66, 4.0, 0.51], [-0.74, 4.05, 0.2], [-0.72, 4.05, -0.3]
+    ].map((p) => new THREE.Vector3(...p)), true);
+    add(g, new THREE.TubeGeometry(path, 96, 0.045, 8, true), m);
+    add(g, new THREE.CylinderGeometry(0.17, 0.17, 0.06, 24), m, 0, 3.3, 0.57, Math.PI / 2);
+    add(g, box(0.08, 0.16, 0.03), std('#7a4a00', { metalness: 0.4, roughness: 0.4 }), 0.02, 3.3, 0.61);
   },
   // ---------- theme rewards ----------
   t_helmet(g) {
@@ -229,9 +258,9 @@ const MODELS = {
 // ---------- build an avatar ----------
 export async function build(wear, T) {
   const g = new THREE.Group(), skin = wear.skin || '#f5c542';
-  const [face, torsoT, armT, legT] = await Promise.all([
+  const [face, torsoT, armT, legT, backT] = await Promise.all([
     svgTexture(T(wear, 'face'), 256, 232), svgTexture(T(wear, 'torso'), 256, 256),
-    svgTexture(T(wear, 'arm'), 96, 256), svgTexture(T(wear, 'leg'), 128, 256)
+    svgTexture(T(wear, 'arm'), 96, 256), svgTexture(T(wear, 'leg'), 128, 256), svgTexture(T(wear, 'back') || T(wear, 'torso'), 256, 256)
   ]);
   const skinM = std(skin);
   const tex = (t) => t ? std('#ffffff', { map: t }) : skinM;
@@ -240,12 +269,14 @@ export async function build(wear, T) {
   add(g, new RoundedBoxGeometry(HEAD.w, HEAD.h, HEAD.d, 3, 0.16), [skinM, skinM, skinM, skinM, tex(face), skinM], 0, HEAD.y, 0);
   // torso: shirt on front and back, shirt colour on the sides
   const tSide = edge(torsoT, skin);
-  add(g, new THREE.BoxGeometry(2, 2, 1), [tSide, tSide, tSide, tSide, tex(torsoT), tex(torsoT)], 0, 3, 0);
+  add(g, new THREE.BoxGeometry(2, 2, 1), [tSide, tSide, tSide, tSide, tex(torsoT), tex(backT || torsoT)], 0, 3, 0);
   // arms + legs wear the sleeve / pants texture all the way round
   const armM = tex(armT), legM = tex(legT), armTop = edge(armT, skin), legTop = edge(legT, skin);
   [-1.5, 1.5].forEach((x) => add(g, new THREE.BoxGeometry(1, 2, 1), [armM, armM, armTop, skinM, armM, armM], x, 3, 0));
   [-0.5, 0.5].forEach((x) => add(g, new THREE.BoxGeometry(0.98, 2, 1), [legM, legM, legTop, legM, legM, legM], x, 1, 0));
-  [wear.hat === 't_helmet' ? null : wear.hair, wear.hat].concat(wear.acc || []).forEach((id) => { if (MODELS[id]) MODELS[id](g); });
+  const cut = COVER[wear.hat], o = { hat: cut != null, clip: cut ? new THREE.Plane(new THREE.Vector3(0, -1, 0), cut) : null };
+  g.userData.clip = o.clip ? [o.clip, cut] : null;
+  [wear.hat === 't_helmet' ? null : wear.hair, wear.hat].concat(wear.acc || []).forEach((id) => { if (MODELS[id]) MODELS[id](g, o); });
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   return g;
 }
@@ -273,7 +304,7 @@ export function createView(T) {
   canvas.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.localClippingEnabled = true;
   const { scene, cam } = stage(renderer, 1, 1); frame(cam);
   let model = null, ry = 0.5, vel = 0, drag = false, lastX = 0, idle = 0, alive = true, ver = 0;
   canvas.addEventListener('pointerdown', (e) => { drag = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
@@ -292,7 +323,10 @@ export function createView(T) {
     if (!canvas.isConnected) return;
     size();
     if (!drag) { vel *= 0.94; ry += vel; if (++idle > 120 && !reduce) ry += 0.004; }
-    if (model) { model.rotation.y = ry; model.position.y = reduce ? 0 : Math.sin(t / 900) * 0.05; }
+    if (model) {
+      model.rotation.y = ry; model.position.y = reduce ? 0 : Math.sin(t / 900) * 0.05;
+      const c = model.userData.clip; if (c) c[0].constant = c[1] + model.position.y;
+    }
     renderer.render(scene, cam);
   }
   requestAnimationFrame(loop);
@@ -315,7 +349,7 @@ export async function snapshot(wear, T, opts = {}) {
   if (!snapR) {
     const c = document.createElement('canvas');
     snapR = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    snapR.shadowMap.enabled = true; snapR.outputColorSpace = THREE.SRGBColorSpace; snapR.toneMapping = THREE.ACESFilmicToneMapping;
+    snapR.shadowMap.enabled = true; snapR.outputColorSpace = THREE.SRGBColorSpace; snapR.toneMapping = THREE.ACESFilmicToneMapping; snapR.localClippingEnabled = true;
     snapS = stage(snapR, 1, 1);
   }
   snapR.setPixelRatio(1); snapR.setSize(size, size, false);
