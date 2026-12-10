@@ -211,6 +211,19 @@ const MODELS = {
     add(g, arc, m, 0.06, TOP - 0.3, z, 0, 0, Math.PI / 2).castShadow = false;
     add(g, arc, m, 0.06, TOP - 0.43, z, 0, 0, -Math.PI / 2).castShadow = false;
   },
+  h_bacon(g, o) {
+    // the classic starter hair: wavy brown strips swept forward and to the side, no cap underneath
+    const base = hairMat('#5e3315', o, 0.8), cols = [hairMat('#7a4520', o, 0.6), hairMat('#b8763f', o, 0.5)];
+    if (o.hat) { hairCap(g, '#6b3a17', o); return; }
+    add(g, box(1.3, 0.06, 1.22), base, 0, TOP + 0.01, -0.02);
+    [-1, 1].forEach((sd) => add(g, box(0.08, 0.32, 0.5), base, sd * 0.665, TOP - 0.22, -0.25));
+    [-0.56, -0.37, -0.18, 0.01, 0.2, 0.39, 0.56].forEach((x, i) => {
+      const w = (z) => Math.sin(z * 9 + i * 1.7) * 0.035;
+      const pts = [[-0.66, TOP - 0.42], [-0.6, TOP - 0.05], [-0.3, TOP + 0.08], [0.1, TOP + 0.1], [0.45, TOP + 0.06], [0.68, TOP - 0.12], [0.72, TOP - 0.3]]
+        .map(([z, y], k) => new THREE.Vector3(x + w(z) + (k > 3 ? (k - 3) * 0.07 : 0), y, z));
+      add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.09, 8), cols[i % 2]);
+    });
+  },
   h_moptop(g) {
     const m = std('#5e3b1c', { roughness: 0.85 });
     add(g, dome(0.86), m, 0, TOP - 0.3, -0.02, 0, 0, 0, [1, 0.8, 1]);
@@ -427,6 +440,14 @@ const MODELS = {
   },
   a_rudolph(g) {
     add(g, new THREE.SphereGeometry(0.15, 24, 16), std('#e3101e', { emissive: '#ff1a1a', emissiveIntensity: 0.9, roughness: 0.2 }), 0, HEAD.y - 0.12, HEAD.d / 2 + 0.08);
+  },
+  a_machete(g) {
+    const x = -1.5, z = 0.62;
+    add(g, new THREE.CylinderGeometry(0.08, 0.08, 0.45, 12), std('#3a2414', { roughness: 0.8 }), x, 2.05, z);
+    add(g, box(0.3, 0.06, 0.1), std('#555', { metalness: 0.6, roughness: 0.4 }), x, 1.8, z);
+    const steel = std('#d3d9df', { metalness: 0.35, roughness: 0.3 });
+    add(g, box(0.24, 1.4, 0.04), steel, x + 0.03, 1.08, z);
+    add(g, box(0.17, 0.28, 0.04), steel, x - 0.01, 0.36, z, 0, 0, -0.45);
   },
   a_candycane(g) {
     const w = std('#ffffff', { roughness: 0.25 }), r = std('#e3101e', { roughness: 0.25 }), x = -1.3, z = 0.6;

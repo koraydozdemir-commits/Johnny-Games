@@ -7,12 +7,15 @@
   function S() { return L().state; }
 
   // ---------- the rig (viewBox 0 0 120 170) ----------
-  var SKINS = ['#f5c542', '#ffd9b3', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a1e', '#a3c9f0', '#9be37a', '#ff9eb5', '#c9c9c9', '#7c5cff'];
+  var SKINS = ['#f5c542', '#ffd9b3', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a1e', '#a3c9f0', '#9be37a', '#ff9eb5', '#c9c9c9', '#7c5cff', '#111111', '#e01010'];
   function shade(hex, amt) {
     var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
     var f = function (v) { return Math.max(0, Math.min(255, Math.round(v + amt))); };
     return '#' + ((1 << 24) + (f(r) << 16) + (f(g) << 8) + f(b)).toString(16).slice(1);
   }
+  // faces are drawn in near-black, so on very dark skin they switch to white to stay visible
+  function dark(hex) { var n = parseInt(hex.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 45; }
+  function faceFor(svg, skin) { return dark(skin) ? svg.split('#1d1d1d').join('#f2f2f2') : svg; }
   // body parts, coloured by the shirt / pants / skin
   function torso(c, extra) { return '<rect x="32" y="50" width="56" height="52" rx="4" fill="' + c + '"/><rect x="32" y="50" width="56" height="8" rx="4" fill="#fff" opacity=".12"/>' + (extra || ''); }
   function arms(c) { return '<rect x="11" y="51" width="19" height="49" rx="5" fill="' + c + '"/><rect x="90" y="51" width="19" height="49" rx="5" fill="' + c + '"/>'; }
@@ -81,6 +84,11 @@
     // ---------- pop culture (inspired-by) ----------
     ['h_quiff', 'hair', 'Rockstar Quiff', 500, function () { return '<path d="M36 24V14q0-12 20-13q22-1 28 9q3 5-4 7H41v7z" fill="#121212"/><path d="M41 10q8-20 36-12q-8 2-13 9z" fill="#1c1c1c"/><path d="M48 2q10-6 22-3" stroke="#555" stroke-width="1.5" fill="none"/><rect x="37" y="16" width="4" height="17" fill="#121212"/><rect x="79" y="16" width="4" height="17" fill="#121212"/>'; }],
     ['h_kingpop', 'hair', 'King of Pop Curls', 500, function () { return '<path d="M36 22q-2-20 24-20t24 20v28q-4 5-8 1V17H44v34q-4 4-8-1z" fill="#0e0e0e"/><path d="M37 18q0-15 23-15t23 15q-11-7-23-5t-23 5z" fill="#141414"/><path d="M60 4q-2 5 0 10" stroke="#2e2e2e" stroke-width="1.2" fill="none"/><g fill="#0e0e0e"><circle cx="37" cy="50" r="3.6"/><circle cx="42" cy="53" r="3.4"/><circle cx="78" cy="53" r="3.4"/><circle cx="83" cy="50" r="3.6"/></g><path d="M38 26q3 4 0 8t0 8M82 26q-3 4 0 8t0 8M48 7q-6 3-9 9M72 7q6 3 9 9" stroke="#3a3a3a" stroke-width="1.2" fill="none"/><path d="M59 12q-5 4-2 8q3 3-1 6" stroke="#0e0e0e" stroke-width="2.4" stroke-linecap="round" fill="none"/>'; }],
+    ['h_bacon', 'hair', 'Bacon Hair', 300, function () { return '<path d="M37 21V12q0-10 23-10t23 10v9l-3-4-3 5-3-6z" fill="#6b3a17"/><path d="M83 13q-10-3-22 1t-22 10q-1-4 1-7q12-9 24-9t19 5z" fill="#7a4520"/><path d="M41 6q5 3 10 0t10 0 10 0 10 1M39 12q6 3 12 0t12 0 12 0 7 0M44 19q5-4 10-3t10-3 10-1" stroke="#b8763f" stroke-width="2.2" fill="none" stroke-linecap="round"/><rect x="37" y="15" width="4" height="13" fill="#6b3a17"/><rect x="79" y="15" width="4" height="13" fill="#6b3a17"/>'; }],
+    ['s_bike', 'shirt', 'Blue Bike Shirt & Jacket', 250, function () { return torso('#1c1c20', front('<rect x="49" y="50" width="22" height="52" fill="#2f7fe0"/><path d="M49 50l-6 14 6 4zM71 50l6 14-6 4z" fill="#2a2a30"/><path d="M49 50v52M71 50v52" stroke="#0c0c0e" stroke-width="1.6"/><path d="M53 60h14" stroke="#5aa2ff" stroke-width="2"/><rect x="36" y="84" width="9" height="2" fill="#9aa0a8"/><rect x="75" y="84" width="9" height="2" fill="#9aa0a8"/>', '<path d="M32 62h56" stroke="#2a2a30" stroke-width="3"/>')) + sleeves('#1c1c20', 49) + '<rect x="11" y="94" width="19" height="6" fill="#2a2a30"/><rect x="90" y="94" width="19" height="6" fill="#2a2a30"/>'; }],
+    ['p_greenjeans', 'pants', 'Green Jeans', 120, function () { return legs('#2e5b2b', '<path d="M46 106v52M74 106v52" stroke="#24481f" stroke-width="1.5"/><rect x="33" y="104" width="54" height="5" fill="#24481f"/>'); }],
+    ['s_slasher', 'shirt', 'Camp Slasher Jacket', 450, function () { return torso('#4a4f33', front('<path d="M53 50l7 11 7-11z" fill="#2c2f1e"/><path d="M60 61v41" stroke="#2c2f1e" stroke-width="2"/><rect x="38" y="66" width="13" height="11" fill="#3e432a" stroke="#2c2f1e"/><rect x="69" y="66" width="13" height="11" fill="#3e432a" stroke="#2c2f1e"/><path d="M73 84l6 6M41 56l4 5" stroke="#2c2f1e" stroke-width="1.6"/><circle cx="47" cy="90" r="4" fill="#5c5f40" opacity=".7"/>', '<path d="M40 62l8 10M72 78l6-6" stroke="#2c2f1e" stroke-width="1.6"/>') + '<path d="M32 102v-5l4 5 4-6 5 6 4-4 5 4 5-6 4 6 5-5 4 5 5-6 4 6 3-3v3z" fill="#2c2f1e"/>') + sleeves('#4a4f33', 49) + '<path d="M11 100l3-5 3 5 3-4 4 4 3-5 3 5M90 100l3-5 3 5 3-4 4 4 3-5 3 5" fill="#2c2f1e"/>'; }],
+    ['a_machete', 'acc', 'Camp Machete', 400, function () { return '<rect x="17" y="90" width="7" height="14" rx="2" fill="#3a2414"/><rect x="15" y="103" width="11" height="3" rx="1" fill="#555"/><path d="M17 106h7v38q0 9-8 12z" fill="#b8c0c8" stroke="#7d868f"/><path d="M22 108v36" stroke="#e6ebf0" stroke-width="1.2"/>'; }, 'hand'],
     ['h_moptop', 'hair', 'Mop Top', 400, function () { return '<path d="M34 30V16q0-14 26-14t26 14v14q-3-7-6-8V22H40v0q-3 1-6 8z" fill="#5e3b1c"/><path d="M38 14h44v8q-22 4-44 0z" fill="#5e3b1c"/><path d="M44 20v4M52 21v4M60 21v4M68 21v4M76 20v4" stroke="#3e2610" stroke-width="1.5"/>'; }],
     ['h_frost', 'hair', 'Bleach Spikes', 300, function () { return '<path d="M37 18l3-10 5 5 4-9 5 8 6-10 5 9 5-8 4 9 5-5 3 11z" fill="#6b4a2a"/><path d="M40 8l2-6 3 4zM49 4l2-7 3 6zM60 3l1-8 4 7zM70 4l2-7 3 7zM78 8l2-5 2 6z" fill="#f5e08a"/><rect x="37" y="12" width="46" height="6" fill="#6b4a2a"/>'; }],
     ['h_mullet', 'hair', 'Mullet Legend', 350, function () { return '<rect x="37" y="5" width="46" height="11" rx="5" fill="#8a5a2b"/><path d="M36 14h6v38l-6-4zM78 14h6v34l-6 4z" fill="#8a5a2b"/><path d="M38 50q22 6 44 0v6q-22 6-44 0z" fill="#7a4e24"/>'; }],
@@ -142,7 +150,7 @@
   var TN = { backrooms: 'The Backrooms', galaxy: 'Galaxy', retro: 'Retro Bowl', ps4: 'PS4', x360: 'Xbox 360', rbx16: 'Roblox 2016', rbxx: 'Roblox Xbox', aero: 'Frutiger Aero', vice: 'Vice City', surv: 'Doomsday Survivor' };
   var REWARD = {}; // theme id -> item
   // bundles: a few items together for less
-  var BUNDLES = [['b_king', 'King of Pop', ['h_kingpop', 's_thriller', 'p_moonwalk', 'a_glove']], ['b_chem', 'Chemistry Teacher Set', ['t_porkpie', 'a_chemspecs', 'a_goatee', 's_hazmat']], ['b_ghost', 'Ghost Hunter Kit', ['s_ghost', 'a_protonpack', 'p_black']]];
+  var BUNDLES = [['b_king', 'King of Pop', ['h_kingpop', 's_thriller', 'p_moonwalk', 'a_glove']], ['b_chem', 'Chemistry Teacher Set', ['t_porkpie', 'a_chemspecs', 'a_goatee', 's_hazmat']], ['b_ghost', 'Ghost Hunter Kit', ['s_ghost', 'a_protonpack', 'p_black']], ['b_slasher', 'Camp Slasher', ['a_hockey', 's_slasher', 'p_black', 'a_machete']], ['b_bacon', 'The Bacon', ['h_bacon', 's_bike', 'p_greenjeans']]];
   var BUND = {}; BUNDLES.forEach(function (b) { BUND[b[0]] = b; });
   function bundleLeft(b) { return b[2].filter(function (id) { return !owns(id); }); }
   function bundlePrice(b) { var full = 0; bundleLeft(b).forEach(function (id) { full += BY[id][3]; }); return { full: full, price: Math.round(full * 0.7 / 10) * 10 }; }
@@ -168,7 +176,7 @@
     var slot = function (s) { return acc.filter(function (id) { return BY[id][5] === s; }).map(g).join(''); };
     var head = '<rect x="38" y="6" width="44" height="40" rx="8" fill="' + skin + '"/><rect x="38" y="6" width="44" height="10" rx="7" fill="#fff" opacity=".13"/>';
     var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + slot('feet') + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('hand') + slot('waist') + slot('neck') +
-      head + g(w.face || DEFAULT.face) + slot('beard') + slot('nose') + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
+      head + faceFor(g(w.face || DEFAULT.face), skin) + slot('beard') + slot('nose') + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
     var vb = opts.head ? '24 -24 72 72' : '-4 -24 128 190';
     return '<svg class="' + (opts.cls || 'jgav') + '" viewBox="' + vb + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
   }
@@ -279,7 +287,7 @@
   // ---------- 3D (three.js, loaded on demand) ----------
   function texSVG(w, kind) {
     var skin = w.skin || DEFAULT.skin, g = function (id) { var it = BY[id]; return it ? it[4](skin) : ''; }, vb, body;
-    if (kind === 'face') { vb = '38 6 44 40'; body = '<rect x="20" y="-10" width="80" height="70" fill="' + skin + '"/>' + g(w.face || DEFAULT.face); }
+    if (kind === 'face') { vb = '38 6 44 40'; body = '<rect x="20" y="-10" width="80" height="70" fill="' + skin + '"/>' + faceFor(g(w.face || DEFAULT.face), skin); }
     else if (kind === 'back') { BACK = true; try { vb = '33 51 54 50'; body = '<rect x="20" y="40" width="80" height="70" fill="' + skin + '"/>' + g(w.shirt || DEFAULT.shirt); } finally { BACK = false; } }
     else if (kind === 'torso') { vb = '33 51 54 50'; body = '<rect x="20" y="40" width="80" height="70" fill="' + skin + '"/>' + g(w.shirt || DEFAULT.shirt); }
     else if (kind === 'arm') { vb = '12 52 17 47'; body = '<rect x="0" y="40" width="40" height="70" fill="' + skin + '"/>' + g(w.shirt || DEFAULT.shirt); }
