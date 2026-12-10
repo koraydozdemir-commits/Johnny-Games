@@ -1,0 +1,36 @@
+name: Fetch Galaxy theme photos (one-off)
+
+# Downloads the three James Webb photos (NASA, ESA, CSA, STScI; public domain) from
+# Wikimedia Commons and commits them to images/ so the Galaxy theme loads them from
+# the site itself instead of Wikimedia (which school filters block).
+on:
+  push:
+    branches: [galaxy-images]
+    paths: ['.github/workflows/fetch-galaxy.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and resize
+        run: |
+          set -e
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          UA="JohnnyGamesBot/1.0 (https://github.com/koraydozdemir-commits/Johnny-Games)"
+          get() {
+            curl -fsSL -A "$UA" --retry 3 -o "/tmp/$1.src" "https://commons.wikimedia.org/wiki/Special:FilePath/$2?width=1920"
+            convert "/tmp/$1.src" -strip -resize '1920x1920>' -interlace Plane -quality 78 "images/$1.jpg"
+            convert "/tmp/$1.src" -strip -resize '240x240^' -gravity center -extent 240x160 -quality 75 "images/$1-sm.jpg"
+          }
+          get galaxy-cliffs  "NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg"
+          get galaxy-pillars "Pillars_of_Creation_(NIRCam_Image).jpg"
+          get galaxy-quintet "Stephan%27s_Quintet_taken_by_James_Webb_Space_Telescope.jpg"
+          ls -la images/galaxy-*
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "Add Galaxy theme photos (James Webb, public domain)"
+          file_pattern: "images/galaxy-*.jpg"
