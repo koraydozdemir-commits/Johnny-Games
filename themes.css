@@ -1,0 +1,127 @@
+/* Shop themes. Applied as html.jgt-<id> by the coin shop (live.js).
+   Event themes (doomsday / horror) take priority while they run. */
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Source+Sans+3:wght@400;600;700;800&display=swap");
+
+/* ================= GALAXY ================= */
+html.jgt-galaxy body{background:#04020d!important}
+html.jgt-galaxy body:before{
+ background:
+  radial-gradient(1.5px 1.5px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#cfe8ff,transparent),
+  radial-gradient(1.5px 1.5px at 200px 160px,#fff,transparent),radial-gradient(1px 1px at 60px 200px,#ffd6f5,transparent),
+  radial-gradient(1px 1px at 260px 40px,#fff,transparent),radial-gradient(2px 2px at 300px 230px,#b9d8ff,transparent),
+  radial-gradient(ellipse at 20% 30%,rgba(140,60,255,.45),transparent 45%),
+  radial-gradient(ellipse at 80% 70%,rgba(0,190,255,.32),transparent 45%),
+  radial-gradient(ellipse at 60% 10%,rgba(255,60,180,.25),transparent 40%),
+  #04020d!important;
+ background-size:320px 260px,320px 260px,320px 260px,320px 260px,320px 260px,320px 260px,100% 100%,100% 100%,100% 100%!important;
+ filter:none!important;opacity:1!important;animation:jgtDrift 120s linear infinite}
+@keyframes jgtDrift{to{background-position:-640px 520px,-640px 520px,-640px 520px,-640px 520px,-640px 520px,-640px 520px,0 0,0 0,0 0}}
+html.jgt-galaxy .console-rail,html.jgt-galaxy .bar,html.jgt-galaxy .tb{background:rgba(12,6,34,.72)!important;border-color:rgba(160,120,255,.28)!important;box-shadow:0 0 30px rgba(120,60,255,.25)!important}
+html.jgt-galaxy .brand-mark{background:linear-gradient(135deg,#ff4fd8,#7a3cff 50%,#00c8ff)!important;box-shadow:0 0 24px rgba(160,80,255,.7)!important}
+html.jgt-galaxy .tab.on,html.jgt-galaxy .tab:hover{background:rgba(140,80,255,.22)!important;border-color:rgba(190,150,255,.5)!important}
+html.jgt-galaxy .hero h1,html.jgt-galaxy #allTitle{background:linear-gradient(90deg,#fff,#d4b8ff 40%,#7fe3ff);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important}
+html.jgt-galaxy .hero-kicker{color:#8fe9ff!important}
+html.jgt-galaxy .card{background:rgba(18,10,44,.75)!important;border-color:rgba(160,120,255,.3)!important}
+html.jgt-galaxy #grid.grid>.card.is-selected,html.jgt-galaxy #grid .card:hover{border-color:#b89bff!important;box-shadow:0 0 0 2px #7fe3ff66,0 0 40px rgba(140,80,255,.6),0 26px 70px #000c!important}
+html.jgt-galaxy #jg-tools button,html.jgt-galaxy #jg-tools select,html.jgt-galaxy #jg-tools .jg-popular,html.jgt-galaxy #jg-feedback summary,html.jgt-galaxy .rail-link,html.jgt-galaxy .search-shell,html.jgt-galaxy .hero-action,html.jgt-galaxy .tb a,html.jgt-galaxy .tb button{background:rgba(40,20,90,.45)!important;border-color:rgba(160,120,255,.35)!important}
+
+/* ================= PS4 ================= */
+html.jgt-ps4 body{background:#00174d!important;font-family:"Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 body:before{
+ background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 400' preserveAspectRatio='none'%3E%3Cpath d='M0 220 C300 120 500 320 800 220 C1100 120 1300 320 1600 220 L1600 400 L0 400Z' fill='%23ffffff' fill-opacity='.06'/%3E%3Cpath d='M0 260 C350 180 450 340 800 260 C1150 180 1250 340 1600 260 L1600 400 L0 400Z' fill='%23ffffff' fill-opacity='.05'/%3E%3C/svg%3E") 0 100%/200% 60% repeat-x,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 400' preserveAspectRatio='none'%3E%3Cpath d='M0 200 C400 300 400 100 800 200 C1200 300 1200 100 1600 200' stroke='%23ffffff' stroke-opacity='.18' stroke-width='2' fill='none'/%3E%3C/svg%3E") 0 70%/200% 40% repeat-x,
+  radial-gradient(ellipse at 50% 120%,#2a7fff 0,transparent 60%),
+  linear-gradient(180deg,#001a5c,#0040a8 70%,#0a5ad6)!important;
+ filter:none!important;opacity:1!important;animation:jgtWave 40s linear infinite}
+@keyframes jgtWave{to{background-position:-200% 100%,200% 70%,0 0,0 0}}
+html.jgt-ps4 .console-rail,html.jgt-ps4 .bar,html.jgt-ps4 .tb{background:rgba(0,20,70,.35)!important;border-color:rgba(255,255,255,.14)!important;box-shadow:none!important}
+html.jgt-ps4 .brand-mark{background:transparent!important;border:2px solid #fff!important;box-shadow:none!important;border-radius:50%!important}
+html.jgt-ps4 .tab,html.jgt-ps4 .rail-link{font-weight:400!important;letter-spacing:.02em}
+html.jgt-ps4 .tab.on{background:rgba(255,255,255,.14)!important;border-color:transparent!important;border-bottom:2px solid #fff!important;border-radius:0!important}
+html.jgt-ps4 .hero h1,html.jgt-ps4 #allTitle{font-weight:300!important;letter-spacing:.01em;text-shadow:0 2px 20px rgba(0,0,0,.35)!important;color:#fff!important}
+html.jgt-ps4 .hero-kicker{color:#9fd0ff!important}
+html.jgt-ps4 .card{border-radius:4px!important;border:0!important;background:rgba(0,30,90,.6)!important}
+html.jgt-ps4 #grid .card img{border-radius:4px 4px 0 0!important}
+html.jgt-ps4 #grid.grid>.card.is-selected,html.jgt-ps4 #grid .card:hover{box-shadow:0 0 0 3px #fff,0 0 34px rgba(120,190,255,.7),0 20px 50px rgba(0,0,0,.45)!important}
+html.jgt-ps4 #grid .card p{font-weight:400!important}
+html.jgt-ps4 #jg-tools button,html.jgt-ps4 #jg-tools select,html.jgt-ps4 #jg-tools .jg-popular,html.jgt-ps4 #jg-feedback summary,html.jgt-ps4 .rail-link,html.jgt-ps4 .search-shell,html.jgt-ps4 .hero-action,html.jgt-ps4 .tb a,html.jgt-ps4 .tb button{background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.2)!important;border-radius:4px!important}
+
+/* ================= XBOX 360 ================= */
+html.jgt-x360 body{background:#d9dcdf!important;color:#1f2a1a!important;font-family:"Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 body:before{
+ background:radial-gradient(circle at 78% 18%,rgba(126,224,46,.95) 0,rgba(92,190,20,.55) 12%,transparent 34%),
+  radial-gradient(ellipse at 50% 110%,#fff 0,transparent 55%),
+  linear-gradient(180deg,#f4f5f6 0%,#d7dadd 55%,#b9bec3 100%)!important;filter:none!important;opacity:1!important}
+html.jgt-x360 .console-rail,html.jgt-x360 .bar,html.jgt-x360 .tb{background:linear-gradient(180deg,#fdfdfd,#d9dde0)!important;border-color:#aeb4b9!important;box-shadow:0 2px 10px rgba(0,0,0,.18)!important}
+html.jgt-x360 .brand-mark{background:radial-gradient(circle at 35% 30%,#d8ff9e,#6bc41e 45%,#2f7d06)!important;border-color:#2f7d06!important;color:#fff!important;border-radius:50%!important;box-shadow:0 3px 10px rgba(60,140,10,.5),inset 0 2px 4px rgba(255,255,255,.7)!important}
+html.jgt-x360 .brand-copy,html.jgt-x360 .tab,html.jgt-x360 .rail-link,html.jgt-x360 #jgl-pill,html.jgt-x360 .tb a,html.jgt-x360 .tb button,html.jgt-x360 .tb .t{color:#2b3326!important}
+html.jgt-x360 .tab.on{background:linear-gradient(180deg,#9be84f,#5cb51b)!important;color:#fff!important;border-color:#3f8a0e!important;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+html.jgt-x360 .rail-link,html.jgt-x360 #jg-tools button,html.jgt-x360 #jg-tools select,html.jgt-x360 #jg-tools .jg-popular,html.jgt-x360 #jg-feedback summary,html.jgt-x360 .search-shell,html.jgt-x360 .hero-action,html.jgt-x360 #jgl-pill,html.jgt-x360 .tb a,html.jgt-x360 .tb button{background:linear-gradient(180deg,#ffffff,#e1e4e6 50%,#cfd3d6 51%,#e6e8ea)!important;border-color:#a8aeb3!important;color:#2b3326!important;border-radius:16px!important}
+html.jgt-x360 .bar input{color:#2b3326!important}
+html.jgt-x360 .count{color:#4a5545!important}
+html.jgt-x360 .hero{border:1px solid #9aa0a5;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+html.jgt-x360 #allTitle{color:#2b3326!important;text-shadow:none!important}
+html.jgt-x360 .section-subtitle,html.jgt-x360 #jgl-stat{color:#4a5545!important}
+html.jgt-x360 #jgl-stat b{color:#2b3326!important}
+html.jgt-x360 .card{background:linear-gradient(180deg,#ffffff,#e4e7ea)!important;border:1px solid #a8aeb3!important;border-radius:6px!important}
+html.jgt-x360 #grid .card p{color:#2b3326!important}
+html.jgt-x360 #grid .card:after{background:none!important}
+html.jgt-x360 #grid.grid>.card.is-selected,html.jgt-x360 #grid .card:hover{border-color:#5cb51b!important;box-shadow:0 0 0 3px #7ed43a,0 14px 30px rgba(0,0,0,.35)!important}
+html.jgt-x360 .site-footer{color:#4a5545!important}
+
+/* ================= ROBLOX 2016 ================= */
+html.jgt-rbx16 body{background:#e3e3e3!important;color:#343434!important;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
+html.jgt-rbx16 body:before{background:#e3e3e3!important;filter:none!important;opacity:1!important}
+html.jgt-rbx16 .console-rail,html.jgt-rbx16 .tb{background:#00a2ff!important;border:0!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;backdrop-filter:none!important}
+html.jgt-rbx16 .brand-mark{background:#fff!important;color:#00a2ff!important;border:0!important;border-radius:3px!important;box-shadow:none!important;transform:rotate(-6deg)}
+html.jgt-rbx16 .brand-copy,html.jgt-rbx16 .tab,html.jgt-rbx16 .rail-link,html.jgt-rbx16 #jgl-pill,html.jgt-rbx16 .tb .t{color:#fff!important;font-weight:700!important}
+html.jgt-rbx16 .tab{border-radius:3px!important}
+html.jgt-rbx16 .tab.on,html.jgt-rbx16 .tab:hover{background:rgba(0,0,0,.12)!important;border-color:transparent!important}
+html.jgt-rbx16 .rail-link,html.jgt-rbx16 #jgl-pill,html.jgt-rbx16 .tb a,html.jgt-rbx16 .tb button{background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.45)!important;border-radius:3px!important;color:#fff!important}
+html.jgt-rbx16 #jgl-pill .c{color:#fff!important}
+html.jgt-rbx16 .bar{background:#fff!important;border:1px solid #c3c3c3!important;border-radius:3px!important;box-shadow:0 1px 4px rgba(0,0,0,.15)!important;backdrop-filter:none!important}
+html.jgt-rbx16 .search-shell{background:#fff!important;border:1px solid #b8b8b8!important;border-radius:3px!important;color:#343434!important}
+html.jgt-rbx16 .bar input{color:#343434!important}
+html.jgt-rbx16 .count{color:#757575!important}
+html.jgt-rbx16 #jg-tools button,html.jgt-rbx16 #jg-tools select,html.jgt-rbx16 #jg-tools .jg-popular,html.jgt-rbx16 #jg-feedback summary{background:#fff!important;border:1px solid #b8b8b8!important;border-radius:3px!important;color:#343434!important;font-weight:600!important}
+html.jgt-rbx16 #jg-feature,html.jgt-rbx16 .hero-action{background:#02b757!important;border-color:#02a04c!important;color:#fff!important;border-radius:3px!important;font-weight:700!important}
+html.jgt-rbx16 .hero{border-radius:3px!important;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+html.jgt-rbx16 #allTitle{color:#343434!important;text-shadow:none!important;font-weight:700!important;font-size:24px!important}
+html.jgt-rbx16 .section-subtitle,html.jgt-rbx16 #jgl-stat{color:#757575!important}
+html.jgt-rbx16 #jgl-stat b{color:#343434!important}
+html.jgt-rbx16 .card{background:#fff!important;border:1px solid #c3c3c3!important;border-radius:3px!important;box-shadow:0 1px 3px rgba(0,0,0,.12)!important}
+html.jgt-rbx16 #grid .card img{border-radius:3px 3px 0 0!important}
+html.jgt-rbx16 #grid .card p{color:#343434!important;font-weight:700!important}
+html.jgt-rbx16 #grid .card:after{background:none!important}
+html.jgt-rbx16 #grid.grid>.card.is-selected,html.jgt-rbx16 #grid .card:hover{border-color:#00a2ff!important;box-shadow:0 4px 12px rgba(0,0,0,.25)!important}
+html.jgt-rbx16 .jg-badge{background:#fff!important;color:#00a2ff!important;border-color:#00a2ff!important;border-radius:3px!important}
+html.jgt-rbx16 .site-footer{color:#757575!important}
+
+/* ================= RETRO BOWL ================= */
+html.jgt-retro body{background:#2f7d32!important;font-family:"Press Start 2P",ui-monospace,monospace}
+html.jgt-retro body:before{
+ background:
+  repeating-linear-gradient(90deg,transparent 0 158px,rgba(255,255,255,.55) 158px 162px),
+  repeating-linear-gradient(90deg,#3d9140 0 80px,#368638 80px 160px)!important;filter:none!important;opacity:1!important;image-rendering:pixelated}
+html.jgt-retro .console-rail,html.jgt-retro .bar,html.jgt-retro .tb{background:#14213d!important;border:0!important;border-bottom:4px solid #fca311!important;box-shadow:0 4px 0 #0008!important;backdrop-filter:none!important}
+html.jgt-retro .bar{border:4px solid #fff!important;border-radius:0!important}
+html.jgt-retro .brand-mark{background:#fca311!important;color:#14213d!important;border:3px solid #fff!important;border-radius:0!important;box-shadow:3px 3px 0 #000!important;font-family:"Press Start 2P",monospace!important;font-size:11px!important}
+html.jgt-retro .brand-copy,html.jgt-retro .tab,html.jgt-retro .rail-link,html.jgt-retro #jgl-pill,html.jgt-retro #jg-tools button,html.jgt-retro #jg-tools select,html.jgt-retro #jg-tools .jg-popular,html.jgt-retro #jg-feedback summary,html.jgt-retro .hero-action,html.jgt-retro .tb a,html.jgt-retro .tb button,html.jgt-retro .tb .t{font-family:"Press Start 2P",monospace!important;font-size:9px!important;letter-spacing:0!important;color:#fff!important}
+html.jgt-retro .tab,html.jgt-retro .rail-link,html.jgt-retro #jgl-pill,html.jgt-retro #jg-tools button,html.jgt-retro #jg-tools select,html.jgt-retro #jg-tools .jg-popular,html.jgt-retro #jg-feedback summary,html.jgt-retro .search-shell,html.jgt-retro .hero-action,html.jgt-retro .tb a,html.jgt-retro .tb button{border-radius:0!important;border:3px solid #fff!important;background:#14213d!important;box-shadow:3px 3px 0 #000!important}
+html.jgt-retro .tab.on,html.jgt-retro .tab:hover,html.jgt-retro #jg-tools button:hover{background:#fca311!important;color:#14213d!important}
+html.jgt-retro .bar input{font-family:"Press Start 2P",monospace!important;font-size:10px!important}
+html.jgt-retro .hero{border:4px solid #fff;border-radius:0!important;box-shadow:6px 6px 0 #000}
+html.jgt-retro .hero h1,html.jgt-retro #allTitle{font-family:"Press Start 2P",monospace!important;color:#fff!important;text-shadow:4px 4px 0 #000!important;letter-spacing:0!important;line-height:1.35!important}
+html.jgt-retro .hero h1{font-size:clamp(18px,3vw,34px)!important}
+html.jgt-retro #allTitle{font-size:16px!important;color:#fca311!important}
+html.jgt-retro .hero-kicker{color:#fca311!important;font-family:"Press Start 2P",monospace!important;letter-spacing:0!important}
+html.jgt-retro .hero p,html.jgt-retro .section-subtitle,html.jgt-retro #jgl-stat{font-family:"Press Start 2P",monospace!important;font-size:9px!important;line-height:1.8!important;color:#fff!important;text-shadow:2px 2px 0 #000}
+html.jgt-retro .card{border-radius:0!important;border:4px solid #fff!important;background:#14213d!important;box-shadow:6px 6px 0 rgba(0,0,0,.55)!important}
+html.jgt-retro #grid .card img{border-radius:0!important;image-rendering:pixelated}
+html.jgt-retro #grid .card p{font-family:"Press Start 2P",monospace!important;font-size:9px!important;color:#fff!important}
+html.jgt-retro #grid .card:after{background:none!important}
+html.jgt-retro #grid.grid>.card.is-selected,html.jgt-retro #grid .card:hover{border-color:#fca311!important;box-shadow:6px 6px 0 #000,0 0 0 4px #000!important}
+html.jgt-retro .jg-badge,html.jgt-retro .jgl-hot,html.jgt-retro .jgl-plays{border-radius:0!important;font-family:"Press Start 2P",monospace!important;font-size:7px!important}
+html.jgt-retro .card .fav{border-radius:0!important}
+html.jgt-x360 #jgl-pill .c{color:#3f8a0e!important}

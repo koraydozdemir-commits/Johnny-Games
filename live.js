@@ -52,6 +52,21 @@
 #jgl-modal li .i{font-size:24px;width:30px;text-align:center}
 #jgl-modal li small{display:block;color:#aaa6bd}
 #jgl-modal .x{float:right;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+#jgl-modal .tabs{display:flex;gap:6px;margin:0 0 12px}
+#jgl-modal .tabs button{flex:1;height:38px;border-radius:10px;border:1px solid #ffffff22;background:#ffffff08;color:#cfcbe0;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
+#jgl-modal .tabs button.on{background:#ffffff1c;color:#fff;border-color:#ffd25a88}
+#jgl-modal .shop{display:grid;gap:9px}
+#jgl-modal .item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:13px;background:#ffffff08;border:1px solid #ffffff14}
+#jgl-modal .item.on{border-color:#43e97b88;background:#43e97b10}
+#jgl-modal .sw{flex:none;width:58px;height:58px;border-radius:11px;border:1px solid #ffffff30}
+#jgl-modal .tx{flex:1;min-width:0}
+#jgl-modal .tx small{display:block;color:#aaa6bd;font-size:12px}
+#jgl-modal .acts{display:flex;flex-direction:column;gap:5px;flex:none}
+#jgl-modal .acts button{min-width:86px;height:32px;border-radius:9px;border:1px solid #ffffff30;background:#ffffff14;color:#fff;font:750 12px Inter,system-ui,sans-serif;cursor:pointer}
+#jgl-modal .acts .buy{background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;border-color:#ffd25a}
+#jgl-modal .acts .buy.poor{opacity:.55}
+#jgl-modal .acts .eq{background:#43e97b22;border-color:#43e97b88;color:#9ff5bd;cursor:default}
+#jgl-modal .acts .pv{height:26px;background:none;border-color:#ffffff22;color:#cfcbe0;font-size:11px}
 #jgl-confetti{position:fixed;inset:0;z-index:99985;pointer-events:none}
 html.jgl-party body{animation:jglHue 2s linear infinite}
 @keyframes jglHue{to{filter:hue-rotate(360deg)}}
@@ -112,7 +127,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   var pillEl;
   function pill() {
     if (!pillEl) return;
-    pillEl.innerHTML = '<span>🔥 ' + (S.last === today() || S.last === yesterday() ? S.streak : 0) + '</span><span class="c">🪙 ' + S.coins.toLocaleString() + '</span>';
+    pillEl.innerHTML = '<span>🔥 ' + (S.last === today() || S.last === yesterday() ? S.streak : 0) + '</span><span class="c">🪙 ' + S.coins.toLocaleString() + '</span><span>🛒</span>';
     pillEl.classList.remove('bump'); void pillEl.offsetWidth; pillEl.classList.add('bump');
   }
 
@@ -137,16 +152,76 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var d = new Date(); if (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 10) award('doom');
   }
 
-  function openModal() {
+  function openModal(tab) {
+    tab = tab || 'shop';
     var m = doc.getElementById('jgl-modal');
-    if (!m) { m = doc.createElement('div'); m.id = 'jgl-modal'; doc.body.appendChild(m); m.addEventListener('click', function (e) { if (e.target === m || e.target.className === 'x') m.classList.remove('open'); }); }
-    var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0;
-    m.innerHTML = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2><p class="sub">Saved in this browser. Play daily to keep your streak alive.</p>' +
-      '<div class="stats"><div><b>🪙 ' + S.coins.toLocaleString() + '</b>coins</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + Object.keys(S.played).length + '</b>games tried</div></div>' +
-      '<p class="sub"><b>' + got + ' / ' + ACH.length + '</b> achievements</p><ul>' +
-      ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3]) + '</small></div></li>'; }).join('') +
-      '</ul></div>';
+    if (!m) {
+      m = doc.createElement('div'); m.id = 'jgl-modal'; doc.body.appendChild(m);
+      m.addEventListener('click', function (e) {
+        if (e.target === m || e.target.className === 'x') return m.classList.remove('open');
+        var b = e.target.closest('[data-tab],[data-act]'); if (!b) return;
+        if (b.dataset.tab) openModal(b.dataset.tab); else shopAction(b.dataset.id, b.dataset.act);
+      });
+    }
+    var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
+    var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
+      '<div class="stats"><div><b>🪙 ' + S.coins.toLocaleString() + '</b>coins</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button></div>';
+    if (tab === 'shop') {
+      html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
+        '<div class="shop">' + THEMES.map(function (t) {
+          var own = S.owned[t[0]], on = eq === t[0], btn;
+          if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
+          else if (own) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
+          else btn = '<button class="buy' + (S.coins < t[2] ? ' poor' : '') + '" data-act="buy" data-id="' + t[0] + '">🪙 ' + t[2] + '</button>';
+          return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small></div><div class="acts">' + btn +
+            (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
+        }).join('') + '</div>';
+    } else {
+      html += '<ul>' + ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3] + ' · +100 🪙') + '</small></div></li>'; }).join('') + '</ul>';
+    }
+    m.innerHTML = html + '</div>';
     m.classList.add('open');
+  }
+
+  // ---------- theme shop ----------
+  var THEMES = [
+    ['classic', 'Johnny Classic', 0, 'The original purple arcade look.', 'linear-gradient(135deg,#a18aff,#4430a2)'],
+    ['galaxy', 'Galaxy', 300, 'Drifting stars, nebula glow, cosmic gradients.', 'radial-gradient(circle at 30% 30%,#8c3cff,transparent 50%),radial-gradient(circle at 75% 70%,#00beff,transparent 45%),#04020d'],
+    ['retro', 'Retro Bowl', 400, 'Pixel font, turf stripes and scoreboard navy.', 'repeating-linear-gradient(90deg,#3d9140 0 20px,#368638 20px 40px)'],
+    ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],
+    ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
+    ['rbx16', 'Roblox 2016', 600, 'Bright blue top bar, white tiles, green buttons.', 'linear-gradient(180deg,#00a2ff 0 30%,#e3e3e3 30%)']
+  ];
+  S.owned = S.owned || { classic: 1 };
+  function eventOn() { return root.classList.contains('jg-doomtheme') || root.classList.contains('jg-horror'); }
+  function equipped() { try { return localStorage.getItem('jg_shop_theme') || 'classic'; } catch (e) { return 'classic'; } }
+  function applyTheme(id) {
+    THEMES.forEach(function (t) { root.classList.remove('jgt-' + t[0]); });
+    if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
+  }
+  var previewT = 0;
+  function shopAction(id, act) {
+    var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
+    if (act === 'buy') {
+      if (S.coins < t[2]) { toast('🪙', 'Not enough coins', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
+      S.coins -= t[2]; S.owned[id] = 1; save(); pill(); confetti(); toast('🛍️', 'Unlocked: ' + t[1], 'Equipped and ready'); act = 'equip';
+    }
+    if (act === 'equip') {
+      clearTimeout(previewT);
+      try { localStorage.setItem('jg_shop_theme', id); if (id !== 'classic') localStorage.setItem('jg_theme', 'dark'); } catch (e) {}
+      applyTheme(id);
+      if (eventOn() && id !== 'classic') toast('☢️', t[1] + ' equipped', 'It will show once the Doomsday event is over');
+    }
+    if (act === 'preview') {
+      if (eventOn()) { toast('☢️', 'Previews are off during Doomsday', 'Come back once the event is over'); return; }
+      clearTimeout(previewT); applyTheme(id);
+      doc.getElementById('jgl-modal').classList.remove('open');
+      toast('👀', 'Previewing ' + t[1], 'Back to your theme in 8 seconds');
+      previewT = setTimeout(function () { applyTheme(equipped()); }, 8000);
+      return;
+    }
+    openModal('shop');
   }
 
   // ---------- secrets ----------
@@ -195,10 +270,12 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     // coins/streak pill in the top rail
     var rail = doc.querySelector('.console-rail');
     if (rail) {
-      pillEl = doc.createElement('button'); pillEl.id = 'jgl-pill'; pillEl.type = 'button'; pillEl.title = 'Your coins, streak and achievements';
+      pillEl = doc.createElement('button'); pillEl.id = 'jgl-pill'; pillEl.type = 'button'; pillEl.title = 'Coins, theme shop and achievements';
       var link = rail.querySelector('.rail-link'); (link ? link.parentNode : rail).insertBefore(pillEl, link ? link.nextSibling : null);
-      pillEl.onclick = openModal; pill(); pillEl.classList.remove('bump');
+      pillEl.onclick = function () { openModal('shop'); }; pill(); pillEl.classList.remove('bump');
     }
+    // welcome gift so new players can start shopping sooner
+    if (!S.welcomed) { S.welcomed = 1; setTimeout(function () { coins(100, 'Welcome gift — spend it in the theme shop!'); }, 1200); }
     // greet returning players
     if (S.last && S.last !== today()) setTimeout(function () {
       if (S.last === yesterday()) toast('🔥', 'Your ' + S.streak + '-day streak is alive!', 'Play any game today to keep it going');
