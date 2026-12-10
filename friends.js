@@ -20,6 +20,8 @@
       .catch(function () { return { error: 'Could not reach the server.', _status: 0 }; });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Vice City theme renames messages to "Snapmatic"
+  function snap() { return document.documentElement.classList.contains('jgt-vice'); }
   function toast(i, t, s) { if (window.JGL && JGL.toast) JGL.toast(i, t, s); }
   function changed() { listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
   function ago(t) {
@@ -44,7 +46,7 @@
     api(body).then(function (r) {
       if (r._status === 401 || r.error) return;
       var oldU = lastUnread, oldR = lastReq; counts = r; lastUnread = r.unread; lastReq = r.requests; badge();
-      if (oldU >= 0 && r.unread > oldU && !((chatWith || groupId) && m && m.classList.contains('open'))) toast('💬', 'New message', 'Open Friends to read it');
+      if (oldU >= 0 && r.unread > oldU && !((chatWith || groupId) && m && m.classList.contains('open'))) (snap() ? toast('📸', 'New Snapmatic', 'Open Snapmatic to read it') : toast('💬', 'New message', 'Open Friends to read it'));
       if (oldR >= 0 && r.requests > oldR) toast('👥', 'New friend request', 'Open Friends to accept it');
       if (!isPlay && (oldU !== r.unread || oldR !== r.requests || !load.done)) load();
     });
@@ -57,7 +59,7 @@
   }
   function badge() {
     if (!btn) return; var n = (counts.requests || 0) + (counts.unread || 0);
-    btn.innerHTML = '👥 <span class="l">Friends</span>' + (n ? '<b class="jgf-dot">' + (n > 99 ? '99+' : n) + '</b>' : '');
+    btn.innerHTML = (snap() ? '📸 <span class="l">Snapmatic</span>' : '👥 <span class="l">Friends</span>') + (n ? '<b class="jgf-dot">' + (n > 99 ? '99+' : n) + '</b>' : '');
   }
 
   // ---------- panel ----------
@@ -135,7 +137,7 @@
   function render() {
     if (!m) return;
     var n = data.incoming.length;
-    var h = '<div class="jgf-box' + (view === 'chat' ? ' chatting' : '') + '"><div class="jgf-side"><div class="jgf-top"><h2>Friends</h2><button class="jgf-x" data-f="close" aria-label="Close">×</button></div>' +
+    var h = '<div class="jgf-box' + (view === 'chat' ? ' chatting' : '') + '"><div class="jgf-side"><div class="jgf-top"><h2>' + (snap() ? '<span class="jgf-snapcam">📸</span><span class="jgf-snaplogo">Snapmatic</span>' : 'Friends') + '</h2><button class="jgf-x" data-f="close" aria-label="Close">×</button></div>' +
       '<div class="jgf-tabs"><button data-f="tab" data-t="friends" class="' + (tab === 'friends' ? 'on' : '') + '">Friends <small>' + data.friends.length + '</small></button>' +
       '<button data-f="tab" data-t="groups" class="' + (tab === 'groups' || tab === 'newgroup' ? 'on' : '') + '">Groups' + (gUnread() ? ' <b class="jgf-dot">' + gUnread() + '</b>' : '') + '</button>' +
       '<button data-f="tab" data-t="requests" class="' + (tab === 'requests' ? 'on' : '') + '">Requests' + (n ? ' <b class="jgf-dot">' + n + '</b>' : '') + '</button>' +
@@ -143,7 +145,7 @@
       '<div class="jgf-list">' + list() + '</div></div><div class="jgf-chat"></div></div>';
     m.innerHTML = h;
     if (view === 'chat' && (chatWith || groupId)) renderChat(true);
-    else m.querySelector('.jgf-chat').innerHTML = '<p class="jgf-pick">💬<br>Pick a friend or group to chat</p>';
+    else m.querySelector('.jgf-chat').innerHTML = (snap() ? '<p class="jgf-pick">📸<br>Pick a friend or crew to send a Snapmatic</p>' : '<p class="jgf-pick">💬<br>Pick a friend or group to chat</p>');
   }
 
   // ---------- chat ----------
@@ -202,7 +204,7 @@
   function renderChat() {
     var c = m.querySelector('.jgf-chat'); if (!c) return;
     c.innerHTML = '<div class="jgf-chead"></div><div class="jgf-msgs"><p class="jgf-pick">Loading…</p></div>' +
-      '<div class="jgf-send"><textarea id="jgf-in" rows="1" maxlength="500" placeholder="Message ' + esc(groupId ? (gInfo ? gInfo.name : 'the group') : chatWith) + '"></textarea><button data-f="send" aria-label="Send">➤</button></div>' +
+      '<div class="jgf-send"><textarea id="jgf-in" rows="1" maxlength="500" placeholder="' + (snap() ? 'Snapmatic ' : 'Message ') + esc(groupId ? (gInfo ? gInfo.name : 'the group') : chatWith) + '"></textarea><button data-f="send" aria-label="Send">➤</button></div>' +
       '<p class="jgf-safe">🛡️ Chat is filtered. Never share your real name, address, school, phone number or passwords.</p><div class="jgf-panel"></div>';
     renderChatHead(); if (msgs.length) renderMsgs(); renderPanel();
     var i = doc.getElementById('jgf-in'); if (i && innerWidth > 700) i.focus();
@@ -443,7 +445,7 @@
     if (!isPlay) {
       var place = function () {
         var after = doc.getElementById('jga-btn'); if (!after) return setTimeout(place, 300);
-        btn = doc.createElement('button'); btn.id = 'jgf-btn'; btn.type = 'button'; btn.title = 'Friends and messages';
+        btn = doc.createElement('button'); btn.id = 'jgf-btn'; btn.type = 'button'; btn.title = snap() ? 'Snapmatic' : 'Friends and messages';
         after.parentNode.insertBefore(btn, after.nextSibling); btn.onclick = function () { open(); }; badge();
         fitRail(btn.closest('.console-rail'));
       };
@@ -453,6 +455,7 @@
     setInterval(presence, 30000);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'visible') presence(); });
     if (window.JGAvatar && JGAvatar.onChange) JGAvatar.onChange(function () { clearTimeout(init.t); init.t = setTimeout(presence, 1500); });
+    doc.addEventListener('jg-theme', function () { badge(); if (btn) btn.title = snap() ? 'Snapmatic' : 'Friends and messages'; if (m && m.classList.contains('open')) { if (view === 'chat' && (chatWith || groupId)) { var h2 = m.querySelector('.jgf-top h2'); if (h2) h2.innerHTML = snap() ? '<span class="jgf-snapcam">📸</span><span class="jgf-snaplogo">Snapmatic</span>' : 'Friends'; } else render(); } });
     window.JGFriends = {
       open: open, onChange: function (f) { listeners.push(f); },
       online: function () { return data.friends.filter(function (f) { return f.online; }); },
