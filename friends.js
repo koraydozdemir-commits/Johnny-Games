@@ -16,7 +16,7 @@
   function api(body) {
     var a = acct(); if (!a || !a.token) return Promise.resolve({ error: 'Sign in first', _status: 401 });
     return fetch(FN, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json', authorization: 'Bearer ' + a.token }, body: JSON.stringify(body), cache: 'no-store' })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; if (d.banned && window.JGBanned) window.JGBanned(d); return d; }); })
       .catch(function () { return { error: 'Could not reach the server.', _status: 0 }; });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }

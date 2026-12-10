@@ -223,6 +223,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     } else if (tab === 'admin' && isAdmin()) {
       var tev = !!CFG.themesEvents;
       html += '<div class="adm">' +
+        '<section><h3>👥 Players</h3><div class="row"><button data-act="admplayers" data-id="x">Open the Players panel</button></div><small>See every account with its playtime, Johnny Bucks, streak, friends and reports, and ban or unban players.</small></section>' +
         '<section><h3>' + JB + ' Give myself Johnny Bucks</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
         '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
@@ -358,6 +359,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   function adminAction(act) {
     if (!isAdmin()) return toast('🛡️', 'Admin only', 'Sign in with the Admin button first');
     var val = function (id) { var e = doc.getElementById(id); return e ? e.value.trim() : ''; };
+    if (act === 'admplayers') { var mm = doc.getElementById('jgl-modal'); if (mm) mm.classList.remove('open'); if (window.JGAdminPanel) JGAdminPanel.open(); return; }
     if (act === 'admself') {
       var n = Math.floor(+val('jga-self'));
       if (!(n > 0 && n <= 100000)) return admMsg('Enter an amount from 1 to 100,000.', true);

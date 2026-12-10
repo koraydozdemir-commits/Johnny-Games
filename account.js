@@ -16,9 +16,44 @@
   function api(body, token) {
     var h = { apikey: KEY, 'content-type': 'application/json' }; if (token) h.authorization = 'Bearer ' + token;
     return fetch(FN, { method: 'POST', headers: h, body: JSON.stringify(body), cache: 'no-store' }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; });
+      return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; if (d.banned) banned(d, body.username); return d; });
     });
   }
+  // ---------- bans: a full-screen notice that stays on this device until the ban ends or the admin lifts it ----------
+  function banned(d, name) {
+    var a = acct(), u = name || (a && a.u) || '';
+    var b = { u: String(u).toLowerCase(), reason: d.reason || '', until: d.until || null };
+    try { localStorage.setItem('jg_ban', JSON.stringify(b)); } catch (e) {}
+    setAcct(null); banScreen(b);
+  }
+  function banScreen(b) {
+    var doc = document, el = doc.getElementById('jg-ban');
+    if (!el) {
+      el = doc.createElement('div'); el.id = 'jg-ban';
+      el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 30%,#3a0f18,#09060a 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center');
+      (doc.body || doc.documentElement).appendChild(el);
+    }
+    var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    el.innerHTML = '<div style="max-width:440px"><div style="font-size:64px">⛔</div><h1 style="margin:8px 0;font-size:28px">You\'ve been banned</h1>' +
+      '<p style="opacity:.85;margin:0 0 14px">' + (b.u ? 'The account <b>' + esc(b.u) + '</b> was banned from Johnny Games ' : 'This account was banned from Johnny Games ') +
+      (b.until ? 'until <b>' + esc(new Date(b.until).toLocaleString()) + '</b>.' : '<b>permanently</b>.') + '</p>' +
+      (b.reason ? '<p style="background:#ffffff14;border-radius:12px;padding:12px;margin:0 0 14px">Reason: ' + esc(b.reason) + '</p>' : '') +
+      '<button id="jg-ban-re" style="background:#ffffff22;color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer">Check again</button></div>';
+    doc.getElementById('jg-ban-re').onclick = function () { checkBan(true); };
+  }
+  function checkBan(loud) {
+    var b = null; try { b = JSON.parse(localStorage.getItem('jg_ban') || 'null'); } catch (e) {}
+    if (!b) return;
+    var lift = function () { try { localStorage.removeItem('jg_ban'); } catch (e) {} var el = document.getElementById('jg-ban'); if (el) el.remove(); };
+    if (b.until && Date.parse(b.until) <= Date.now()) return lift();
+    banScreen(b);
+    fetch(FN, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ban_check', username: b.u }), cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.banned === false) lift();
+        else if (d && d.banned) { b.reason = d.reason || ''; b.until = d.until || null; try { localStorage.setItem('jg_ban', JSON.stringify(b)); } catch (e) {} banScreen(b); }
+      }).catch(function () { if (loud) alert('Could not reach the server. Try again soon.'); });
+  }
+  window.JGBanned = banned;
   // tell the rest of the site (e.g. the 12 Days of Johnny) when we learn when this account was made
   function joined() { try { doc.dispatchEvent(new CustomEvent('jg-account')); } catch (e) {} }
   function toast(i, t, s) { if (window.JGL && JGL.toast) JGL.toast(i, t, s); }
@@ -271,4 +306,5 @@
     window.JGAccount = { open: open, sync: function () { return push({ force: true, loud: true }); } };
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
+  if (document.body) checkBan(); else document.addEventListener('DOMContentLoaded', function () { checkBan(); });
 })();

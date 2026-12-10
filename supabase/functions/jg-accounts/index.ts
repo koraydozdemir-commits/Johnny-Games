@@ -68,7 +68,46 @@ async function accountFromToken(req: Request) {
   const { data } = await db.from("jg_sessions").select("account_id").eq("token_hash", th).maybeSingle();
   if (!data) return null;
   db.from("jg_sessions").update({ last_used: new Date().toISOString() }).eq("token_hash", th).then(() => {});
-  return { id: data.account_id as string, th };
+  const { data: acc } = await db.from("jg_accounts").select("banned_at,ban_until,ban_reason").eq("id", data.account_id).maybeSingle();
+  const ban = activeBan(acc as BanRow);
+  if (ban) { await db.from("jg_sessions").delete().eq("account_id", data.account_id); return { id: data.account_id as string, th, ban }; }
+  return { id: data.account_id as string, th, ban: null };
+}
+
+// ---------- bans + admin ----------
+type BanRow = { banned_at: string | null; ban_until: string | null; ban_reason: string | null };
+function activeBan(r: BanRow | null | undefined) {
+  if (!r?.banned_at) return null;
+  if (r.ban_until && new Date(r.ban_until).getTime() <= Date.now()) return null;
+  return { banned: true, error: "This account is banned.", reason: r.ban_reason || null, until: r.ban_until || null, at: r.banned_at };
+}
+// Same admin password as the Johnny Games proxy (Admin login button). Checked against the proxy's
+// SHA-256 hash first; if the proxy uses a different password, ask the proxy to verify it.
+const ADMIN_HASH = Deno.env.get("ADMIN_PASSWORD_SHA256") || "f4461a76b7768559644883b2eaa2edf610780d3864ed8e1d418c02d76a1279b6";
+const ADMIN_VERIFY = "https://johnny-games-proxy.onrender.com/api/admin/verify";
+const adminOk = new Map<string, number>(); // sha(password) -> verified until
+async function isAdmin(pw: unknown, ip: string) {
+  if (typeof pw !== "string" || pw.length < 8 || pw.length > 256) return false;
+  const h = await sha(pw);
+  if (sameText(h, ADMIN_HASH) || (adminOk.get(h) || 0) > Date.now()) return true;
+  if (limited("adm:" + ip, 20)) return false;
+  try {
+    const r = await fetch(ADMIN_VERIFY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }), signal: AbortSignal.timeout(20_000) });
+    if (r.ok) { adminOk.set(h, Date.now() + 30 * 60_000); return true; }
+  } catch (_) { /* proxy asleep or down */ }
+  return false;
+}
+function liveStats(raw: unknown) {
+  try {
+    const S = JSON.parse(String(raw || "{}")) || {};
+    return {
+      coins: Math.max(0, Math.floor(Number(S.coins) || 0)),
+      streak: Number(S.streak) || 0,
+      themes: S.owned && typeof S.owned === "object" ? Object.keys(S.owned).length : 0,
+      achievements: S.ach && typeof S.ach === "object" ? Object.keys(S.ach).length : 0,
+      launches: Number(S.launches) || 0,
+    };
+  } catch (_) { return { coins: 0, streak: 0, themes: 0, achievements: 0, launches: 0 }; }
 }
 
 // ---------- friends + DMs ----------
@@ -205,6 +244,13 @@ Deno.serve(async (req) => {
     const action = body.action;
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "?";
 
+    // a banned device asks whether its ban is still on (so an unban or an expired ban frees it)
+    if (action === "ban_check") {
+      const u = String(body.username || "").trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,20}$/.test(u)) return reply({ banned: false });
+      const { data } = await db.from("jg_accounts").select("banned_at,ban_until,ban_reason").eq("username", u).maybeSingle();
+      return reply(activeBan(data as BanRow) || { banned: false });
+    }
     if (action === "signup" || action === "login") {
       const username = String(body.username || "").trim().toLowerCase();
       const password = String(body.password || "");
@@ -225,14 +271,68 @@ Deno.serve(async (req) => {
         }
         return reply({ token: await newSession(data.id), username, save, updated_at: data.updated_at, created_at: data.created_at });
       }
-      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at").eq("username", username).maybeSingle();
+      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at,banned_at,ban_until,ban_reason").eq("username", username).maybeSingle();
       const check = await hashPassword(password, acc?.salt || "00".repeat(16));
       if (!acc || !sameText(check, acc.pass_hash)) return reply({ error: "Wrong username or password." }, 401);
+      const ban = activeBan(acc as BanRow);
+      if (ban) return reply(ban, 403);
       return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at, created_at: acc.created_at });
+    }
+
+    // ---------- admin (uses the admin password, not a player session) ----------
+    if (typeof action === "string" && action.startsWith("admin_")) {
+      if (!(await isAdmin(body.admin, ip))) return reply({ error: "Admin password needed. Sign in with the Admin button again." }, 401);
+      if (action === "admin_users") {
+        const { data, error } = await db.from("jg_accounts")
+          .select("id,username,created_at,updated_at,last_seen,playing,play_seconds,banned_at,ban_until,ban_reason,live:save->>jg_live_v1")
+          .order("created_at", { ascending: false }).limit(2000);
+        if (error) throw error;
+        const ids = (data || []).map((a) => a.id);
+        const top: Record<string, { game: string; seconds: number; last_played: string }[]> = {};
+        const friends: Record<string, number> = {}, sent: Record<string, number> = {}, reports: Record<string, number> = {};
+        if (ids.length) {
+          const [{ data: pt }, { data: fr }, { data: rp }] = await Promise.all([
+            db.from("jg_playtime").select("account_id,game,seconds,last_played").in("account_id", ids).order("seconds", { ascending: false }).limit(20000),
+            db.from("jg_friends").select("requester,addressee").eq("status", "accepted").limit(20000),
+            db.from("jg_reports").select("target").limit(20000),
+          ]);
+          (pt || []).forEach((r) => { (top[r.account_id] ||= []).length < 5 && top[r.account_id].push({ game: r.game, seconds: Number(r.seconds), last_played: r.last_played }); });
+          (fr || []).forEach((r) => { friends[r.requester] = (friends[r.requester] || 0) + 1; friends[r.addressee] = (friends[r.addressee] || 0) + 1; });
+          (rp || []).forEach((r) => { reports[r.target] = (reports[r.target] || 0) + 1; });
+        }
+        const now = Date.now();
+        return reply({
+          users: (data || []).map((a: any) => ({
+            username: a.username, created_at: a.created_at, last_seen: a.last_seen, last_save: a.updated_at,
+            online: !!a.last_seen && now - new Date(a.last_seen).getTime() < ONLINE_MS,
+            playing: a.last_seen && now - new Date(a.last_seen).getTime() < ONLINE_MS ? a.playing || null : null,
+            play_seconds: Number(a.play_seconds) || 0, top_games: top[a.id] || [],
+            friends: friends[a.id] || 0, reports: reports[a.id] || 0,
+            ban: activeBan(a), ...liveStats(a.live),
+          })),
+        });
+      }
+      if (action === "admin_ban" || action === "admin_unban") {
+        const them = await userByName(body.username);
+        if (!them) return reply({ error: "No player with that username." }, 404);
+        if (action === "admin_unban") {
+          await db.from("jg_accounts").update({ banned_at: null, ban_until: null, ban_reason: null }).eq("id", them.id);
+          return reply({ ok: true });
+        }
+        const days = Number(body.days) || 0;
+        const until = days > 0 ? new Date(Date.now() + Math.min(days, 3650) * 864e5).toISOString() : null;
+        const reason = String(body.reason || "").replace(/\s+/g, " ").trim().slice(0, 300) || null;
+        const at = new Date().toISOString();
+        await db.from("jg_accounts").update({ banned_at: at, ban_until: until, ban_reason: reason, playing: null }).eq("id", them.id);
+        // their sessions are removed on their next request, which also shows them the ban screen
+        return reply({ ok: true, ban: { banned: true, reason, until, at } });
+      }
+      return reply({ error: "Unknown admin action" }, 400);
     }
 
     const me = await accountFromToken(req);
     if (!me) return reply({ error: "Signed out. Please log in again." }, 401);
+    if (me.ban) return reply(me.ban, 403);
 
     if (action === "peek") {
       const { data, error } = await db.from("jg_accounts").select("username,updated_at,created_at").eq("id", me.id).single();
@@ -272,7 +372,14 @@ Deno.serve(async (req) => {
       return reply({ ok: true });
     }
     if (action === "presence") {
-      const upd: Record<string, unknown> = { last_seen: new Date().toISOString(), playing: typeof body.playing === "string" ? body.playing.slice(0, 60) || null : null };
+      const playing = typeof body.playing === "string" ? body.playing.trim().slice(0, 60) || null : null;
+      // Playtime: if the last ping (≤ 75s ago) said the same game, count the time since then (max 60s per ping).
+      if (playing) {
+        const { data: prev } = await db.from("jg_accounts").select("last_seen,playing").eq("id", me.id).single();
+        const gap = prev?.last_seen ? (Date.now() - new Date(prev.last_seen).getTime()) / 1000 : 1e9;
+        if (prev?.playing === playing && gap > 0 && gap <= 75) await db.rpc("jg_add_playtime", { me: me.id, g: playing, secs: Math.round(Math.min(gap, 60)) });
+      }
+      const upd: Record<string, unknown> = { last_seen: new Date().toISOString(), playing };
       const av = cleanAvatar(body.avatar); if (av) upd.avatar = av;
       await db.from("jg_accounts").update(upd).eq("id", me.id);
       return reply(await counts(me.id));
