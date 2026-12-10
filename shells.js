@@ -86,7 +86,7 @@
   function friendsPage() {
     if (!window.JGFriends || !JGFriends.signedIn()) return '<div class="jgs-fpage"><div class="jgs-empty">' + ic('smile') + '<b>Make an account to add friends</b><span>See who\'s online, what they\'re playing, and chat.</span><button class="jgs-cta" data-go="account">Sign up</button></div></div>';
     var fr = JGFriends.all(), c = JGFriends.counts() || {};
-    var h = '<div class="jgs-fpage"><div class="jgs-fbar"><button class="jgs-cta" data-go="friendsadd">' + ic('plus') + ' Add friends</button><button class="jgs-cta ghost" data-go="messages">' + ic('mail') + ' Messages' + (c.unread ? ' <b class="jgs-badge">' + c.unread + '</b>' : '') + '</button>' +
+    var h = '<div class="jgs-fpage"><div class="jgs-fbar"><button class="jgs-cta" data-go="friendsadd">' + ic('plus') + ' Add friends</button><button class="jgs-cta ghost" data-go="messages">' + ic('mail') + ' Messages' + (c.unread ? ' <b class="jgs-badge">' + c.unread + '</b>' : '') + '</button><button class="jgs-cta ghost" data-go="groups">' + ic('smile') + ' Group chats</button>' +
       (c.requests ? '<button class="jgs-cta ghost" data-go="requests">Requests <b class="jgs-badge">' + c.requests + '</b></button>' : '') + '</div><div class="jgs-fgrid">';
     if (!fr.length) h += '<div class="jgs-empty wide">' + ic('smile') + '<b>No friends yet</b><span>Add a friend by their Johnny Games username. Yours is <b>' + e(uname()) + '</b>.</span></div>';
     h += fr.map(function (f) {
@@ -300,9 +300,9 @@
     if (x === 'popular') { location.href = 'analytics.html'; return; }
     if (x === 'editor') { if (window.JGAvatar) JGAvatar.open(); return; }
     if (x === 'saveoutfit') { if (window.JGAvatar && JGAvatar.saveOutfit()) { L().toast('👕', 'Outfit saved', 'Tap it any time to wear it again'); render(); } return; }
-    if (x === 'messages' || x === 'friendsopen' || x === 'requests' || x === 'friendsadd') {
+    if (x === 'messages' || x === 'friendsopen' || x === 'requests' || x === 'friendsadd' || x === 'groups') {
       if (!window.JGFriends) return; JGFriends.open();
-      var tb = x === 'requests' ? 'requests' : x === 'friendsadd' ? 'add' : null;
+      var tb = x === 'requests' ? 'requests' : x === 'friendsadd' ? 'add' : x === 'groups' ? 'groups' : null;
       if (tb) setTimeout(function () { var b = doc.querySelector('#jgf-m [data-t="' + tb + '"]'); if (b) b.click(); }, 50);
       return;
     }

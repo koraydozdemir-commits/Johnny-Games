@@ -105,12 +105,94 @@ function cleanAvatar(a: unknown) {
   const s = JSON.stringify(a);
   return s.length <= 1500 ? a : undefined;
 }
+async function groupUnread(me: string) {
+  const { data } = await db.rpc("jg_group_unread", { me });
+  const out: Record<string, number> = {};
+  (data || []).forEach((r: { group_id: number; n: number }) => (out[r.group_id] = Number(r.n) || 0));
+  return out;
+}
 async function counts(me: string) {
-  const [r, u] = await Promise.all([
+  const [r, u, g] = await Promise.all([
     db.from("jg_friends").select("requester", { count: "exact", head: true }).eq("addressee", me).eq("status", "pending"),
     db.from("jg_messages").select("id", { count: "exact", head: true }).eq("recipient", me).is("read_at", null),
+    groupUnread(me),
   ]);
-  return { requests: r.count || 0, unread: u.count || 0 };
+  const gu = Object.values(g).reduce((a, b) => a + b, 0);
+  return { requests: r.count || 0, unread: (u.count || 0) + gu, dm_unread: u.count || 0, group_unread: gu };
+}
+
+// ---------- group chats ----------
+const GROUP_MAX = 20, GROUPS_PER_USER = 30;
+const cleanName = (n: unknown) => filterText(String(n || "").replace(/\s+/g, " ").trim().slice(0, 40));
+async function membership(gid: unknown, me: string) {
+  const id = Number(gid);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  const { data } = await db.from("jg_group_members").select("group_id,last_read").eq("group_id", id).eq("account_id", me).maybeSingle();
+  if (!data) return null;
+  const { data: g } = await db.from("jg_groups").select("id,name,owner").eq("id", id).maybeSingle();
+  return g ? { ...g, last_read: data.last_read as number } as { id: number; name: string; owner: string; last_read: number } : null;
+}
+async function sysMsg(gid: number, text: string) {
+  await db.from("jg_group_messages").insert({ group_id: gid, sender: null, body: text.slice(0, 500), system: true });
+  await db.from("jg_groups").update({ last_msg_at: new Date().toISOString() }).eq("id", gid);
+}
+// Friends of `me` (not blocked) out of a list of usernames.
+async function friendsByName(me: string, names: unknown) {
+  if (!Array.isArray(names)) return { ok: [] as { id: string; username: string }[], bad: [] as string[] };
+  const ok: { id: string; username: string }[] = [], bad: string[] = [];
+  for (const n of [...new Set(names.map((x) => String(x || "").trim().toLowerCase()))].slice(0, GROUP_MAX)) {
+    const u = await userByName(n);
+    if (!u || u.id === me) { if (n) bad.push(n); continue; }
+    const row = await friendRow(me, u.id);
+    if (row?.status !== "accepted" || await blockedEither(me, u.id)) { bad.push(u.username); continue; }
+    ok.push(u);
+  }
+  return { ok, bad };
+}
+async function groupCount(me: string) {
+  const { count } = await db.from("jg_group_members").select("group_id", { count: "exact", head: true }).eq("account_id", me);
+  return count || 0;
+}
+async function listGroups(me: string) {
+  const { data: mem } = await db.from("jg_group_members").select("group_id").eq("account_id", me).limit(GROUPS_PER_USER + 10);
+  const ids = (mem || []).map((m) => m.group_id);
+  if (!ids.length) return [];
+  const [{ data: gs }, { data: all }, un] = await Promise.all([
+    db.from("jg_groups").select("id,name,owner,last_msg_at").in("id", ids),
+    db.from("jg_group_members").select("group_id,account_id").in("group_id", ids),
+    groupUnread(me),
+  ]);
+  const accIds = [...new Set((all || []).map((m) => m.account_id))];
+  const people: Record<string, any> = {};
+  if (accIds.length) {
+    const { data: accs } = await db.from("jg_accounts").select("id,username,avatar,last_seen").in("id", accIds);
+    (accs || []).forEach((a) => (people[a.id] = a));
+  }
+  const now = Date.now();
+  return (gs || []).map((g) => {
+    const members = (all || []).filter((m) => m.group_id === g.id).map((m) => people[m.account_id]).filter(Boolean);
+    return {
+      id: g.id, name: g.name, owner: people[g.owner]?.username || null, mine: g.owner === me, last_msg_at: g.last_msg_at,
+      unread: un[g.id] || 0,
+      online: members.filter((p) => p.id !== me && p.last_seen && now - new Date(p.last_seen).getTime() < ONLINE_MS).length,
+      members: members.map((p) => ({ username: p.username, avatar: p.avatar || null })),
+    };
+  }).sort((a, b) => (b.unread - a.unread) || (new Date(b.last_msg_at).getTime() - new Date(a.last_msg_at).getTime()));
+}
+async function leaveGroup(g: { id: number; owner: string }, who: { id: string; username: string }, text: string) {
+  await db.from("jg_group_members").delete().eq("group_id", g.id).eq("account_id", who.id);
+  const { data: rest } = await db.from("jg_group_members").select("account_id").eq("group_id", g.id).order("joined_at").limit(1);
+  if (!rest || !rest.length) { await db.from("jg_groups").delete().eq("id", g.id); return; }
+  await sysMsg(g.id, text);
+  if (g.owner === who.id) {
+    await db.from("jg_groups").update({ owner: rest[0].account_id }).eq("id", g.id);
+    const { data: a } = await db.from("jg_accounts").select("username").eq("id", rest[0].account_id).single();
+    if (a) await sysMsg(g.id, a.username + " is now the group owner");
+  }
+}
+async function myName(me: string) {
+  const { data } = await db.from("jg_accounts").select("username").eq("id", me).single();
+  return (data?.username as string) || "someone";
 }
 
 Deno.serve(async (req) => {
@@ -218,7 +300,7 @@ Deno.serve(async (req) => {
         else (r.requester === me.id ? outgoing : incoming).push({ username: p.username, avatar: p.avatar || null });
       }
       friends.sort((a, b) => (b.unread - a.unread) || (Number(b.online) - Number(a.online)) || a.username.localeCompare(b.username));
-      return reply({ friends, incoming, outgoing });
+      return reply({ friends, incoming, outgoing, groups: await listGroups(me.id) });
     }
     if (action === "friend_add") {
       if (limited("fa:" + me.id, 40)) return reply({ error: "Slow down a bit, then try again." }, 429);
@@ -259,12 +341,17 @@ Deno.serve(async (req) => {
       if (limited("rp:" + me.id, 20)) return reply({ error: "Slow down a bit, then try again." }, 429);
       const them = await userByName(body.username);
       if (!them) return reply({ error: "No player with that username." }, 404);
-      let mid: number | null = Number(body.message_id) || null, mbody: string | null = null;
+      let mid: number | null = Number(body.message_id) || null, mbody: string | null = null, gmid: number | null = Number(body.group_message_id) || null;
+      if (gmid) {
+        mid = null;
+        const { data: gm } = await db.from("jg_group_messages").select("id,body,sender,group_id").eq("id", gmid).maybeSingle();
+        if (gm && gm.sender === them.id && await membership(gm.group_id, me.id)) mbody = gm.body; else gmid = null;
+      }
       if (mid) {
         const { data: m } = await db.from("jg_messages").select("id,body,sender,recipient").eq("id", mid).maybeSingle();
         if (m && m.sender === them.id && m.recipient === me.id) mbody = m.body; else mid = null;
       }
-      await db.from("jg_reports").insert({ reporter: me.id, target: them.id, message_id: mid, message_body: mbody, reason: String(body.reason || "").slice(0, 300) });
+      await db.from("jg_reports").insert({ reporter: me.id, target: them.id, message_id: mid, group_message_id: gmid, message_body: mbody, reason: String(body.reason || "").slice(0, 300) });
       return reply({ ok: true });
     }
     if (action === "dm_send") {
@@ -299,6 +386,115 @@ Deno.serve(async (req) => {
         messages: msgs.map((m) => ({ id: m.id, body: m.body, at: m.created_at, mine: m.sender === me.id, seen: m.sender === me.id && !!m.read_at })),
         online, playing: online ? p?.playing || null : null,
       });
+    }
+
+    // ---------- group chats ----------
+    if (action === "groups") return reply({ groups: await listGroups(me.id) });
+    if (action === "group_create") {
+      if (limited("gc:" + me.id, 15)) return reply({ error: "Slow down a bit, then try again." }, 429);
+      const name = cleanName(body.name);
+      if (!name || /^#+$/.test(name)) return reply({ error: "Give the group a name." }, 400);
+      if (await groupCount(me.id) >= GROUPS_PER_USER) return reply({ error: `You can be in up to ${GROUPS_PER_USER} groups. Leave one first.` }, 400);
+      const { ok, bad } = await friendsByName(me.id, body.usernames);
+      if (ok.length < 2) return reply({ error: "Pick at least 2 friends for a group chat." }, 400);
+      const people = ok.slice(0, GROUP_MAX - 1);
+      const { data: g, error } = await db.from("jg_groups").insert({ name, owner: me.id }).select("id").single();
+      if (error) throw error;
+      await db.from("jg_group_members").insert([me.id, ...people.map((p) => p.id)].map((id) => ({ group_id: g.id, account_id: id })));
+      await sysMsg(g.id, (await myName(me.id)) + " made the group");
+      return reply({ ok: true, id: g.id, skipped: bad });
+    }
+    if (action === "group_thread") {
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ error: "You're not in that group anymore." }, 403);
+      let q = db.from("jg_group_messages").select("id,sender,body,system,created_at").eq("group_id", g.id).order("id", { ascending: false }).limit(80);
+      const after = Number(body.after) || 0; if (after) q = q.gt("id", after);
+      const [{ data, error }, { data: mem }, { data: blk }] = await Promise.all([
+        q,
+        db.from("jg_group_members").select("account_id,last_read").eq("group_id", g.id),
+        db.from("jg_blocks").select("blocked").eq("blocker", me.id),
+      ]);
+      if (error) throw error;
+      const msgs = (data || []).reverse();
+      const top = msgs.length ? msgs[msgs.length - 1].id : 0;
+      if (top > g.last_read) await db.from("jg_group_members").update({ last_read: top }).eq("group_id", g.id).eq("account_id", me.id);
+      const ids = [...new Set([...(mem || []).map((m) => m.account_id), ...msgs.map((m) => m.sender).filter(Boolean)])];
+      const people: Record<string, any> = {};
+      if (ids.length) {
+        const { data: accs } = await db.from("jg_accounts").select("id,username,avatar,last_seen,playing").in("id", ids);
+        (accs || []).forEach((a) => (people[a.id] = a));
+      }
+      const blocked = new Set((blk || []).map((b) => b.blocked));
+      const now = Date.now();
+      const members = (mem || []).map((m) => people[m.account_id]).filter(Boolean).map((p) => {
+        const online = !!p.last_seen && now - new Date(p.last_seen).getTime() < ONLINE_MS;
+        return { username: p.username, avatar: p.avatar || null, online, playing: online ? p.playing || null : null, owner: p.id === g.owner, me: p.id === me.id };
+      }).sort((a, b) => Number(b.owner) - Number(a.owner) || Number(b.online) - Number(a.online) || a.username.localeCompare(b.username));
+      return reply({
+        id: g.id, name: g.name, mine: g.owner === me.id, members,
+        messages: msgs.map((m) => ({
+          id: m.id, at: m.created_at, system: !!m.system, mine: m.sender === me.id,
+          from: m.sender ? people[m.sender]?.username || "Former member" : null,
+          avatar: m.sender ? people[m.sender]?.avatar || null : null,
+          body: m.sender && blocked.has(m.sender) ? "(message from someone you blocked)" : m.body, hidden: !!(m.sender && blocked.has(m.sender)),
+        })),
+      });
+    }
+    if (action === "group_send") {
+      const text = String(body.body || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (!text) return reply({ error: "Type a message first." }, 400);
+      if (limited("dm:" + me.id, 150)) return reply({ error: "You're sending messages too fast. Wait a minute." }, 429);
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ error: "You're not in that group anymore." }, 403);
+      const { data, error } = await db.from("jg_group_messages").insert({ group_id: g.id, sender: me.id, body: filterText(text) }).select("id,body,created_at").single();
+      if (error) throw error;
+      await Promise.all([
+        db.from("jg_groups").update({ last_msg_at: data.created_at }).eq("id", g.id),
+        db.from("jg_group_members").update({ last_read: data.id }).eq("group_id", g.id).eq("account_id", me.id),
+      ]);
+      return reply({ ok: true, message: { id: data.id, body: data.body, at: data.created_at, mine: true, system: false } });
+    }
+    if (action === "group_add") {
+      if (limited("ga:" + me.id, 40)) return reply({ error: "Slow down a bit, then try again." }, 429);
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ error: "You're not in that group anymore." }, 403);
+      const { count } = await db.from("jg_group_members").select("account_id", { count: "exact", head: true }).eq("group_id", g.id);
+      const { ok, bad } = await friendsByName(me.id, body.usernames);
+      const room = GROUP_MAX - (count || 0);
+      if (room <= 0) return reply({ error: `Groups can have up to ${GROUP_MAX} people.` }, 400);
+      const added: string[] = [];
+      for (const p of ok.slice(0, room)) {
+        if (await groupCount(p.id) >= GROUPS_PER_USER) { bad.push(p.username); continue; }
+        const { error } = await db.from("jg_group_members").insert({ group_id: g.id, account_id: p.id });
+        if (!error) added.push(p.username);
+      }
+      if (added.length) await sysMsg(g.id, (await myName(me.id)) + " added " + added.join(", "));
+      return reply({ ok: true, added, skipped: bad });
+    }
+    if (action === "group_rename") {
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ error: "You're not in that group anymore." }, 403);
+      const name = cleanName(body.name);
+      if (!name || /^#+$/.test(name)) return reply({ error: "Give the group a name." }, 400);
+      await db.from("jg_groups").update({ name }).eq("id", g.id);
+      await sysMsg(g.id, (await myName(me.id)) + " renamed the group to " + name);
+      return reply({ ok: true, name });
+    }
+    if (action === "group_leave") {
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ ok: true });
+      const name = await myName(me.id);
+      await leaveGroup(g, { id: me.id, username: name }, name + " left the group");
+      return reply({ ok: true });
+    }
+    if (action === "group_kick") {
+      const g = await membership(body.id, me.id);
+      if (!g) return reply({ error: "You're not in that group anymore." }, 403);
+      if (g.owner !== me.id) return reply({ error: "Only the group owner can remove people." }, 403);
+      const them = await userByName(body.username);
+      if (!them || them.id === me.id) return reply({ error: "No player with that username." }, 404);
+      await leaveGroup(g, them, (await myName(me.id)) + " removed " + them.username);
+      return reply({ ok: true });
     }
     return reply({ error: "Unknown action" }, 400);
   } catch (e) {
