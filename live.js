@@ -191,7 +191,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<div class="shop">' + THEMES.map(function (t) {
           var own = S.owned[t[0]], on = eq === t[0], btn;
           if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
-          else if (own) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
+          else if (own || (t[0] === 'surv' && S.survivor)) btn = '<button data-act="equip" data-id="' + t[0] + '">Equip</button>';
+          else if (t[0] === 'surv') btn = '<button class="buy poor" data-act="buy" data-id="surv">🔒 Survivors</button>';
           else btn = '<button class="buy' + (S.coins < t[2] ? ' poor' : '') + '" data-act="buy" data-id="' + t[0] + '">🪙 ' + t[2] + '</button>';
           return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small></div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
@@ -223,7 +224,9 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['retro', 'Retro Bowl', 400, 'Pixel font, turf stripes and scoreboard navy.', 'repeating-linear-gradient(90deg,#3d9140 0 20px,#368638 20px 40px)'],
     ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],
     ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
-    ['rbx16', 'Roblox 2016', 600, 'Bright blue top bar, white tiles, green buttons.', 'linear-gradient(180deg,#00a2ff 0 30%,#e3e3e3 30%)']
+    ['rbx16', 'Roblox 2016', 600, 'The 2016 Roblox site: blue top bar and classic game tiles with Playing counts and vote bars.', 'linear-gradient(180deg,#0074bd 0 26%,#e3e3e3 26%),#e3e3e3'],
+    ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: dark tiles that pop out with a white outline.', 'linear-gradient(135deg,#2b2b2b,#141414)'],
+    ['surv', 'Doomsday Survivor', 0, 'Wasteland sky, falling ash and hazard stripes. Only for players who were here on Doomsday.', 'linear-gradient(180deg,#2a1d12,#7a3b12 80%),#2a1d12']
   ];
   S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};
   function eventOn() { return root.classList.contains('jg-doomtheme') || root.classList.contains('jg-horror'); }
@@ -231,6 +234,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   function applyTheme(id) {
     THEMES.forEach(function (t) { root.classList.remove('jgt-' + t[0]); });
     if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
+    var kick = doc.querySelector('.hero-kicker');
+    if (kick) { if (!kick.dataset.jgOrig) kick.dataset.jgOrig = kick.textContent; kick.textContent = id === 'surv' && root.classList.contains('jgt-surv') ? '☢ SURVIVOR · DOOMSDAY 10.12.2026 ☢' : kick.dataset.jgOrig; }
     if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
   }
   var previewT = 0;
@@ -245,6 +250,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     }
     if (act.indexOf('adm') === 0) return adminAction(act);
     var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
+    if (id === 'surv' && !S.survivor && (act === 'buy' || act === 'equip')) { toast('☢️', 'Survivors only', 'This theme is for players who were on Johnny Games on Doomsday'); return; }
     if (act === 'buy') {
       if (S.coins < t[2]) { toast('🪙', 'Not enough coins', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
       S.coins -= t[2]; S.owned[id] = 1; save(); pill(); confetti(); toast('🛍️', 'Unlocked: ' + t[1], 'Equipped and ready'); act = 'equip';
@@ -357,7 +363,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   function loadStats() {
     fetch(API, { headers: { apikey: KEY }, cache: 'no-store', mode: 'cors' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d || !d.plays) return;
-      var counts = {}, total = 0;
+      var counts = {}, total = 0, favs = {};
+      Object.keys(d.favorites || {}).forEach(function (g) { favs[g] = Object.keys(d.favorites[g] || {}).length; });
       Object.keys(d.plays).forEach(function (g) { counts[g] = Object.keys(d.plays[g] || {}).length; total += counts[g]; });
       var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 3);
       var stat = doc.getElementById('jgl-stat');
@@ -367,10 +374,16 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         doc.querySelectorAll('#grid .card').forEach(function (c) {
           var name = (c.querySelector('p') || {}).textContent || '';
           if (c.dataset.jglName === name) return; c.dataset.jglName = name;
-          c.querySelectorAll('.jgl-hot,.jgl-plays').forEach(function (x) { x.remove(); });
+          c.querySelectorAll('.jgl-hot,.jgl-plays,.jgr-meta').forEach(function (x) { x.remove(); });
           var i = top.indexOf(name);
           if (i >= 0) { var h = doc.createElement('span'); h.className = 'jgl-hot'; h.textContent = '🔥 #' + (i + 1) + ' TRENDING'; c.appendChild(h); }
           if (counts[name]) { var p = doc.createElement('span'); p.className = 'jgl-plays'; p.textContent = '▶ ' + counts[name].toLocaleString(); c.appendChild(p); }
+          // Roblox-style tile info (only shown by the Roblox themes)
+          var n = counts[name] || 0, f = favs[name] || 0, m = doc.createElement('div');
+          m.className = 'jgr-meta';
+          m.innerHTML = '<span class="jgr-play">' + (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : n) + ' Playing</span>' +
+            '<span class="jgr-vote"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h4V9H2v12zm20-11a2 2 0 0 0-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 0 0 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2z"/></svg><i style="--v:' + Math.round(55 + 45 * (f + 1) / (f + 4)) + '%"></i></span>';
+          var a = c.querySelector('a'); (a || c).appendChild(m);
         });
       }
       badge(); var g = doc.getElementById('grid');
@@ -379,6 +392,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
 
   function init() {
+    // Anyone on Johnny Games during Doomsday (10 Dec 2026, until the horror ends) survives it.
+    var nowT = Date.now(), DOOM_DAY = Date.UTC(2026, 11, 10, 0, 0, 0), DOOM_OVER = Date.UTC(2026, 11, 11, 0, 0, 0), pvw = '';
+    try { pvw = sessionStorage.getItem('jg_doompreview') || ''; } catch (e) {}
+    if (!S.survivor && !pvw && nowT >= DOOM_DAY && nowT < DOOM_OVER) { S.survivor = nowT; save(); }
+    if (S.survivor && nowT >= DOOM_OVER && !S.survivorToast && !isPlay) {
+      S.survivorToast = 1; save();
+      setTimeout(function () { confetti(220); toast('☢️', 'You survived Doomsday', 'The Doomsday Survivor theme is unlocked in the shop. Free.'); }, 2200);
+    }
     if (!eventOn()) applyTheme(equipped());
     if (isPlay) {
       var g = new URLSearchParams(location.search).get('g');
