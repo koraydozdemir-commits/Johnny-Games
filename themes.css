@@ -1,6 +1,6 @@
 /* Shop themes. Applied as html.jgt-<id> by the coin shop (live.js).
    Event themes (doomsday / horror) take priority while they run. */
-@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Special+Elite&family=Black+Ops+One&family=Source+Sans+3:wght@400;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Special+Elite&family=Black+Ops+One&family=Anton&family=Yellowtail&family=Source+Sans+3:wght@400;600;700;800&display=swap");
 
 /* ================= GALAXY ================= */
 html.jgt-galaxy body{background:#04020d!important}
@@ -544,3 +544,95 @@ html.jgt-backrooms #jgbr-fx .cam{top:auto;right:auto;bottom:36px;left:16px}
 @media (max-width:700px){html.jgt-backrooms #jgbr-fx .cam{bottom:32px;right:auto}}
 html.jgt-backrooms #jgl-pill *,html.jgt-backrooms .brand-copy *{color:#3b3318!important}
 html.jgt-backrooms #cbtn{background:#fffbe0!important;color:#2b2410!important;border:1px solid #8a8468!important;border-radius:0!important;box-shadow:0 0 24px rgba(255,251,224,.9)!important;font-family:"Courier New",monospace!important}
+
+
+/* ===================================================================
+   Vice City: an original neon-beach look inspired by the GTA VI trailers.
+   Sunset sky, palm silhouettes, hot pink / orange / teal neon. All art is
+   drawn in CSS + inline SVG (no game assets, logos or fonts from the game).
+   Messages are renamed "Snapmatic" (friends.js).
+   =================================================================== */
+html.jgt-vice body{background:#1a0630!important;color:#fff3fb!important}
+html.jgt-vice body:before{
+ background:
+  radial-gradient(ellipse 120% 40% at 50% 64%,rgba(255,138,61,.55),transparent 60%),
+  linear-gradient(180deg,#1a0636 0%,#4a0f6b 22%,#a3166f 44%,#ff3d7f 56%,#ff8a3d 64%,#ffc15a 66.5%,#16b8b4 66.6%,#0e6f86 74%,#0a2c49 88%,#07162b 100%)!important;
+ filter:none!important;opacity:1!important}
+#jgvc-fx{display:none}
+html.jgt-vice #jgvc-fx{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+html.jgt-vice #jgvc-fx span{position:absolute;display:block}
+/* striped sunset sun sitting on the horizon */
+html.jgt-vice #jgvc-fx .sun{left:50%;top:66.5%;width:min(46vw,460px);aspect-ratio:1;transform:translate(-50%,-62%);border-radius:50%;
+ background:linear-gradient(180deg,#ffe36b 0%,#ffb347 35%,#ff5f6d 70%,#ff2f92 100%);
+ -webkit-mask:linear-gradient(180deg,#000 52%,transparent 52% 55%,#000 55% 63%,transparent 63% 67%,#000 67% 74%,transparent 74% 79%,#000 79% 85%,transparent 85% 91%,#000 91%);
+ mask:linear-gradient(180deg,#000 52%,transparent 52% 55%,#000 55% 63%,transparent 63% 67%,#000 67% 74%,transparent 74% 79%,#000 79% 85%,transparent 85% 91%,#000 91%);
+ filter:drop-shadow(0 0 40px rgba(255,95,109,.8));opacity:.92}
+/* water shimmer below the horizon */
+html.jgt-vice #jgvc-fx .grid{left:0;right:0;top:66.6%;bottom:0;
+ background:repeating-linear-gradient(180deg,rgba(255,180,120,.28) 0 2px,transparent 2px 14px),
+  radial-gradient(ellipse 22% 60% at 50% 0,rgba(255,170,90,.55),transparent 70%);
+ -webkit-mask:linear-gradient(180deg,#000,transparent 85%);mask:linear-gradient(180deg,#000,transparent 85%);
+ animation:jgvcShim 6s linear infinite}
+@keyframes jgvcShim{to{background-position:0 28px,0 0}}
+/* palm tree silhouettes on both edges */
+html.jgt-vice #jgvc-fx .palms{inset:0;
+ background:
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 600'><g fill='%23120320'><path d='M150 600 C150 450 140 330 168 205 L178 207 C156 330 166 450 170 600Z'/><path d='M172 205 C130 175 80 180 30 215 C85 190 125 195 168 214Z'/><path d='M172 205 C140 150 95 130 45 135 C95 148 135 170 166 212Z'/><path d='M172 205 C175 145 160 100 125 70 C160 110 168 150 166 208Z'/><path d='M174 205 C210 150 250 135 295 140 C250 155 215 175 178 212Z'/><path d='M174 205 C225 185 265 195 300 230 C260 205 220 200 178 214Z'/><path d='M174 205 C200 160 225 120 220 80 C232 125 212 170 180 210Z'/><circle cx='166' cy='214' r='7'/><circle cx='178' cy='216' r='6'/></g></svg>") left -40px bottom/auto 92vh no-repeat,
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 600'><g fill='%23120320'><path d='M150 600 C150 450 140 330 168 205 L178 207 C156 330 166 450 170 600Z'/><path d='M172 205 C130 175 80 180 30 215 C85 190 125 195 168 214Z'/><path d='M172 205 C140 150 95 130 45 135 C95 148 135 170 166 212Z'/><path d='M172 205 C175 145 160 100 125 70 C160 110 168 150 166 208Z'/><path d='M174 205 C210 150 250 135 295 140 C250 155 215 175 178 212Z'/><path d='M174 205 C225 185 265 195 300 230 C260 205 220 200 178 214Z'/><path d='M174 205 C200 160 225 120 220 80 C232 125 212 170 180 210Z'/></g></svg>") left 9vw bottom/auto 62vh no-repeat,
+  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 600'><g fill='%23120320' transform='translate(300 0) scale(-1 1)'><path d='M150 600 C150 450 140 330 168 205 L178 207 C156 330 166 450 170 600Z'/><path d='M172 205 C130 175 80 180 30 215 C85 190 125 195 168 214Z'/><path d='M172 205 C140 150 95 130 45 135 C95 148 135 170 166 212Z'/><path d='M172 205 C175 145 160 100 125 70 C160 110 168 150 166 208Z'/><path d='M174 205 C210 150 250 135 295 140 C250 155 215 175 178 212Z'/><path d='M174 205 C225 185 265 195 300 230 C260 205 220 200 178 214Z'/><path d='M174 205 C200 160 225 120 220 80 C232 125 212 170 180 210Z'/><circle cx='166' cy='214' r='7'/></g></svg>") right -30px bottom/auto 82vh no-repeat;
+ transform-origin:50% 100%;animation:jgvcSway 7s ease-in-out infinite alternate}
+@keyframes jgvcSway{from{transform:skewX(-.6deg)}to{transform:skewX(.6deg)}}
+@media (max-width:700px){html.jgt-vice #jgvc-fx .sun{width:70vw}html.jgt-vice #jgvc-fx .palms{background-size:auto 70vh,auto 0,auto 60vh}}
+@media (prefers-reduced-motion:reduce){html.jgt-vice #jgvc-fx .grid,html.jgt-vice #jgvc-fx .palms{animation:none}}
+
+/* bars + buttons: dark glass with neon edges */
+html.jgt-vice .console-rail,html.jgt-vice .bar,html.jgt-vice .tb{background:linear-gradient(180deg,rgba(26,6,48,.86),rgba(40,8,60,.78))!important;border:0!important;border-bottom:2px solid #ff2f92!important;box-shadow:0 2px 0 rgba(31,214,201,.55),0 10px 40px rgba(255,47,146,.35)!important}
+html.jgt-vice .bar{border:2px solid #ff2f92!important;border-radius:14px!important}
+html.jgt-vice .brand-mark{background:linear-gradient(160deg,#ff2f92,#ff8a3d 60%,#ffd23f)!important;color:#1a0630!important;border:0!important;border-radius:10px!important;box-shadow:0 0 20px rgba(255,47,146,.8)!important;font-family:Anton,Impact,sans-serif!important}
+html.jgt-vice .brand-copy{font-family:Anton,Impact,sans-serif!important;text-transform:uppercase;letter-spacing:.04em;color:#fff!important}
+html.jgt-vice .tab,html.jgt-vice .rail-link,html.jgt-vice #jgl-pill,html.jgt-vice #jga-btn,html.jgt-vice #jgf-btn,html.jgt-vice #jg-tools button,html.jgt-vice #jg-tools select,html.jgt-vice #jg-tools .jg-popular,html.jgt-vice #jg-feedback summary,html.jgt-vice .search-shell,html.jgt-vice .hero-action,html.jgt-vice .tb a,html.jgt-vice .tb button{background:rgba(26,6,48,.6)!important;border:1px solid rgba(255,47,146,.55)!important;color:#ffe6f4!important;border-radius:10px!important}
+html.jgt-vice .tab.on,html.jgt-vice .tab:hover,html.jgt-vice .rail-link:hover,html.jgt-vice #jg-tools button:hover,html.jgt-vice #jgf-btn:hover{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;border-color:#ffd23f!important;color:#fff!important;box-shadow:0 0 18px rgba(255,47,146,.7)!important}
+html.jgt-vice #jgf-btn{border-color:#1fd6c9!important;box-shadow:0 0 12px rgba(31,214,201,.45)!important}
+html.jgt-vice .bar input{color:#fff!important}
+html.jgt-vice .count,html.jgt-vice .section-subtitle,html.jgt-vice #jgl-stat{color:#ffc3e2!important}
+html.jgt-vice #jgl-stat b{color:#fff!important}
+html.jgt-vice .hero img{filter:saturate(1.25) hue-rotate(-12deg) drop-shadow(0 5px 20px #000a)!important;opacity:.7!important}
+html.jgt-vice .hero h1,html.jgt-vice #allTitle{font-family:Anton,Impact,sans-serif!important;text-transform:uppercase;letter-spacing:.03em!important;background:linear-gradient(180deg,#fff 0%,#ffd23f 30%,#ff8a3d 55%,#ff2f92 85%);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 3px 0 #2a0b4a) drop-shadow(0 0 14px rgba(255,47,146,.6))}
+html.jgt-vice .hero-kicker{font-family:Yellowtail,cursive!important;font-size:1.6em!important;letter-spacing:0!important;text-transform:none!important;color:#7ffff4!important;text-shadow:0 0 6px #1fd6c9,0 0 18px #1fd6c9!important}
+html.jgt-vice #jg-feature{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:0!important}
+html.jgt-vice .card{background:rgba(26,6,48,.72)!important;border:1px solid rgba(255,47,146,.35)!important;border-radius:12px!important}
+html.jgt-vice #grid .card p{color:#fff!important;font-weight:800!important}
+html.jgt-vice #grid.grid>.card.is-selected,html.jgt-vice #grid .card:hover{border-color:#1fd6c9!important;box-shadow:0 0 0 2px #ff2f92,0 0 34px rgba(31,214,201,.65),0 22px 60px #000c!important}
+html.jgt-vice .jg-badge,html.jgt-vice .jgl-hot{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:0!important}
+html.jgt-vice .site-footer{color:#ffc3e2!important}
+
+/* Lounge chat */
+html.jgt-vice #chat{background:rgba(26,6,48,.94);border:1px solid #ff2f92;box-shadow:0 0 40px rgba(255,47,146,.4)}
+html.jgt-vice #chathead{background:linear-gradient(90deg,#ff2f92,#ff8a3d)}
+html.jgt-vice #cbtn{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;border:0!important;color:#fff!important;box-shadow:0 0 22px rgba(255,47,146,.7)!important}
+
+/* ---------- Snapmatic (Friends + DMs while Vice City is on) ---------- */
+html.jgt-vice #jgf-m{background:rgba(26,6,48,.7)}
+html.jgt-vice .jgf-box{background:linear-gradient(180deg,#22083e,#160428);border:2px solid #ff2f92;border-radius:26px;box-shadow:0 0 0 6px #0c0216,0 0 60px rgba(255,47,146,.45),0 30px 80px #000c}
+html.jgt-vice .jgf-side{border-color:rgba(255,47,146,.25)}
+html.jgt-vice .jgf-top{background:linear-gradient(90deg,rgba(255,47,146,.25),rgba(31,214,201,.18));border-bottom:1px solid rgba(255,47,146,.35)}
+html.jgt-vice .jgf-snaplogo{font:400 34px/1 Yellowtail,cursive;background:linear-gradient(90deg,#ff2f92,#ff8a3d 55%,#ffd23f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(255,47,146,.6));padding-right:4px}
+html.jgt-vice .jgf-snapcam{font-size:22px;margin-right:8px;vertical-align:4px}
+html.jgt-vice .jgf-tabs button{border-color:rgba(255,47,146,.4)}
+html.jgt-vice .jgf-tabs button.on{background:linear-gradient(90deg,#ff2f92,#ff8a3d);color:#fff!important;border-color:transparent}
+html.jgt-vice button.jgf-row:hover,html.jgt-vice .jgf-menu button:hover{background:rgba(255,47,146,.14)}
+html.jgt-vice .jgf-head{background:linear-gradient(160deg,#ff2f92,#1fd6c9);box-shadow:0 0 0 2px #ff2f92}
+html.jgt-vice .jgf-who small.on{color:#7ffff4}
+html.jgt-vice .jgf-chead{background:rgba(255,47,146,.1);border-color:rgba(255,47,146,.3)}
+html.jgt-vice .jgf-msgs{background:radial-gradient(ellipse at 50% 120%,rgba(255,138,61,.18),transparent 60%)}
+html.jgt-vice .jgf-b span{border-radius:4px!important;padding:10px 13px 12px!important;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+html.jgt-vice .jgf-b.me span{background:linear-gradient(135deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:2px solid #fff}
+html.jgt-vice .jgf-b.them span{background:rgba(31,214,201,.16)!important;color:#eafffd!important;border:2px solid rgba(31,214,201,.65)}
+html.jgt-vice .jgf-b.me{transform:rotate(.6deg)}html.jgt-vice .jgf-b.them{transform:rotate(-.6deg)}
+html.jgt-vice .jgf-day,html.jgt-vice .jgf-sys{color:#ffd23f;opacity:.8}
+html.jgt-vice .jgf-send{border-color:rgba(255,47,146,.3)}
+html.jgt-vice #jgf-in,html.jgt-vice #jgf-add,html.jgt-vice .jgf-inp{background:#0c0216!important;border-color:rgba(255,47,146,.5)!important}
+html.jgt-vice .jgf-send button,html.jgt-vice .jgf-addrow button,html.jgt-vice .jgf-wide,html.jgt-vice .jgf-yes{background:linear-gradient(135deg,#ff2f92,#ff8a3d)!important;box-shadow:0 0 14px rgba(255,47,146,.55)}
+html.jgt-vice .jgf-menu,html.jgt-vice .jgf-panel{background:#1d0634;border-color:rgba(255,47,146,.4)}
+html.jgt-vice .jgf-dot{background:#1fd6c9;color:#0c0216}
+@media(max-width:700px){html.jgt-vice .jgf-box{border-radius:0;border:0;box-shadow:none}}

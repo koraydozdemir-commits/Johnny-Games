@@ -1,5 +1,5 @@
 'use strict';
-var CACHE='johnny-games-shell-v19';
+var CACHE='johnny-games-shell-v20';
 var CORE=['./','./index.html','./play.html','./chess.html','./chess/style.css','./chess/app.js','./chess/engine.js','./chess/review.js','./chess/vendor/chess.js','./chess/engine/stockfish.js','./chess/engine/stockfish.wasm','./chess/pieces/wK.svg','./chess/pieces/wQ.svg','./chess/pieces/wR.svg','./chess/pieces/wB.svg','./chess/pieces/wN.svg','./chess/pieces/wP.svg','./chess/pieces/bK.svg','./chess/pieces/bQ.svg','./chess/pieces/bR.svg','./chess/pieces/bB.svg','./chess/pieces/bN.svg','./chess/pieces/bP.svg','./analytics.html','./games.json','./manifest.webmanifest','./images/Banner.png','./images/Wallpaper.jpg'];
 var MAX_CACHE_BYTES=2*1024*1024;
 function cacheable(request,response,url){

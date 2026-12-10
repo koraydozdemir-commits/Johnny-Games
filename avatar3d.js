@@ -340,6 +340,12 @@ const MODELS = {
     const hl = add(g, new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), -0.45, HEAD.y + 0.62, 0.72, 0, 0, 0.6, [1.4, 0.6, 0.3]); hl.castShadow = false;
     add(g, new THREE.TorusGeometry(0.72, 0.1, 12, 40), std('#9fb8c8', { metalness: 0.5, roughness: 0.3 }), 0, 4.0, 0, Math.PI / 2);
   },
+  a_vicesh(g) {
+    const lens = std('#ff3d8b', { emissive: '#ff5a3d', emissiveIntensity: 0.6, roughness: 0.1, metalness: 0.3 }), fr = std('#f5f5f5', { roughness: 0.3, metalness: 0.5 });
+    [-0.26, 0.26].forEach((x) => { add(g, box(0.46, 0.27, 0.06), lens, x, HEAD.y + 0.1, HEAD.d / 2 + 0.04); add(g, box(0.5, 0.04, 0.07), fr, x, HEAD.y + 0.25, HEAD.d / 2 + 0.04); });
+    add(g, box(0.12, 0.04, 0.05), fr, 0, HEAD.y + 0.18, HEAD.d / 2 + 0.04);
+    [-1, 1].forEach((sd) => add(g, box(0.05, 0.05, 0.72), fr, sd * 0.68, HEAD.y + 0.18, 0.28));
+  },
   a_visor(g) {
     const v = std('#1f6fff', { emissive: '#1f6fff', emissiveIntensity: 0.9, roughness: 0.1, transparent: true, opacity: 0.9 });
     add(g, box(1.42, 0.3, 0.1), v, 0, HEAD.y + 0.12, HEAD.d / 2 + 0.06);
