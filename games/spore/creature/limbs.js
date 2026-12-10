@@ -106,8 +106,12 @@ export function limbFromPreset(preset, { t, angle, end } = {}) {
   return { t: t ?? p.t, angle: angle ?? p.angle, splay: p.splay, nodes: p.nodes(), end: end !== undefined ? end : p.end === "foot" ? DEFAULT_FOOT : p.end === "hand" ? DEFAULT_HAND : null };
 }
 
-/** True when the limb comes as a mirrored pair (it sits off the body's top and belly lines). */
-export const limbPaired = (l) => l.angle > LIMB.minAngleOffMid && l.angle < Math.PI - LIMB.minAngleOffMid;
+/** True when the limb sits off the body's top and belly lines (so it is a mirrored pair unless made one-sided). */
+export const limbOffMid = (l) => l.angle > LIMB.minAngleOffMid && l.angle < Math.PI - LIMB.minAngleOffMid;
+/** True when the limb comes as a mirrored pair. */
+export const limbPaired = (l) => limbOffMid(l) && !l.solo;
+/** Which sides a limb grows on: [1, -1] for a pair, [1] for a one-sided limb, [0] on the midline. */
+export const limbSides = (l) => (limbPaired(l) ? [1, -1] : limbOffMid(l) ? [1] : [0]);
 /** What a limb is, from what it ends in: "leg" (a foot), "arm" (a hand) or "tail" (nothing). */
 export function limbRole(l) {
   const slot = l?.end ? creaturePart(l.end)?.slot : null;
@@ -143,5 +147,8 @@ export function validateLimb(raw) {
   if (nodes.length < LIMB.minNodes) nodes.push(...legNodes(0.5, 0).slice(1, 2));
   const part = l.end ? creaturePart(l.end) : null;
   const end = part && (part.slot === "foot" || part.slot === "hand") ? modernPartId(l.end) : null;
-  return { t, angle: snapped, splay: clamp(num(l.splay, 0), -0.7, 1.2), nodes, end };
+  const out = { t, angle: snapped, splay: clamp(num(l.splay, 0), -0.7, 1.2), nodes, end };
+  // A one-sided limb: only the left one of what would be a pair (as with one-sided parts).
+  if (l.solo === true && snapped > 0 && snapped < Math.PI) out.solo = true;
+  return out;
 }

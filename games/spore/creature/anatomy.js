@@ -15,6 +15,7 @@ export const PLANS = {
   1: { id: "biped", name: "Biped", top: 5.0, accel: 4.6, turn: 3.6 },
   2: { id: "quadruped", name: "Quadruped", top: 4.8, accel: 6.0, turn: 4.0 },
   3: { id: "hexapod", name: "Hexapod", top: 4.3, accel: 7.4, turn: 4.4 },
+  4: { id: "manylegged", name: "Many-legged", top: 4.0, accel: 8.2, turn: 4.7 },
 };
 /** Heavy parts and how much bulk they add. */
 const HEAVY = { plates: 0.06, stomper: 0.055, club: 0.04, sail: 0.025, horn: 0.025, bonehead: 0.04, tusker: 0.02, fist: 0.03 };
@@ -44,7 +45,7 @@ export function bulkOf(record) {
  */
 export function movementOf(record, abilities) {
   const legs = walkersOf(record);
-  const pairs = Math.min(3, legs.length);
+  const pairs = Math.min(4, legs.length);
   const plan = PLANS[pairs];
   const bulk = bulkOf(record);
   // A leg's length, in the units the old leg slider used: how far its foot hangs below the hip.

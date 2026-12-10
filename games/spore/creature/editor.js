@@ -18,8 +18,8 @@
 import * as THREE from "three";
 import { createEditorBackdrop } from "./backdrop.js";
 import { buildCreatureBody, offMidline } from "./body3d.js";
-import { LIMITS, creaturePartIds, limbsOf, validateCreature } from "./format.js";
-import { DEFAULT_FOOT, DEFAULT_HAND, LIMB, LIMB_PRESETS, LIMB_ROLE_NAME, limbFromPreset, limbPaired, limbPreset, limbRole, scaleNodes } from "./limbs.js";
+import { LIMITS, bendAt, creaturePartIds, limbsOf, validateCreature } from "./format.js";
+import { DEFAULT_FOOT, DEFAULT_HAND, LIMB, LIMB_PRESETS, LIMB_ROLE_NAME, chain, limbFromPreset, limbOffMid, limbPaired, limbPreset, limbRole, scaleNodes, segmentsOf } from "./limbs.js";
 import { ABILITY_INFO, COMBAT, CREATURE_PARTS, PART_SECTIONS, SOCIAL, STAT_INFO, abilitiesOf, creaturePart, fitsLimbEnd } from "./parts.js";
 import { DIET_NAME, MOUTH_DIETS, mouthDiet } from "./mouths.js";
 import { movementOf, rate } from "./anatomy.js";
@@ -128,8 +128,20 @@ export function shapeSpine(spine, kind, dir) {
     const idx = kind === "head" ? [s.length - 1, s.length - 2] : [0, 1];
     idx.forEach((i, k) => (s[i].r = clamp(s[i].r * (dir > 0 ? 1.14 - k * 0.06 : 1 / (1.14 - k * 0.06)), LIMITS.minR, LIMITS.maxR)));
   } else if (kind === "arch") {
-    s.forEach((n, i) => (n.y = clamp(n.y + Math.sin((i / (s.length - 1)) * Math.PI) * 0.12 * dir, -1, 1.5)));
-  }
+    s.forEach((n, i) => (n.y = clamp(n.y + Math.sin((i / (s.length - 1)) * Math.PI) * 0.12 * dir, LIMITS.minY, LIMITS.maxY)));
+  } else if (kind === "tilt") {
+    // Swing the whole body about its tail end: up towards standing, or down towards lying flat.
+    const a = (dir > 0 ? 1 : -1) * 0.16,
+      c = Math.cos(a),
+      sn = Math.sin(a),
+      o = s[0];
+    s.forEach((n) => {
+      const dx = n.x - o.x,
+        dy = n.y - o.y;
+      n.x = clamp(o.x + dx * c - dy * sn, LIMITS.minX, LIMITS.maxX);
+      n.y = clamp(o.y + dx * sn + dy * c, LIMITS.minY, LIMITS.maxY);
+    });
+  } else if (kind === "width") s.forEach((n) => (n.w = clamp((n.w || 1) * (dir > 0 ? 1.1 : 1 / 1.1), LIMITS.minW, LIMITS.maxW)));
   return s;
 }
 
@@ -297,6 +309,7 @@ export function openCreatureEditor(o) {
   let pop = null;
   let needsRebuild = false;
   let lowDetail = false;
+  let problemKey = "";
 
   function rebuild() {
     needsRebuild = false;
@@ -307,7 +320,14 @@ export function openCreatureEditor(o) {
     creature = buildCreatureBody(view(), { quality: q });
     creature.root.position.y = FLOOR;
     scene.add(creature.root);
-    centre.set((creature.extent.minX + creature.extent.maxX) / 2, creature.extent.lift + FLOOR, 0);
+    centre.set((creature.extent.minX + creature.extent.maxX) / 2, creature.extent.lift + FLOOR + Math.max(0, creature.extent.top - 1) * 0.5, 0);
+    // Limbs that pass through the body are nonsense: show them in red until they are moved.
+    if (creature.problems.length) {
+      const warn = new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0x7a0000, roughness: 0.5 });
+      creature.limbMeshes.forEach((m) => creature.problems.includes(m.userData.limbIndex) && (m.material = warn));
+      if (problemKey !== creature.problems.join()) hint("A limb in red passes through the body. Move it out, or shorten it.");
+    }
+    problemKey = creature.problems.join();
     // Spine handles sit on the side profile, which lives in the body group.
     handles.clear();
     rec.spine.forEach((n, i) => {
@@ -346,6 +366,7 @@ export function openCreatureEditor(o) {
     const list = [];
     if (!rec.parts.some((p) => creaturePart(p.id).slot === "mouth")) list.push("Add a mouth");
     if (cost() > o.dna) list.push("Not enough DNA");
+    if (creature?.problems?.length) list.push("A limb in red passes through the body");
     return list;
   };
   function renderDna() {
@@ -461,6 +482,8 @@ export function openCreatureEditor(o) {
           ${shape(["head", "Head"], "Smaller head", "Bigger head")}
           ${shape(["tail", "Rump"], "Slimmer rump", "Thicker rump")}
           ${shape(["arch", "Arch"], "Sag the back", "Arch the back")}
+          ${shape(["tilt", "Stand"], "Lie down more", "Stand up more")}
+          ${shape(["width", "Width"], "Narrower body", "Wider body")}
         </div>
       </div>
       <div class="ceGroup">
@@ -472,6 +495,10 @@ export function openCreatureEditor(o) {
         <label class="ceSlider ${node ? "" : "off"}">Girth${node ? "" : " <small>(tap a spine handle)</small>"}
           <input type="range" id="ceGirth" min="${LIMITS.minR}" max="${LIMITS.maxR}" step="0.01" value="${node ? node.r : 0.45}" ${node ? "" : "disabled"}>
         </label>
+        <label class="ceSlider ${node ? "" : "off"}">Width
+          <input type="range" id="ceWidth" min="${LIMITS.minW}" max="${LIMITS.maxW}" step="0.02" value="${node ? node.w || 1 : 1}" ${node ? "" : "disabled"}>
+        </label>
+        <button id="ceNodeNums" ${node ? "" : "disabled"}>${ICONS.sliders} Exact numbers</button>
       </div>
       <div class="ceGroup">
         <h4>Limbs <small>${rec.limbs.length} / ${LIMITS.maxLimbs}</small></h4>
@@ -499,6 +526,8 @@ export function openCreatureEditor(o) {
     p.querySelector("#ceDelNode").onclick = () => removeNode();
     const girth = p.querySelector("#ceGirth");
     wireSlider(girth, "girth", (v) => selectedNode >= 0 && (rec.spine[selectedNode].r = v));
+    wireSlider(p.querySelector("#ceWidth"), "width", (v) => selectedNode >= 0 && (rec.spine[selectedNode].w = v));
+    p.querySelector("#ceNodeNums").onclick = () => openNodeDetails();
     p.querySelectorAll("[data-limb]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -521,9 +550,12 @@ export function openCreatureEditor(o) {
       p.querySelector("#ceDelJoint").onclick = () => removeJoint();
       p.querySelector("#ceClearEnd").onclick = () => setLimbEnd(selectedLimb, null);
       p.querySelector("#ceDelLimb").onclick = () => removeLimb();
+      p.querySelector("#ceLimbSolo").onclick = () => toggleLimbSolo();
+      p.querySelector("#ceLimbCopy").onclick = () => duplicateLimb();
+      p.querySelector("#ceLimbNums").onclick = () => openLimbDetails();
     }
   }
-  const limbName = (l) => (limbRole(l) === "leg" ? "Leg" : limbRole(l) === "arm" ? "Arm" : limbPaired(l) ? "Tentacle" : "Tail") + (limbPaired(l) ? " pair" : "");
+  const limbName = (l) => (limbRole(l) === "leg" ? "Leg" : limbRole(l) === "arm" ? "Arm" : limbOffMid(l) ? "Tentacle" : "Tail") + (limbPaired(l) ? " pair" : "");
   const limbEndName = (l) => (l.end ? creaturePart(l.end)?.name || "" : "Nothing on the end");
   /** The panel for the selected limb: where it sits, how long and thick it is, its joints and its end. */
   function limbControls(l) {
@@ -542,6 +574,11 @@ export function openCreatureEditor(o) {
           <button id="ceClearEnd" ${l.end ? "" : "disabled"}>Clear end</button>
           <button id="ceDelLimb" aria-label="Remove this limb">${ICONS.trash}</button>
         </div>
+        <div class="ceRow">
+          <button id="ceLimbSolo" ${limbOffMid(l) ? "" : "disabled"}>${l.solo ? ICONS.solo : ICONS.mirror} ${l.solo ? "Single" : "Mirrored"}</button>
+          <button id="ceLimbCopy" ${rec.limbs.length >= LIMITS.maxLimbs ? "disabled" : ""}>${ICONS.copy} Copy</button>
+          <button id="ceLimbNums">${ICONS.sliders} Exact numbers</button>
+        </div>
       </div>`;
   }
   function selectLimb(i, joint = -1) {
@@ -550,6 +587,7 @@ export function openCreatureEditor(o) {
     selectedPart = selectedNode = -1;
     gripKey = "";
     refreshPanels();
+    renderCtx(); // the limb's toolbar: copy, mirror, numbers, delete
   }
   function addJoint() {
     const l = rec.limbs[selectedLimb];
@@ -580,6 +618,31 @@ export function openCreatureEditor(o) {
     rebuild();
     refreshPanels();
   }
+  /** Make the selected limb one-sided, or a mirrored pair again. */
+  function toggleLimbSolo() {
+    const l = rec.limbs[selectedLimb];
+    if (!l || !limbOffMid(l)) return hint("Limbs on the midline have no twin to mirror.");
+    commit(l.solo ? "mirror limb" : "one-sided limb");
+    if (l.solo) delete l.solo;
+    else l.solo = true;
+    rebuild();
+    refreshPanels();
+    hint(l.solo ? "One-sided now: only this side has it." : "Mirrored again: both sides have it.");
+  }
+  /** Another copy of the selected limb, a little further along the body. */
+  function duplicateLimb() {
+    const l = rec.limbs[selectedLimb];
+    if (!l) return;
+    if (rec.limbs.length >= LIMITS.maxLimbs) return hint("That's the most limbs a creature can have (" + LIMITS.maxLimbs + ").");
+    commit("copy limb");
+    const copy = JSON.parse(JSON.stringify(l));
+    copy.t = THREE.MathUtils.clamp(l.t > 0.5 ? l.t - 0.15 : l.t + 0.15, 0, 1);
+    rec.limbs.push(copy);
+    selectLimb(rec.limbs.length - 1);
+    rebuild();
+    o.sfx("unlock");
+    hint("Limb copied. Drag it where you want it.");
+  }
   function removeLimb() {
     if (!rec.limbs[selectedLimb]) return;
     commit("remove limb");
@@ -592,8 +655,14 @@ export function openCreatureEditor(o) {
   }
   function insertNode() {
     if (rec.spine.length >= LIMITS.maxNodes) return;
+    // Split the gap next to the selected vertebra, or else the widest gap that has room for one
+    // (a split that lands closer than minGap to a neighbour would be thrown away on save).
+    const gap = (k) => Math.hypot(rec.spine[k + 1].x - rec.spine[k].x, rec.spine[k + 1].y - rec.spine[k].y);
+    const room = (k) => k >= 0 && k < rec.spine.length - 1 && gap(k) >= LIMITS.minGap * 2 + 0.01;
+    let i = selectedNode >= 0 && selectedNode < rec.spine.length - 1 ? selectedNode : rec.spine.length - 2;
+    if (!room(i)) i = room(i - 1) ? i - 1 : [...rec.spine.keys()].slice(0, -1).filter(room).sort((p, q) => gap(q) - gap(p))[0] ?? -1;
+    if (i < 0) return hint("No room for another vertebra. Stretch the body first.");
     commit("add vertebra");
-    const i = selectedNode >= 0 && selectedNode < rec.spine.length - 1 ? selectedNode : rec.spine.length - 2;
     const a = rec.spine[i],
       b = rec.spine[i + 1];
     rec.spine.splice(i + 1, 0, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, r: (a.r + b.r) / 2 });
@@ -655,7 +724,7 @@ export function openCreatureEditor(o) {
     let html = "";
     if (selDef) {
       html += `<div class="ceSelected"><b>${esc(selDef.name)}</b>
-        <label>Size <input type="range" data-partk="scale" min="0.6" max="1.6" step="0.05" value="${sel.scale || 1}"></label>
+        <label>Size <input type="range" data-partk="scale" min="${LIMITS.minScale}" max="${LIMITS.maxScale}" step="0.05" value="${sel.scale || 1}"></label>
         <label>Turn <input type="range" data-partk="roll" min="-3.14" max="3.14" step="0.05" value="${sel.roll || 0}"></label>
         <button id="cePartDel">${ICONS.trash} Remove</button></div>`;
     }
@@ -1059,22 +1128,12 @@ export function openCreatureEditor(o) {
     const hit = rayFrom(clientX, clientY).intersectObject(creature.torso, false)[0];
     if (!hit) return null;
     const local = creature.body.worldToLocal(hit.point.clone());
-    // Find t by scanning the surface lookup, then the angle around the spine at that t.
-    let best = 0,
-      bestD = Infinity;
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40,
-        c = creature.surface(t, 0);
-      const d = Math.abs(c.point.x - local.x);
-      if (d < bestD) {
-        bestD = d;
-        best = t;
-      }
-    }
-    const top = creature.surface(best, 0);
-    const centreY = top.point.y - top.r * 0.9;
-    const angle = Math.atan2(local.z / Math.max(0.01, top.r), (local.y - centreY) / Math.max(0.01, top.r * 0.9));
-    return { t: best, angle, point: hit.point };
+    // The nearest point on the spine's centre line gives t; the angle is measured round the
+    // cross-section there, so this works for a spine running any way (upright, curled, S-shaped).
+    const near = creature.nearest(local);
+    const d = local.clone().sub(near.centre);
+    const angle = Math.atan2(d.z / Math.max(0.01, near.r * near.w), d.dot(near.up) / Math.max(0.01, near.r * 0.9));
+    return { t: near.t, angle, point: hit.point };
   }
   /**
    * Spore lets any part go anywhere on the body. A part dropped close to the midline snaps onto it
@@ -1344,7 +1403,16 @@ export function openCreatureEditor(o) {
     if (node >= 0) return { node };
     const p = ray.intersectObjects(creature.partMeshes, false)[0];
     if (p) return { part: p.object.userData.partIndex };
+    const limb = ray.intersectObjects(creature.limbMeshes, false)[0];
+    if (limb) return { limb: limb.object.userData.limbIndex };
     return null;
+  }
+  /** Would vertebra i at `to` keep its gaps and bends legal? */
+  function spineMoveOk(i, to) {
+    const sp = rec.spine.map((n, k) => (k === i ? { ...n, ...to } : n));
+    for (let k = Math.max(1, i - 1); k <= Math.min(sp.length - 1, i + 1); k++) if (Math.hypot(sp[k].x - sp[k - 1].x, sp[k].y - sp[k - 1].y) < LIMITS.minGap) return false;
+    for (let k = Math.max(1, i - 1); k <= Math.min(sp.length - 2, i + 1); k++) if (bendAt(sp[k - 1], sp[k], sp[k + 1]) > LIMITS.maxBend) return false;
+    return true;
   }
   function selectNode(i) {
     selectedNode = i;
@@ -1367,7 +1435,8 @@ export function openCreatureEditor(o) {
     if (tab !== "parts") setTab("parts");
     else renderPartsTab();
   }
-  let partDrag = null;
+  let partDrag = null,
+    limbDrag = null;
   const gestures = attachGestures(canvas, {
     hit: hitAt,
     down: () => {
@@ -1388,9 +1457,13 @@ export function openCreatureEditor(o) {
         selectPart(t.part);
         const def = creaturePart(rec.parts[t.part]?.id);
         hint(def ? `${def.name}: drag to move it. Double-tap for exact numbers.` : "");
-      } else if (selectedPart >= 0 || selectedNode >= 0) {
+      } else if (t?.limb !== undefined) {
+        selectLimb(t.limb);
+        if (tab !== "body") setTab("body");
+        hint("Drag it to move it along the body, or off the body to remove it.");
+      } else if (selectedPart >= 0 || selectedNode >= 0 || selectedLimb >= 0) {
         // Tapping empty space clears the selection.
-        selectedNode = selectedPart = -1;
+        selectedNode = selectedPart = selectedLimb = selectedJoint = -1;
         rebuild();
         refreshPanels();
       }
@@ -1417,6 +1490,12 @@ export function openCreatureEditor(o) {
         selectedPart = -1;
         if (tab !== "body") setTab("body");
         hint("Drag to bend the spine.");
+      } else if (t.limb !== undefined) {
+        history.begin("move limb");
+        selectedLimb = t.limb;
+        selectedJoint = selectedPart = selectedNode = -1;
+        limbDrag = { off: false };
+        if (tab !== "body") setTab("body");
       } else {
         history.begin("move part");
         selectedPart = t.part;
@@ -1434,16 +1513,32 @@ export function openCreatureEditor(o) {
         const pt = ray.ray.intersectPlane(profilePlane, new THREE.Vector3());
         if (!pt) return;
         creature.body.worldToLocal(pt);
-        const n = rec.spine[t.node],
-          prev = rec.spine[t.node - 1],
-          next = rec.spine[t.node + 1];
+        const n = rec.spine[t.node];
         if (!n) return;
-        // Vertebrae keep their order and spacing, so the body never folds back on itself.
-        const lo = prev ? prev.x + 0.3 : -3,
-          hi = next ? next.x - 0.3 : 3;
-        if (profilePlane.normal.z === 1) n.x = THREE.MathUtils.clamp(pt.x, lo, hi);
-        n.y = THREE.MathUtils.clamp(pt.y, -1, 1.5);
-        scheduleRebuild();
+        // Vertebrae go anywhere in the side view (up into a torso, round into a neck), but keep a gap
+        // from their neighbours and never fold back sharply, so the body can't pass through itself.
+        const cand = {
+          x: profilePlane.normal.z === 1 ? THREE.MathUtils.clamp(pt.x, LIMITS.minX, LIMITS.maxX) : n.x,
+          y: THREE.MathUtils.clamp(pt.y, LIMITS.minY, LIMITS.maxY),
+        };
+        if (spineMoveOk(t.node, cand)) {
+          Object.assign(n, cand);
+          scheduleRebuild();
+        }
+      } else if (limbDrag && rec.limbs[t.limb]) {
+        // Drag a limb along the body to move where it grows; drag it off the body to remove it.
+        const l = rec.limbs[t.limb];
+        const hit = surfaceAt(x, y);
+        if (hit) {
+          l.t = THREE.MathUtils.clamp(hit.t, 0, 1);
+          if (limbOffMid(l)) l.angle = THREE.MathUtils.clamp(Math.abs(hit.angle), 0.35, 2.8);
+          if (limbDrag.off) hint("");
+          limbDrag.off = false;
+          scheduleRebuild();
+        } else if (!limbDrag.off) {
+          limbDrag.off = true;
+          hint("Let go here to remove this limb.");
+        }
       } else if (partDrag?.def) {
         const s = surfaceAt(x, y);
         if (!s || !rec.parts[t.part]) return;
@@ -1454,6 +1549,13 @@ export function openCreatureEditor(o) {
     dragEnd: () => {
       lowDetail = false;
       partDrag = null;
+      if (limbDrag?.off && rec.limbs[selectedLimb]) {
+        rec.limbs.splice(selectedLimb, 1);
+        selectedLimb = selectedJoint = -1;
+        o.sfx("click");
+        hint("Limb removed. Undo brings it back.");
+      }
+      limbDrag = null;
       history.end();
       rebuild();
       refreshPanels();
@@ -1492,7 +1594,8 @@ export function openCreatureEditor(o) {
     if (v === "reset") orbitGoal = { ...VIEWS.side, dist: 9, pan: new THREE.Vector3() };
     else orbitGoal = { ...VIEWS[v], pan: new THREE.Vector3() };
   }
-  const target = () => (mode === "test" ? new THREE.Vector3(0, 1, 0) : centre.clone().add(orbit.pan));
+  // In Test the camera watches the walking circle, raised and pulled back for tall or long creatures.
+  const target = () => (mode === "test" ? new THREE.Vector3(0, Math.max(1, bounds.h * 0.38), 0) : centre.clone().add(orbit.pan));
 
   /* ---- grips: joints and part handles ----------------------------------------------
      Big round handles drawn over the 3D view, so they are easy to hit with a finger. In Build every
@@ -1612,7 +1715,12 @@ export function openCreatureEditor(o) {
         g.el.style.top = at.y + "px";
       }
     }
-    placeCtx(centreS || nodeS, free);
+    let limbS = null;
+    if (!centreS && !nodeS && mode === "build" && rec.limbs[selectedLimb] && creature) {
+      const j = nearLimb(selectedLimb);
+      if (j) limbS = toScreen(j.nodes[Math.min(1, j.nodes.length - 1)]);
+    }
+    placeCtx(centreS || nodeS || limbS, free);
   }
   function wireGrip(g) {
     let d = null;
@@ -1681,8 +1789,8 @@ export function openCreatureEditor(o) {
         } else {
           const hit = surfaceAt(e.clientX, e.clientY);
           if (hit) {
-            l.t = THREE.MathUtils.clamp(hit.t, 0.03, 0.97);
-            if (limbPaired(l)) l.angle = THREE.MathUtils.clamp(Math.abs(hit.angle), 0.5, 2.7);
+            l.t = THREE.MathUtils.clamp(hit.t, 0, 1);
+            if (limbOffMid(l)) l.angle = THREE.MathUtils.clamp(Math.abs(hit.angle), 0.35, 2.8);
           }
         }
       } else if (g.limbIdx !== undefined) {
@@ -1698,7 +1806,7 @@ export function openCreatureEditor(o) {
       } else {
         const part = rec.parts[selectedPart];
         if (!part) return;
-        if (g.kind === "size") part.scale = THREE.MathUtils.clamp(d.scale0 * (1 + (pointer.distanceTo(d.centre) - d.dist0) / 110), 0.6, 1.6);
+        if (g.kind === "size") part.scale = THREE.MathUtils.clamp(d.scale0 * (1 + (pointer.distanceTo(d.centre) - d.dist0) / 110), LIMITS.minScale, LIMITS.maxScale);
         else if (g.kind === "turn") {
           const a = Math.atan2(pointer.y - d.centre.y, pointer.x - d.centre.x);
           part.roll = THREE.MathUtils.euclideanModulo(d.roll0 + (a - d.angle0) + Math.PI, Math.PI * 2) - Math.PI;
@@ -1749,12 +1857,13 @@ export function openCreatureEditor(o) {
     const ctx = $("#ceCtx");
     const p = mode === "build" ? rec.parts[selectedPart] : null;
     const n = mode === "build" ? rec.spine[selectedNode] : null;
-    if (!p && !n) {
+    const l = mode === "build" && !p && !n ? rec.limbs[selectedLimb] : null;
+    if (!p && !n && !l) {
       ctx.hidden = true;
       ctx.dataset.key = "";
       return;
     }
-    const key = p ? `p${selectedPart}|${p.solo ? 1 : 0}|${offMidline(p.angle) ? 1 : 0}|${rec.parts.length}` : `n${selectedNode}|${rec.spine.length}`;
+    const key = p ? `p${selectedPart}|${p.solo ? 1 : 0}|${offMidline(p.angle) ? 1 : 0}|${rec.parts.length}` : l ? `l${selectedLimb}|${l.solo ? 1 : 0}|${limbOffMid(l) ? 1 : 0}|${rec.limbs.length}|${l.end}` : `n${selectedNode}|${rec.spine.length}`;
     ctx.hidden = false;
     if (ctx.dataset.key === key) return;
     ctx.dataset.key = key;
@@ -1766,15 +1875,23 @@ export function openCreatureEditor(o) {
         <button data-ctx="solo" aria-pressed="${canMirror && !p.solo}" ${canMirror ? "" : "disabled"} title="${canMirror ? (p.solo ? "One-sided: tap to mirror it again" : "Mirrored: tap to make it one-sided") : "On the midline: nothing to mirror"}">${p.solo ? ICONS.solo : ICONS.mirror}<span>${p.solo ? "Single" : "Mirror"}</span></button>
         <button data-ctx="num" title="Exact numbers">${ICONS.sliders}<span>Adjust</span></button>
         <button data-ctx="del" class="danger" title="Delete (Del)">${ICONS.trash}<span>Delete</span></button>`;
+    } else if (l) {
+      const off = limbOffMid(l);
+      ctx.innerHTML = `<b class="edCtxName">${esc(limbName(l))}</b>
+        <button data-ctx="ldup" ${rec.limbs.length >= LIMITS.maxLimbs ? "disabled" : ""} title="Copy this limb">${ICONS.copy}<span>Copy</span></button>
+        <button data-ctx="lsolo" aria-pressed="${off && !l.solo}" ${off ? "" : "disabled"} title="${off ? (l.solo ? "One-sided: tap to mirror it again" : "Mirrored: tap to make it one-sided") : "On the midline: nothing to mirror"}">${l.solo ? ICONS.solo : ICONS.mirror}<span>${l.solo ? "Single" : "Mirror"}</span></button>
+        <button data-ctx="lnum" title="Exact numbers">${ICONS.sliders}<span>Adjust</span></button>
+        <button data-ctx="ldel" class="danger" title="Delete (Del)">${ICONS.trash}<span>Delete</span></button>`;
     } else {
       ctx.innerHTML = `<b class="edCtxName">Vertebra ${selectedNode + 1}</b>
         <button data-ctx="ins" ${rec.spine.length >= LIMITS.maxNodes ? "disabled" : ""} title="Add a vertebra after this one (${NODE_COST} DNA)">${ICONS.plus}<span>Add</span></button>
+        <button data-ctx="nnum" title="Exact numbers">${ICONS.sliders}<span>Adjust</span></button>
         <button data-ctx="rm" class="danger" ${rec.spine.length <= LIMITS.minNodes ? "disabled" : ""} title="Remove this vertebra">${ICONS.minus}<span>Remove</span></button>`;
     }
     ctx.querySelectorAll("[data-ctx]").forEach(
       (b) =>
         (b.onclick = () =>
-          ({ dup: duplicateSelected, solo: toggleSolo, num: openDetails, del: removeSelectedPart, ins: insertNode, rm: removeNode })[b.dataset.ctx]()),
+          ({ dup: duplicateSelected, solo: toggleSolo, num: openDetails, del: removeSelectedPart, ins: insertNode, rm: removeNode, nnum: openNodeDetails, ldup: duplicateLimb, lsolo: toggleLimbSolo, lnum: openLimbDetails, ldel: removeLimb })[b.dataset.ctx]()),
     );
   }
   /** Float the toolbar above what's selected, inside the free part of the screen. */
@@ -1797,6 +1914,104 @@ export function openCreatureEditor(o) {
     y = THREE.MathUtils.clamp(y, free.top + 6, Math.max(free.top + 6, free.bottom - h - 6));
     ctx.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
   }
+  /**
+   * A small panel of exact numbers: each field a slider and a number box.
+   * fields: [{ k, label, min, max, step, get(), set(v), unit }]; every change is one undo step.
+   */
+  function numbersBox(title, fields, note = "") {
+    root.querySelector(".edDetails")?.remove();
+    const box = document.createElement("div");
+    box.className = "edDetails";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", title);
+    const fmt = (f, v) => +(+v).toFixed(f.step < 1 ? 2 : 0);
+    box.innerHTML = `<h4>${esc(title)}<button class="edX" aria-label="Close">${ICONS.close}</button></h4><div class="edFieldList">${fields
+      .map((f) => `<label class="edField"><span>${esc(f.label)}</span><input type="range" data-f="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${fmt(f, f.get())}"><input type="number" data-n="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${fmt(f, f.get())}" inputmode="decimal" aria-label="${esc(f.label)}"><em>${f.unit || ""}</em></label>`)
+      .join("")}</div>${note ? `<p class="edNote">${esc(note)}</p>` : ""}`;
+    root.appendChild(box);
+    const apply = (k, raw) => {
+      const f = fields.find((x) => x.k === k);
+      if (!f || !Number.isFinite(+raw)) return;
+      const v = THREE.MathUtils.clamp(+raw, f.min, f.max);
+      f.set(v);
+      fields.forEach((g) => {
+        box.querySelector(`[data-f="${g.k}"]`).value = fmt(g, g.get());
+        box.querySelector(`[data-n="${g.k}"]`).value = fmt(g, g.get());
+      });
+      scheduleRebuild();
+    };
+    box.querySelectorAll("[data-f]").forEach((inp) => {
+      inp.oninput = () => {
+        if (!history.inTransaction) history.begin("adjust");
+        apply(inp.dataset.f, inp.value);
+      };
+      inp.onchange = () => history.end();
+    });
+    box.querySelectorAll("[data-n]").forEach((inp) => {
+      inp.onchange = () => {
+        history.begin("adjust");
+        apply(inp.dataset.n, inp.value);
+        history.end();
+        rebuild();
+      };
+    });
+    box.querySelector(".edX").onclick = () => box.remove();
+    pulse(box);
+    return box;
+  }
+  const deg = (r) => (r * 180) / Math.PI,
+    rad = (d) => (d * Math.PI) / 180;
+  /** Exact numbers for the selected vertebra: where it sits in the side view, girth and width. */
+  function openNodeDetails() {
+    const i = selectedNode;
+    if (!rec.spine[i]) return;
+    const n = () => rec.spine[i] || {};
+    const move = (k) => (v) => {
+      const to = { ...n(), [k]: v };
+      if (spineMoveOk(i, { x: to.x, y: to.y })) rec.spine[i][k] = v;
+      else hint("Too close to the next vertebra, or bent back too far.");
+    };
+    numbersBox(
+      "Vertebra " + (i + 1),
+      [
+        { k: "x", label: "Forward", min: LIMITS.minX, max: LIMITS.maxX, step: 0.05, get: () => n().x, set: move("x") },
+        { k: "y", label: "Height", min: LIMITS.minY, max: LIMITS.maxY, step: 0.05, get: () => n().y, set: move("y") },
+        { k: "r", label: "Girth", min: LIMITS.minR, max: LIMITS.maxR, step: 0.01, get: () => n().r, set: (v) => (rec.spine[i].r = v) },
+        { k: "w", label: "Width", min: LIMITS.minW * 100, max: LIMITS.maxW * 100, step: 1, get: () => (n().w || 1) * 100, set: (v) => (rec.spine[i].w = v / 100), unit: "%" },
+      ],
+      "The tail end is vertebra 1. Height 0 is the ground line before the legs lift the body.",
+    );
+  }
+  /**
+   * Exact numbers for the selected limb: where it grows, how it leans, and every bone's length and
+   * direction (0° hangs straight down, 90° points forward, 180° straight up, -90° back).
+   */
+  function openLimbDetails() {
+    const i = selectedLimb;
+    const l = () => rec.limbs[i];
+    if (!l()) return;
+    const bones = () => segmentsOf(l().nodes);
+    const setBone = (b, k) => (v) => {
+      const segs = bones();
+      if (!segs[b]) return;
+      segs[b][k] = k === "heading" ? rad(v) : v;
+      const radii = l().nodes.map((nd) => nd.r);
+      const nodes = chain(radii[0], segs.map((g, j) => [Math.max(LIMB.minSegment + 0.01, g.len), g.heading, radii[j + 1]]));
+      l().nodes = nodes;
+    };
+    const fields = [
+      { k: "t", label: "Along the body", min: 0, max: 100, step: 1, get: () => l().t * 100, set: (v) => (l().t = v / 100), unit: "%" },
+      { k: "angle", label: "Around the body", min: 0, max: 180, step: 1, get: () => deg(l().angle), set: (v) => (l().angle = rad(v)), unit: "°" },
+      { k: "splay", label: "Lean out", min: -40, max: 68, step: 1, get: () => deg(l().splay || 0), set: (v) => (l().splay = rad(v)), unit: "°" },
+    ];
+    bones().forEach((_, b) => {
+      fields.push({ k: "len" + b, label: `Bone ${b + 1} length`, min: 0.08, max: 2.5, step: 0.01, get: () => bones()[b]?.len || 0, set: setBone(b, "len") });
+      fields.push({ k: "dir" + b, label: `Bone ${b + 1} direction`, min: -180, max: 180, step: 1, get: () => deg(bones()[b]?.heading || 0), set: setBone(b, "heading"), unit: "°" });
+      fields.push({ k: "r" + (b + 1), label: `Joint ${b + 2} thickness`, min: LIMB.minR, max: LIMB.maxR, step: 0.005, get: () => l().nodes[b + 1]?.r || 0, set: (v) => l().nodes[b + 1] && (l().nodes[b + 1].r = v) });
+    });
+    fields.push({ k: "r0", label: "Root thickness", min: LIMB.minR, max: LIMB.maxR, step: 0.005, get: () => l().nodes[0].r, set: (v) => (l().nodes[0].r = v) });
+    numbersBox(limbName(l()), fields, "Direction: 0° hangs down, 90° points forward, 180° points up.");
+  }
   /** Exact numbers for the selected part: along the body, around it, size and turn. */
   function openDetails() {
     const p = rec.parts[selectedPart];
@@ -1810,7 +2025,7 @@ export function openCreatureEditor(o) {
     const fields = [
       ["t", "Along the body", 0, 100, 1, (v) => v * 100, (v) => v / 100, "%"],
       ["angle", "Around the body", -180, 180, 1, (v) => (v * 180) / Math.PI, (v) => (v * Math.PI) / 180, "°"],
-      ["scale", "Size", 60, 160, 1, (v) => v * 100, (v) => v / 100, "%"],
+      ["scale", "Size", LIMITS.minScale * 100, LIMITS.maxScale * 100, 1, (v) => v * 100, (v) => v / 100, "%"],
       ["roll", "Turn", -180, 180, 1, (v) => (v * 180) / Math.PI, (v) => (v * Math.PI) / 180, "°"],
     ];
     box.innerHTML = `<h4>${esc(def.name)}<button class="edX" aria-label="Close">${ICONS.close}</button></h4>${fields
@@ -2050,6 +2265,7 @@ export function openCreatureEditor(o) {
       duplicateSelected();
     } else if (typing) return;
     else if ((e.key === "Delete" || e.key === "Backspace") && selectedPart >= 0) removeSelectedPart();
+    else if ((e.key === "Delete" || e.key === "Backspace") && selectedLimb >= 0) removeLimb();
     else if (k === "m" && selectedPart >= 0) toggleSolo();
     else if (k === "f") setView("focus");
     else if (["1", "2", "3"].includes(e.key)) setMode(["build", "paint", "test"][+e.key - 1]);
@@ -2175,7 +2391,7 @@ export function openCreatureEditor(o) {
       const tgt = target();
       // Back off just far enough that the whole creature fits the free space, easing as parts change.
       // The zoom you set (orbit.dist, 9 = as framed) scales on top of that.
-      let fit = 9 * Math.max(1, 0.85 / Math.max(0.3, camera.aspect));
+      let fit = Math.max(9, bounds.h * 2.4 + 2.5, bounds.w * 1.15 + 4.5) * Math.max(1, 0.85 / Math.max(0.3, camera.aspect));
       if (mode !== "test") {
         const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
         const dW = (bounds.w * 1.12) / (0.9 * (avail.w / innerWidth) * 2 * tanV * camera.aspect);
@@ -2208,6 +2424,15 @@ export function openCreatureEditor(o) {
         const r = canvas.getBoundingClientRect();
         return { x: r.left + (v.x * 0.5 + 0.5) * r.width, y: r.top + (-v.y * 0.5 + 0.5) * r.height };
       },
+      /** Screen position of the middle of limb i's first bone (the side facing the camera), for tests. */
+      limbScreen(i) {
+        creature.root.updateMatrixWorld(true);
+        const j = nearLimb(i);
+        if (!j) return null;
+        const a = j.nodes[0],
+          b = j.nodes[Math.min(1, j.nodes.length - 1)];
+        return toScreen(a.clone().lerp(b, 0.6));
+      },
       /** Screen position of part i (its own side, not the twin), for tests. */
       partScreen(i) {
         creature.root.updateMatrixWorld(true);
@@ -2216,6 +2441,16 @@ export function openCreatureEditor(o) {
       },
       placePart,
       surfaceAt,
+      /** Tests and developer mode: unlock parts and set the DNA on hand (as if fossils had been found). */
+      grant(ids = CREATURE_PARTS.map((p) => p.id), dna = 9999) {
+        ids.forEach((id) => o.unlocked.add(id));
+        o.dna = dna;
+        refreshPanels();
+        renderDna();
+      },
+      get limbProblems() {
+        return creature.problems;
+      },
       setTab,
       setMode,
       setView,
