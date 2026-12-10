@@ -250,7 +250,7 @@
 
   window.JGAvatar = {
     draw: function (opts) { return L() ? draw(current(), opts) : draw(DEFAULT, opts); },
-    open: open,
+    open: function (c) { if (c && CATS.some(function (x) { return x[0] === c; })) cat = c; open(); },
     mount: function (box) { mount(box); },
     headshot: function () { return snap(L() ? current() : DEFAULT, { head: true, size: 96, ry: 0.35 }); },
     // other players' avatars come from the server, so only known items and plain colours are allowed
@@ -258,6 +258,27 @@
     wear: function () { return cleanWear(L() ? current() : DEFAULT); },
     headshotOf: function (w) { return snap(cleanWear(w), { head: true, size: 96, ry: 0.35 }); },
     drawOf: function (w, opts) { return draw(cleanWear(w), opts); },
+    snapOf: function (w, opts) { return snap(cleanWear(w), opts || { size: 200 }); },
+    mountWear: function (box, w) { mount(box, cleanWear(w)); },
+    // outfits: saved looks, like Roblox's "My Collection"
+    outfits: function () { var a = state(); a.outfits = Array.isArray(a.outfits) ? a.outfits : []; return a.outfits; },
+    saveOutfit: function (name) {
+      var a = state(), list = JGAvatar.outfits(); if (list.length >= 12) return false;
+      list.push({ name: String(name || ('Outfit ' + (list.length + 1))).slice(0, 24), wear: JSON.parse(JSON.stringify(a.wear)) }); L().save(); changed(); return true;
+    },
+    wearOutfit: function (i) {
+      var o = JGAvatar.outfits()[i]; if (!o) return; var w = cleanWear(o.wear), a = state();
+      ['face', 'hair', 'hat', 'shirt', 'pants'].forEach(function (k) { if (!owns(w[k])) w[k] = a.wear[k]; });
+      w.acc = w.acc.filter(owns); a.wear = w; L().save(); changed();
+    },
+    deleteOutfit: function (i) { JGAvatar.outfits().splice(i, 1); L().save(); changed(); },
+    ownedItems: function () { return ITEMS.filter(function (it) { return it[3] > 0 && owns(it[0]); }).map(function (it) { return { id: it[0], cat: it[1], name: it[2] }; }); },
+    shopItems: function () { return ITEMS.filter(function (it) { return it[3] > 0; }).map(function (it) { return { id: it[0], cat: it[1], name: it[2], price: it[3], owned: owns(it[0]) }; }); },
+    itemSnap: function (id) {
+      var it = BY[id]; if (!it) return Promise.resolve(null);
+      var tw = JSON.parse(JSON.stringify(L() ? current() : DEFAULT)); if (it[1] !== 'acc') tw[it[1]] = id; else { tw.acc = []; wearInto(tw, id); }
+      return snap(tw, { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat', size: 168, back: id === 'a_pack' || id === 'a_cape' || id === 'a_wings' });
+    },
     onChange: function (f) { listeners.push(f); }
   };
 })();
