@@ -1,14 +1,24 @@
 // Johnny Shooter multiplayer server (Cloudflare Worker + one Durable Object per room).
 // Deployed as the "johnny-shooter" Worker: wss://johnny-shooter.johnnygames.workers.dev/room/<name>
-// Clients move themselves and report their hits; the room owns health, kills, respawns and the match clock,
-// and checks every shot against the weapon's fire rate, damage and range.
+// Clients move themselves and report their hits; the room owns health, kills, killstreaks, vehicles, respawns
+// and the match clock, and checks every shot against the weapon's fire rate, damage and range.
 
 const MAX_PLAYERS = 8, KILLS_TO_WIN = 20, MATCH_MS = 300000, BREAK_MS = 12000, RESPAWN_MS = 3200, PROT_MS = 1600, TICK_MS = 66;
+// index must match WEAPONS in games/Johnny Shooter.html
 const WEAPONS = [
-  { dmg: 15, head: 1.8, rate: 8.5, pellets: 1, range: 90 },
-  { dmg: 12, head: 1.5, rate: 1.3, pellets: 9, range: 32, falloff: true },
-  { dmg: 90, head: 2.4, rate: 0.85, pellets: 1, range: 160 }
+  { dmg: 15, head: 1.8, rate: 8.5, pellets: 1, range: 90 },                    // 0 J-Blaster
+  { dmg: 12, head: 1.5, rate: 1.3, pellets: 9, range: 32, falloff: true },     // 1 Boom Stick
+  { dmg: 90, head: 2.4, rate: 0.85, pellets: 1, range: 160 },                  // 2 Johnny Rail
+  { dmg: 10, head: 1.6, rate: 13, pellets: 1, range: 45 },                     // 3 Buzz SMG
+  { dmg: 38, head: 2, rate: 2.8, pellets: 1, range: 75 },                      // 4 Hand Cannon
+  { dmg: 130, rate: 1.1, radius: 4.5, explosive: true, streak: 'rockets' },    // 5 Rocket Launcher (killstreak)
+  { dmg: 12, head: 1.5, rate: 18, pellets: 1, range: 70, streak: 'minigun' },  // 6 Mega Minigun (killstreak)
+  { dmg: 120, rate: 0.9, radius: 5, explosive: true, tank: true },             // 7 Tank cannon
+  { dmg: 150, rate: 4, ram: true }                                             // 8 kart ram
 ];
+const STREAKS = { 3: 'rockets', 5: 'minigun', 7: 'tank' };
+const ROCKETS = 3, MINIGUN_MS = 25000, TANK_MS = 25000, TANK_ARMOUR = 0.35;
+const KART_HOMES = [[8, -26, 0], [-8, 26, Math.PI], [26, -8, -Math.PI / 2], [-26, 8, Math.PI / 2]];
 const SPAWNS = [[23, 23], [-23, 23], [23, -23], [-23, -23], [26, 3], [-26, -3], [3, -26], [-3, 26], [12, 12], [-12, -12], [12, -12], [-12, 12]];
 const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -30,6 +40,13 @@ export class Room {
   constructor(state, env) {
     this.state = state; this.players = new Map(); this.nextId = 1; this.timer = null;
     this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.restartAt = 0;
+    this.resetKarts();
+  }
+  resetKarts() { this.karts = KART_HOMES.map((h, i) => ({ id: i, x: h[0], z: h[1], yaw: h[2], d: 0 })); }
+  vehicles() {
+    const now = Date.now(), out = this.karts.map((k) => ({ v: k.id, type: 'kart', x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw), d: k.d }));
+    for (const p of this.players.values()) if (p.veh && p.veh.kind === 'tank') out.push({ v: 't' + p.id, type: 'tank', d: p.id, left: Math.max(0, p.veh.until - now) });
+    return out;
   }
   async fetch(req) {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Johnny Shooter room', { status: 200 });
@@ -37,8 +54,9 @@ export class Room {
     ws.accept();
     if (this.players.size >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: 'full' })); ws.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
     const p = { id: this.nextId++, ws, name: 'Player', wear: null, ready: false, hp: 100, alive: false, kills: 0, deaths: 0, heads: 0,
-      pos: [0, 0, 0], vel: [0, 0], yaw: 0, pitch: 0, w: 0, lastFire: 0, prot: 0, respawnAt: 0, msgs: 0, msgWin: Date.now() };
-    if (this.players.size === 0) { this.matchEnd = Date.now() + MATCH_MS; this.over = false; }
+      pos: [0, 0, 0], vel: [0, 0], yaw: 0, pitch: 0, vy: 0, w: 0, lastFire: new Float64Array(WEAPONS.length), prot: 0, respawnAt: 0,
+      msgs: 0, msgWin: Date.now(), streak: 0, rockets: 0, minigunUntil: 0, tankReady: false, veh: null, booms: 0 };
+    if (this.players.size === 0) { this.matchEnd = Date.now() + MATCH_MS; this.over = false; this.resetKarts(); }
     this.players.set(p.id, p);
     ws.addEventListener('message', (e) => { try { this.onMsg(p, JSON.parse(e.data)); } catch (err) {} });
     const bye = () => this.leave(p);
@@ -51,23 +69,31 @@ export class Room {
   pub(p) { return { id: p.id, name: p.name, wear: p.wear, hp: p.hp, alive: p.alive, kills: p.kills, deaths: p.deaths, heads: p.heads, pos: p.pos, yaw: p.yaw, w: p.w }; }
   leave(p) {
     if (!this.players.has(p.id)) return;
+    this.dropVehicle(p);
     this.players.delete(p.id);
     if (p.ready) this.all({ t: 'leave', id: p.id });
     if (!this.players.size && this.timer) { clearInterval(this.timer); this.timer = null; }
   }
+  // leave whatever vehicle the player is in (death, leaving, round end)
+  dropVehicle(p) {
+    const v = p.veh; if (!v) return;
+    p.veh = null;
+    if (v.kind === 'kart') {
+      const k = this.karts[v.k]; if (k && k.d === p.id) { k.d = 0; k.x = num(p.pos[0], -29, 29); k.z = num(p.pos[2], -29, 29); k.yaw = p.vy; this.all({ t: 'veh', v: k.id, d: 0, x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw) }); }
+    } else this.all({ t: 'tankEnd', id: p.id });
+  }
   onMsg(p, m) {
-    // flood guard: ~40 messages a second is far above what the game sends
+    // flood guard: the minigun plus movement is ~35 messages a second, so 60 is well above normal play
     const now = Date.now();
     if (now - p.msgWin > 1000) { p.msgWin = now; p.msgs = 0; }
-    if (++p.msgs > 40) return;
+    if (++p.msgs > 60) return;
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'hello' && !p.ready) {
       p.name = cleanName(m.name); p.wear = cleanWear(m.wear); p.ready = true;
-      // keep names unique in the room
       const taken = new Set([...this.players.values()].filter((o) => o !== p && o.ready).map((o) => o.name.toLowerCase()));
-      if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name + ' ' + i).toLowerCase())) i++; p.name = (p.name.slice(0, 15) + ' ' + i); }
+      if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name.slice(0, 15) + ' ' + i).toLowerCase())) i++; p.name = p.name.slice(0, 15) + ' ' + i; }
       this.send(p, { t: 'welcome', id: p.id, name: p.name, players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        left: Math.max(0, this.matchEnd - now), over: this.over, killsToWin: KILLS_TO_WIN, max: MAX_PLAYERS });
+        left: Math.max(0, this.matchEnd - now), over: this.over, killsToWin: KILLS_TO_WIN, max: MAX_PLAYERS, veh: this.vehicles() });
       this.all({ t: 'join', p: this.pub(p) }, p);
       if (!this.over) this.spawn(p);
       return;
@@ -75,21 +101,61 @@ export class Room {
     if (!p.ready) return;
     if (m.t === 's') {
       if (Array.isArray(m.p)) p.pos = [num(m.p[0], -40, 40), num(m.p[1], -10, 20), num(m.p[2], -40, 40)];
-      if (Array.isArray(m.v)) p.vel = [num(m.v[0], -20, 20), num(m.v[1], -20, 20)];
-      p.yaw = num(m.y, -1e4, 1e4); p.pitch = num(m.pi, -1.6, 1.6); p.w = Math.round(num(m.w, 0, 2));
+      if (Array.isArray(m.v)) p.vel = [num(m.v[0], -30, 30), num(m.v[1], -30, 30)];
+      p.yaw = num(m.y, -1e4, 1e4); p.pitch = num(m.pi, -1.6, 1.6); p.w = Math.round(num(m.w, 0, WEAPONS.length - 1)); p.vy = num(m.vy, -1e4, 1e4);
       return;
     }
     if (m.t === 'f') return this.onFire(p, m, now);
+    if (m.t === 'x') return this.onBoom(p, m, now);
+    if (m.t === 'enter') {
+      const k = this.karts[Math.round(num(m.v, -1, 99))];
+      if (!k || k.d || !p.alive || p.veh || this.over) return;
+      if (Math.hypot(p.pos[0] - k.x, p.pos[2] - k.z) > 5) return;
+      k.d = p.id; p.veh = { kind: 'kart', k: k.id }; p.vy = k.yaw;
+      this.all({ t: 'veh', v: k.id, d: p.id, x: r2(k.x), z: r2(k.z), yaw: r2(k.yaw) });
+      return;
+    }
+    if (m.t === 'exit') { if (p.veh && p.veh.kind === 'kart') this.dropVehicle(p); return; }
+    if (m.t === 'tank') {
+      if (!p.tankReady || !p.alive || p.veh || this.over) return;
+      p.tankReady = false; p.veh = { kind: 'tank', until: now + TANK_MS };
+      this.all({ t: 'tank', id: p.id, left: TANK_MS });
+      return;
+    }
     if (m.t === 'ping') return this.send(p, { t: 'pong', c: m.c });
+  }
+  // may player p use weapon wi right now?
+  allowed(p, wi, now) {
+    const W = WEAPONS[wi];
+    if (W.tank) return !!(p.veh && p.veh.kind === 'tank');
+    if (p.veh && p.veh.kind === 'tank') return false;
+    if (W.ram) return !!(p.veh && p.veh.kind === 'kart');
+    if (W.streak === 'rockets') return p.rockets > 0;
+    if (W.streak === 'minigun') return now < p.minigunUntil;
+    return true;
   }
   onFire(p, m, now) {
     if (!p.alive || this.over) return;
-    const wi = Math.round(num(m.w, 0, 2)), W = WEAPONS[wi];
-    if (now - p.lastFire < 1000 / W.rate * 0.7) return; // faster than the gun can fire
-    p.lastFire = now; p.w = wi;
-    // tracers for everyone else
-    const ends = Array.isArray(m.e) ? m.e.slice(0, 4).filter(Array.isArray).map((e) => [r2(num(e[0], -60, 60)), r2(num(e[1], -5, 30)), r2(num(e[2], -60, 60))]) : [];
+    const wi = Math.round(num(m.w, 0, WEAPONS.length - 1)), W = WEAPONS[wi];
+    if (!this.allowed(p, wi, now)) return;
+    if (now - p.lastFire[wi] < 1000 / W.rate * 0.7) return; // faster than the gun can fire
+    p.lastFire[wi] = now;
+    if (W.ram) {
+      // ramming someone with a kart: the target has to be right next to the driver
+      const t = this.players.get(Math.round(num(m.h && m.h[0] && m.h[0].id, 0, 1e6)));
+      if (!t || t === p || !t.alive || now < t.prot) return;
+      if (Math.hypot(t.pos[0] - p.pos[0], t.pos[2] - p.pos[2]) > 4.5 || Math.hypot(p.vel[0], p.vel[1]) < 6) return;
+      this.damage(t, W.dmg, p, false, now, wi);
+      return;
+    }
+    if (!W.tank) p.w = wi;
+    const ends = Array.isArray(m.e) ? m.e.slice(0, 4).filter(Array.isArray).map((e) => [r2(num(e[0], -80, 80)), r2(num(e[1], -5, 40)), r2(num(e[2], -80, 80))]) : [];
     this.all({ t: 'shot', id: p.id, w: wi, e: ends }, p);
+    if (W.explosive) {
+      if (W.streak === 'rockets') p.rockets--;
+      p.booms = Math.min(4, p.booms + 1); // the explosion arrives as its own message when the rocket lands
+      return;
+    }
     if (!Array.isArray(m.h)) return;
     let pelletsLeft = W.pellets;
     const dealt = new Map();
@@ -105,16 +171,43 @@ export class Room {
       const prev = dealt.get(t) || { dmg: 0, head: false };
       dealt.set(t, { dmg: prev.dmg + dmg, head: prev.head || !!h.head });
     }
-    for (const [t, x] of dealt) this.damage(t, x.dmg, p, x.head, now);
+    for (const [t, x] of dealt) this.damage(t, x.dmg, p, x.head, now, wi);
   }
-  damage(t, dmg, by, head, now) {
-    if (!t.alive) return;
+  // a rocket or tank shell landed: splash damage worked out from the room's own idea of where everyone is
+  onBoom(p, m, now) {
+    if (p.booms <= 0 || !Array.isArray(m.p)) return;
+    p.booms--;
+    const wi = Math.round(num(m.w, 0, WEAPONS.length - 1)), W = WEAPONS[wi];
+    if (!W.explosive) return;
+    const x = num(m.p[0], -40, 40), y = num(m.p[1], -2, 25), z = num(m.p[2], -40, 40);
+    if (Math.hypot(x - p.pos[0], z - p.pos[2]) > 170) return;
+    this.all({ t: 'boom', id: p.id, w: wi, p: [r2(x), r2(y), r2(z)] }, p);
+    for (const t of this.players.values()) {
+      if (t === p || !t.alive || !t.ready || now < t.prot) continue;
+      const d = Math.hypot(t.pos[0] - x, t.pos[1] + 0.9 - y, t.pos[2] - z);
+      if (d >= W.radius) continue;
+      this.damage(t, W.dmg * (1 - 0.7 * d / W.radius), p, false, now, wi);
+    }
+  }
+  damage(t, dmg, by, head, now, wi) {
+    if (!t.alive || this.over) return;
+    if (t.veh && t.veh.kind === 'tank') dmg *= TANK_ARMOUR;
     t.hp = Math.max(0, t.hp - dmg);
-    this.all({ t: 'hit', by: by.id, to: t.id, dmg: Math.round(dmg), hp: Math.round(t.hp), head: !!head });
+    this.all({ t: 'hit', by: by.id, to: t.id, dmg: Math.round(dmg), hp: Math.round(t.hp), head: !!head, w: wi });
     if (t.hp > 0) return;
     t.alive = false; t.deaths++; t.respawnAt = now + RESPAWN_MS;
+    t.streak = 0; t.rockets = 0; t.minigunUntil = 0; t.tankReady = false;
+    this.dropVehicle(t);
     by.kills++; if (head) by.heads++;
-    this.all({ t: 'kill', by: by.id, to: t.id, head: !!head, k: by.kills });
+    by.streak++;
+    this.all({ t: 'kill', by: by.id, to: t.id, head: !!head, k: by.kills, w: wi, s: by.streak });
+    const reward = STREAKS[by.streak];
+    if (reward) {
+      if (reward === 'rockets') by.rockets = ROCKETS;
+      else if (reward === 'minigun') by.minigunUntil = now + MINIGUN_MS;
+      else by.tankReady = true;
+      this.all({ t: 'ks', id: by.id, kind: reward });
+    }
     if (by.kills >= KILLS_TO_WIN) this.endMatch(now);
   }
   spawn(p) {
@@ -131,6 +224,7 @@ export class Room {
   endMatch(now) {
     if (this.over) return;
     this.over = true; this.restartAt = now + BREAK_MS;
+    for (const p of this.players.values()) this.dropVehicle(p);
     const board = [...this.players.values()].filter((p) => p.ready).map((p) => [p.id, p.kills, p.deaths, p.heads]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
     this.all({ t: 'end', board, next: BREAK_MS });
   }
@@ -138,16 +232,17 @@ export class Room {
     const now = Date.now();
     if (!this.over && now >= this.matchEnd) this.endMatch(now);
     if (this.over && now >= this.restartAt) {
-      this.over = false; this.matchEnd = now + MATCH_MS;
-      for (const p of this.players.values()) { p.kills = p.deaths = p.heads = 0; p.alive = false; }
-      this.all({ t: 'start', left: MATCH_MS });
+      this.over = false; this.matchEnd = now + MATCH_MS; this.resetKarts();
+      for (const p of this.players.values()) { p.kills = p.deaths = p.heads = 0; p.alive = false; p.streak = 0; p.rockets = 0; p.minigunUntil = 0; p.tankReady = false; p.veh = null; p.booms = 0; }
+      this.all({ t: 'start', left: MATCH_MS, veh: this.vehicles() });
       for (const p of this.players.values()) if (p.ready) this.spawn(p);
     }
     const ps = [];
     for (const p of this.players.values()) {
       if (!p.ready) continue;
+      if (p.veh && p.veh.kind === 'tank' && now >= p.veh.until) this.dropVehicle(p);
       if (!p.alive && !this.over && p.respawnAt && now >= p.respawnAt) { p.respawnAt = 0; this.spawn(p); }
-      ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r2(p.yaw), r2(p.pitch), p.w, p.alive ? 1 : 0, r2(p.vel[0]), r2(p.vel[1])]);
+      ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.pos[2]), r2(p.yaw), r2(p.pitch), p.w, p.alive ? 1 : 0, r2(p.vel[0]), r2(p.vel[1]), r2(p.vy)]);
     }
     if (ps.length > 1) this.all({ t: 'snap', ps, left: Math.max(0, this.matchEnd - now) });
   }
