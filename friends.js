@@ -214,6 +214,9 @@
   var css =
     '#jgf-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #ffffff27;border-radius:10px;background:#ffffff0d;color:#fff;font:750 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;flex:0 0 auto;margin-left:8px;position:relative}' +
     '#jgf-btn:hover{background:#ffffff1c}@media(max-width:700px){#jgf-btn .l{display:none}}' +
+    '.console-rail.jgf-t1 #jgf-btn .l,.console-rail.jgf-t1 #jga-btn .l{display:none}.console-rail.jgf-t1 #jgf-btn,.console-rail.jgf-t1 #jga-btn{padding:0 10px}' +
+    '.console-rail.jgf-t1 .tab{min-width:0;flex-shrink:0;padding:0 10px}' +
+    '.console-rail.jgf-t2 .rail-link,.console-rail.jgf-t2 .brand-copy{display:none!important}' +
     '.jgf-dot{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff3b4e;color:#fff;font:800 11px Inter,system-ui,sans-serif}' +
     '#jgf-m{position:fixed;inset:0;z-index:100000;display:none;place-items:center;background:rgba(5,8,16,.72);backdrop-filter:blur(6px);font-family:Inter,system-ui,sans-serif;color:#eef2ff}#jgf-m.open{display:grid}' +
     '#jgf-m button{font:inherit;color:inherit;cursor:pointer}' +
@@ -252,6 +255,31 @@
     '.jgx-friend{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 6px;padding:6px;border:0;background:rgba(30,45,60,.6);color:#fff;text-align:left;cursor:pointer}.jgx-friend:hover{outline:2px solid #fff}' +
     '.jgx-friend .jgf-head{border-radius:0;width:44px;height:44px}.jgx-friend small{display:block;opacity:.75;font-size:12px}.jgx-friend small.on{color:#7be07b}';
 
+  /* Keep the top bar from overflowing. The Friends button sits at the far right,
+     so when the bar runs out of room it was the one getting cut off. If things
+     don't fit we step down: 1) icon-only Friends/Sign up + tighter tabs,
+     2) also hide the "Popular now" link and the logo text. */
+  function fitRail(rail) {
+    if (!rail || rail.dataset.jgfFit) return;
+    rail.dataset.jgfFit = 1;
+    var over = function () { return rail.scrollWidth > rail.clientWidth + 1; };
+    var queued = false;
+    var fit = function () {
+      queued = false;
+      rail.classList.remove('jgf-t1', 'jgf-t2');
+      if (getComputedStyle(rail).display === 'none') return;
+      if (over()) rail.classList.add('jgf-t1');
+      if (over()) rail.classList.add('jgf-t2');
+    };
+    var later = function () { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+    window.addEventListener('resize', later);
+    if (window.ResizeObserver) new ResizeObserver(later).observe(rail);
+    // buttons change text (sign in, badges, coin count) so re-check when they do
+    if (window.MutationObserver) new MutationObserver(later).observe(rail, { childList: true, subtree: true, characterData: true });
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(later);
+    fit();
+  }
+
   function init() {
     var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
     if (!isPlay) {
@@ -259,6 +287,7 @@
         var after = doc.getElementById('jga-btn'); if (!after) return setTimeout(place, 300);
         btn = doc.createElement('button'); btn.id = 'jgf-btn'; btn.type = 'button'; btn.title = 'Friends and messages';
         after.parentNode.insertBefore(btn, after.nextSibling); btn.onclick = function () { open(); }; badge();
+        fitRail(btn.closest('.console-rail'));
       };
       place();
     }
