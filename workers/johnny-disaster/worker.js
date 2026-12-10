@@ -15,6 +15,13 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // keep names friendly: the site is used by kids at school
 const RUDE = /f+u+c+k|sh[i1]t|b[i1]tch|c+u+n+t|n[i1]gg|f[a@]g|d[i1]ck|puss(y|ie)|c[o0]ck|slut|wh[o0]re|bastard|a+ss+h[o0]le|retard|p[o0]rn|s[e3]x|nazi|rap(e|ist)|penis|vagina|boob|tits/gi;
+// control and zero-width / direction characters (built from codes so the source stays plain ASCII)
+const CTRL = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x202a, 0x202e]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
+function cleanChat(t) {
+  t = String(t || '').replace(CTRL, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  // no links, no rude words (shown as #### like Roblox)
+  return t.replace(/\b(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|gg|xyz|co|uk|me|tv|app)\b\S*/gi, (w) => '#'.repeat(w.length)).replace(RUDE, (w) => '#'.repeat(w.length));
+}
 function cleanName(n) {
   n = String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 18).replace(RUDE, (w) => '*'.repeat(w.length));
   return n || 'Player';
@@ -95,6 +102,14 @@ export class World {
       this.q.push([d, p.name, p.id]);
       this.send(p, { t: 'bought', ok: true, d });
       this.all({ t: 'q', q: this.pubQ(), by: p.name, d });
+      return;
+    }
+    if (m.t === 'chat') {
+      // one message a second, everyone in the room sees it (the sender too, so they see the filtered text)
+      if (now - (p.chatT || 0) < 900) return;
+      const text = cleanChat(m.m); if (!text) return;
+      p.chatT = now;
+      this.all({ t: 'chat', id: p.id, n: p.name, m: text });
       return;
     }
     if (m.t === 'ping') return this.send(p, { t: 'pong', c: m.c });

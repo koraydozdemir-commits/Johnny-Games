@@ -30,6 +30,13 @@ const r2 = (v) => Math.round(v * 100) / 100;
 // keep names and room titles friendly: the site is used by kids at school
 const RUDE = /f+u+c+k|sh[i1]t|b[i1]tch|c+u+n+t|n[i1]gg|f[a@]g|d[i1]ck|puss(y|ie)|c[o0]ck|slut|wh[o0]re|bastard|a+ss+h[o0]le|retard|p[o0]rn|s[e3]x|nazi|rap(e|ist)|penis|vagina|boob|tits/gi;
 const tidy = (n) => n.replace(RUDE, (w) => '*'.repeat(w.length));
+// control and zero-width / direction characters (built from codes so the source stays plain ASCII)
+const CTRL = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x202a, 0x202e]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
+function cleanChat(t) {
+  t = String(t || '').replace(CTRL, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  // no links, no rude words (shown as #### like Roblox)
+  return t.replace(/\b(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|gg|xyz|co|uk|me|tv|app)\b\S*/gi, (w) => '#'.repeat(w.length)).replace(RUDE, (w) => '#'.repeat(w.length));
+}
 function cleanName(n) {
   n = tidy(String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 18));
   return n || 'Player';
@@ -201,6 +208,14 @@ export class Room {
       if (!p.tankReady || !p.alive || p.veh || this.over) return;
       p.tankReady = false; p.veh = { kind: 'tank', until: now + TANK_MS };
       this.all({ t: 'tank', id: p.id, left: TANK_MS });
+      return;
+    }
+    if (m.t === 'chat') {
+      // one message a second, everyone in the room sees it (the sender too, so they see the filtered text)
+      if (now - (p.chatT || 0) < 900) return;
+      const text = cleanChat(m.m); if (!text) return;
+      p.chatT = now;
+      this.all({ t: 'chat', id: p.id, n: p.name, m: text, tm: p.team == null ? -1 : p.team });
       return;
     }
     if (m.t === 'ping') return this.send(p, { t: 'pong', c: m.c });

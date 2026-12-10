@@ -1636,7 +1636,7 @@ const DISASTERS = [
       const tex = canvasTex(64, (x, s) => { const g = x.createLinearGradient(0, s, 0, 0); g.addColorStop(0, '#0f4a8a'); g.addColorStop(0.75, '#2d8ae0'); g.addColorStop(0.92, '#bfe6ff'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, s, s); });
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
       const m = new THREE.Mesh(new THREE.BoxGeometry(240, 1, 18), new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: 0.93 }));
-      m.rotation.y = Math.atan2(D.dir[0], D.dir[1]) + Math.PI / 2; m.visible = false; D.wave = dMesh(D, m);
+      m.rotation.y = Math.atan2(D.dir[0], D.dir[1]); m.visible = false; D.wave = dMesh(D, m);
     }, update(D, t, dt, me) {
       const [dx, dz] = D.dir, sp = D.sp, s = -135 + (t - D.t0) * sp, TH = 18;
       D.wave.visible = t > D.t0 && s < 150;
@@ -1862,8 +1862,9 @@ const Net = {
       onPhase(m.ph, true); netLabel(); hudList(); drawBoards(); setQueue(m.q || []);
       return;
     }
-    if (m.t === 'join') { addRemote(m.p); hudList(); drawBoards(); return; }
-    if (m.t === 'leave') { const p = G.players.get(m.id); if (p && !p.isMe) { scene.remove(p.root); G.players.delete(m.id); hudList(); drawBoards(); } return; }
+    if (m.t === 'chat') { if (Chat) Chat.add(m.n, m.m); return; }
+    if (m.t === 'join') { addRemote(m.p); hudList(); drawBoards(); if (Chat) Chat.sys(m.p.name + ' joined the game'); return; }
+    if (m.t === 'leave') { const p = G.players.get(m.id); if (p && !p.isMe) { scene.remove(p.root); G.players.delete(m.id); hudList(); drawBoards(); if (Chat) Chat.sys(p.name + ' left the game'); } return; }
     if (m.t === 'ph') { onPhase(m, false); return; }
     if (m.t === 'die') { const p = G.players.get(m.id); if (p && !p.isMe) { p.alive = false; p.island = false; breakApart(p, p.vel.clone().multiplyScalar(0.3)); hudList(); } return; }
     if (m.t === 'spawn') { const p = G.players.get(m.id); if (p && !p.isMe) { p.alive = true; reassemble(p); hudList(); } return; }
@@ -1974,6 +1975,99 @@ function hudFrame(dt) {
   listT -= dt; if (listT <= 0) { listT = 1; hudList(); if (Net.online) netLabel(); }
 }
 let listT = 0;
+
+// ======================= chat =======================
+// Roblox-style chat: the log sits top-left and fades out, "/" or Enter (or the 💬 button) opens the box.
+// The room filters and relays every message (workers/*/worker.js 'chat').
+function JChat(o) {
+  const css = document.createElement('style');
+  css.textContent = '#jcB{position:absolute;top:calc(8px + var(--st, 0px));left:calc(60px + var(--sl, 0px));width:44px;height:44px;border-radius:12px;border:1px solid #ffffff2a;background:#0d0b1fcc;color:#fff;font-size:20px;pointer-events:auto;cursor:pointer;z-index:30;display:grid;place-items:center;padding:0}' +
+    '#jcB.new::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ff4d4d}' +
+    '#jc{position:absolute;top:calc(60px + var(--st, 0px));left:calc(8px + var(--sl, 0px));width:min(360px,56vw);z-index:30;pointer-events:none;font:600 13px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}' +
+    '#jcL{max-height:min(190px,32vh);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;padding:4px 6px;border-radius:10px}' +
+    '#jcL div{text-shadow:0 1px 2px #000,0 0 3px #000;word-wrap:break-word;transition:opacity .8s}' +
+    '#jcL div.old{opacity:0}#jcL div.sys{color:#d6d6e0;font-style:italic}#jcL b{font-weight:800}' +
+    '#jc.open #jcL{background:#0d0b1fa6;overflow-y:auto;pointer-events:auto}#jc.open #jcL div.old{opacity:1}' +
+    '#jcF{display:none;margin-top:5px;gap:5px;pointer-events:auto}#jc.open #jcF{display:flex}' +
+    '#jcI{flex:1;min-width:0;height:36px;border-radius:9px;border:2px solid #ffffff55;background:#0d0b1fe6;color:#fff;font:600 14px system-ui,sans-serif;padding:0 10px;outline:none}#jcI:focus{border-color:#fff}' +
+    '#jcS{height:36px;border-radius:9px;border:0;background:#2f8cff;color:#fff;font-weight:800;padding:0 12px;cursor:pointer}';
+  if (o.btnBg) css.textContent += '#jcB{background:' + o.btnBg + ';border:0;border-radius:10px}';
+  if (o.top) css.textContent += '#jc{top:' + o.top + '}';
+  if (o.width) css.textContent += '#jc{width:' + o.width + '}';
+  document.head.appendChild(css);
+  const root = o.parent || document.body;
+  const btn = document.createElement('button'); btn.id = 'jcB'; btn.setAttribute('aria-label', 'Chat'); btn.textContent = '💬';
+  const box = document.createElement('div'); box.id = 'jc';
+  box.innerHTML = '<div id="jcL"></div><form id="jcF" autocomplete="off"><input id="jcI" maxlength="120" enterkeyhint="send" placeholder="Press Enter to chat"><button id="jcS" type="submit">Send</button></form>';
+  root.appendChild(box); root.appendChild(btn);
+  const L = box.querySelector('#jcL'), F = box.querySelector('#jcF'), I = box.querySelector('#jcI');
+  const COLS = ['#ff6b6b', '#4dabff', '#5ee07a', '#c77dff', '#ff9f43', '#ffd43b', '#ff77c8', '#3ee0d0'];
+  const colFor = (n) => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) | 0; return COLS[Math.abs(h) % COLS.length]; };
+  let isOpen = false, lastSend = 0;
+  const C = {
+    get open() { return isOpen; },
+    add(name, text, color) {
+      const d = document.createElement('div');
+      if (name == null) { d.className = 'sys'; d.textContent = text; }
+      else { const b = document.createElement('b'); b.style.color = color || colFor(name); b.textContent = name + ': '; d.appendChild(b); d.appendChild(document.createTextNode(text)); }
+      L.appendChild(d); while (L.children.length > 60) L.firstChild.remove();
+      L.scrollTop = L.scrollHeight;
+      setTimeout(() => d.classList.add('old'), 14000);
+      if (!isOpen && name != null) btn.classList.add('new');
+    },
+    sys(text) { C.add(null, text); },
+    openBox() {
+      if (isOpen || (o.canOpen && !o.canOpen())) return;
+      isOpen = true; box.classList.add('open'); btn.classList.remove('new');
+      if (o.onOpen) o.onOpen();
+      I.value = ''; setTimeout(() => I.focus(), 0); L.scrollTop = L.scrollHeight;
+    },
+    close(sent) {
+      if (!isOpen) return;
+      isOpen = false; box.classList.remove('open'); I.blur();
+      if (o.onClose) o.onClose(sent);
+    },
+  };
+  const submit = () => {
+    const t = I.value.replace(/\s+/g, ' ').trim();
+    if (t) {
+      const now = performance.now();
+      if (now - lastSend < 1000) { C.sys('Slow down a little!'); return; }
+      lastSend = now; o.send(t);
+    }
+    C.close(!!t);
+  };
+  F.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); isOpen ? C.close(false) : C.openBox(); });
+  // keep taps and clicks on the chat away from the game's camera and touch controls
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'touchmove', 'wheel']) { box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }); btn.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }); }
+  // while typing, keys belong to the chat box, not the game
+  const keyGuard = (e) => {
+    if (isOpen) {
+      if (e.type === 'keydown' && e.key === 'Escape') { e.preventDefault(); C.close(false); }
+      if (e.target === I || e.key !== 'Escape') e.stopImmediatePropagation();
+      return;
+    }
+    if (e.type !== 'keydown' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = document.activeElement; if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a !== I) return;
+    if (e.key === '/' || e.key === 'Enter') {
+      if (o.canOpen && !o.canOpen()) return;
+      e.preventDefault(); e.stopImmediatePropagation(); C.openBox();
+    }
+  };
+  addEventListener('keydown', keyGuard, true); addEventListener('keyup', keyGuard, true);
+  return C;
+}
+let Chat = null;
+function setupChat() {
+  Chat = JChat({
+    parent: $('hud'), btnBg: 'rgba(25,27,29,.62)', top: TOUCH ? 'calc(90px + var(--st))' : null,
+    canOpen: () => G.state === 'play' && !$('shop').classList.contains('open') && !$('menu').classList.contains('open'),
+    onOpen: () => { IN.keys = {}; IN.jx = IN.jy = 0; IN.jump = false; },
+    send: (t) => { if (Net.online) Net.raw({ t: 'chat', m: t }); else Chat.add(G.me.name, t); },
+  });
+  Chat.sys('Press / or Enter to chat');
+}
 
 // ======================= input =======================
 function bindInput() {
@@ -2261,7 +2355,7 @@ async function init() {
   if (ST.gear && ST[ST.gear]) setGear(me, ST.gear);
   renderGear();
   spawnInLobby(me);
-  bindInput();
+  bindInput(); setupChat();
   // weather sounds start on the first tap (browsers block audio until then)
   const startLoops = () => { SFX.init(); if (SFX.ctx) { SFX.loop('rain', 2600, 'highpass', 0.4); SFX.loop('wind', 420, 'bandpass', 0.9); SFX.loop('rumble', 90, 'lowpass', 0.8); SFX.loop('fire', 900, 'bandpass', 0.5); } };
   addEventListener('pointerdown', startLoops); addEventListener('keydown', startLoops); addEventListener('touchstart', startLoops);
