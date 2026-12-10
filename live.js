@@ -218,6 +218,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
         '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
         '<small>Players see their ID in the theme shop. Gifts arrive within a minute while they have Johnny Games open (or next time they visit, up to 7 days). ALL sends to everyone.</small></section>' +
+        '<section><h3>☢️ Doomsday on this device</h3><div class="row">' + (function () { var off = false; try { off = localStorage.getItem('jg_event_off') === '1'; } catch (e) {} return off ? '<button data-act="eventon" data-id="x" class="off">OFF here: turn Doomsday back on</button>' : '<button data-act="eventoff" data-id="x">ON here: turn Doomsday off</button>'; })() + '</div>' +
+        '<small>Only changes this browser. Everyone else still gets the Doomsday theme and clock.</small></section>' +
         '<section><h3>🎨 Shop themes during events</h3><div class="row"><button data-act="admevents" data-id="x" class="' + (tev ? '' : 'off') + '">' + (tev ? '✓ ON: players\' own themes beat the event' : 'OFF: the event theme takes over') + '</button></div>' +
         '<small>When ON, anyone who has equipped a shop theme keeps it during Doomsday and other events. Players on the classic look still get the event.</small></section>' +
         '<small id="jga-msg"></small></div>';
