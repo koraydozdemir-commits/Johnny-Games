@@ -1237,7 +1237,11 @@ function updateMe(dt) {
   if (Math.abs(mx) + Math.abs(my) > 0.05) me.face = Math.atan2(wx, wz);
   // pushes from disasters fade away (faster on the ground)
   const fr = me.onGround ? 3.2 : 0.6; me.ext.x *= Math.exp(-fr * dt); me.ext.z *= Math.exp(-fr * dt);
-  me.vel.x = wx + me.ext.x; me.vel.z = wz + me.ext.z;
+  // on avalanche snow and ice you slide about instead of stopping dead
+  if (!me.mv) me.mv = { x: 0, z: 0 };
+  const icy = DIS.slip > 0 && me.island && me.onGround, grip = icy ? 1.6 : 40;
+  me.mv.x += (wx - me.mv.x) * Math.min(1, grip * dt); me.mv.z += (wz - me.mv.z) * Math.min(1, grip * dt);
+  me.vel.x = me.mv.x + me.ext.x; me.vel.z = me.mv.z + me.ext.z;
   // water (flood / tsunami leftovers): swim
   const wl = DIS.water != null ? DIS.water : -1e9;
   me.swim = wl > me.pos.y + 0.9 && isIsland(me.pos.x, me.pos.z) || (wl > me.pos.y + 0.9 && Math.hypot(me.pos.x, me.pos.z) < R_ISL + 6);
@@ -1390,35 +1394,77 @@ function impact(x, y, z, rad, dmg, why, me, ign = 0, r = Math.random) {
   }
 }
 
+// a mountain or volcano that rises out of the sea beside the island
+function offshorePeak(r0, h, rock, snow, topR) {
+  const g = new THREE.Group();
+  const tex = canvasTex(128, (x, s) => noiseFill(x, s, rock, 0.3, 900), 4);
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(r0 * topR, r0, h, 20, 4), new THREE.MeshLambertMaterial({ map: tex })); cone.position.y = h / 2; g.add(cone);
+  if (snow) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(r0 * topR + 0.3, r0 * (1 - 0.62 * (1 - topR)) + 0.5, h * 0.38, 20), new THREE.MeshLambertMaterial({ color: snow })); cap.position.y = h - h * 0.19 + 0.05; g.add(cap); }
+  return g;
+}
+
 const DISASTERS = [
   { key: 'acid', name: 'Acid Rain', icon: '☣️', tip: 'Get under a roof!',
     start(D) {}, update(D, t, dt, me) {
       if (t > 3) for (const p of MAP.parts) if (p.alive && (p.light || p.mat === 'leaf' || p.mat === 'leaf2') && !sheltered((p.min[0] + p.max[0]) / 2, p.max[1] - 1.6, (p.min[2] + p.max[2]) / 2)) damagePart(p, 1.6 * dt, 0, 0, 0);
       if (t > 3 && onIsl(me) && !sheltered(me.pos.x, me.pos.y, me.pos.z)) { hurt(me, 7 * dt, 2); if (Math.random() < dt * 4) FX.add(me.pos.x, me.pos.y + 1.6, me.pos.z, 0, 1.5, 0, 0.4, 0.6, 'smoke', 0, 1); }
     }, env(t, dur) { const k = ramp(t, dur, 4); return { k, fog: '#8fae7a', near: 30, far: 220, sky: '#a8c890', sun: 0.8, hemi: 0.8, weather: ['acid', k], loops: { rain: 0.35 * k }, tint: '#4cff00', tintA: 0.06 * k }; } },
-  { key: 'avalanche', name: 'Avalanche', icon: '🏔️', tip: 'Get up high, off the ground!',
+  { key: 'avalanche', name: 'Avalanche', icon: '🏔️', tip: 'Snow and ice are coming off the mountain — watch your footing!',
     start(D, r) {
       const a = r() * Math.PI * 2; D.dir = [Math.cos(a), Math.sin(a)];
-      const tex = canvasTex(128, (x, s) => noiseFill(x, s, '#f4f8ff', 0.18, 500), 1);
-      const m = new THREE.Mesh(boxGeo(170, 8, 14, 4), new THREE.MeshLambertMaterial({ map: tex, color: '#ffffff' }));
-      m.rotation.y = Math.atan2(D.dir[0], D.dir[1]); D.wall = dMesh(D, m); D.s = -110;
+      // a snowy mountain rises out of the sea right next to the island
+      D.M = [D.dir[0] * 74, D.dir[1] * 74];
+      D.mtn = dMesh(D, offshorePeak(34, 48, '#7d848c', '#f4f8ff', 0.55));
+      D.mtn.position.set(D.M[0], -60, D.M[1]);
+      D.chunks = [];
+      for (let t = 7; t < DUR[1] - 6; t += 0.2 + r() * 0.35) {
+        const [tx, tz] = rndDisc(r, 40), ox = (r() - 0.5) * 30;
+        const lx = D.M[0] - D.dir[0] * 20 - D.dir[1] * ox, lz = D.M[1] - D.dir[1] * 20 + D.dir[0] * ox;
+        let sx = tx - lx, sz = tz - lz; const L = Math.hypot(sx, sz) || 1; sx /= L; sz /= L;
+        D.chunks.push({ t0: t, lx, lz, tx, tz, sx, sz, v0: 9 + r() * 7, s: 0.7 + r() * 1.4, ice: r() < 0.4, ry: r() * 6 });
+      }
+      D.snowGeo = new THREE.BoxGeometry(1, 1, 1); D.iceGeo = new THREE.IcosahedronGeometry(0.62, 0);
+      D.snowMat = new THREE.MeshLambertMaterial({ color: '#f7fbff' }); D.iceMat = new THREE.MeshLambertMaterial({ color: '#a8dcff', transparent: true, opacity: 0.85, emissive: '#1d4a6a' });
     }, update(D, t, dt, me) {
-      const sp = 8, s = D.s = -110 + Math.max(0, t - 4) * sp, [dx, dz] = D.dir;
-      D.wall.position.set(dx * (s - 7), 4, dz * (s - 7)); D.wall.visible = s < 120 && s > -100;
-      if (s > 120 || s < -100) return;
-      G.shake = Math.max(G.shake, clamp(1 - Math.abs(s - ((me && me.pos.x * dx + me.pos.z * dz) || 0)) / 50, 0, 0.6));
-      for (const p of MAP.parts) {
-        if (!p.alive || p.min[1] > 4) continue;
-        const c = pc(p), pr = c[0] * dx + c[2] * dz;
-        if (pr > s - 14 && pr < s + 0.6) damagePart(p, 40 * dt, dx * 9, 2, dz * 9);
+      const rise = clamp(t / 6, 0, 1); D.mtn.position.y = -60 + 60 * (1 - (1 - rise) ** 3) + SEA;
+      if (rise < 1) { G.shake = Math.max(G.shake, 0.5); if (!MAP.fast && Math.random() < dt * 20) FX.splash(D.M[0] + (Math.random() - 0.5) * 50, D.M[1] + (Math.random() - 0.5) * 50, 2, SEA); }
+      DIS.slip = t > 7 ? Math.max(DIS.slip || 0, 1) : DIS.slip;
+      const FLY = 1.7, SLIDE = 5.5;
+      for (const c of D.chunks) {
+        if (t < c.t0 || c.done) continue;
+        const k = (t - c.t0) / FLY;
+        if (!c.mesh && !MAP.fast) { c.mesh = dMesh(D, new THREE.Mesh(c.ice ? D.iceGeo : D.snowGeo, c.ice ? D.iceMat : D.snowMat)); c.mesh.scale.setScalar(c.s); }
+        let x, y, z;
+        if (k < 1) { // tumbling down off the mountain
+          x = lerp(c.lx, c.tx, k); z = lerp(c.lz, c.tz, k);
+          y = lerp(30, Math.max(0, groundAt(c.tx, c.tz, 200)), k) + Math.sin(k * Math.PI) * 10;
+        } else {
+          const tau = t - c.t0 - FLY;
+          if (!c.landed) {
+            c.landed = true; c.gy = Math.max(0, groundAt(c.tx, c.tz, 200));
+            if (!MAP.fast) { FX.dust(c.tx, c.gy, c.tz, 2 + c.s); FX.add(c.tx, c.gy + 0.5, c.tz, 0, 3, 0, c.s * 1.5, 0.8, 'white', 6, 1); }
+            for (const [p] of partsNear(c.tx, c.tz, c.s + 0.8, c.gy + 2)) damagePart(p, 70 * c.s, c.sx * 6, 3, c.sz * 6);
+          }
+          if (tau > SLIDE) { c.done = true; if (c.mesh) c.mesh.visible = false; continue; }
+          const dist = c.v0 * 1.8 * (1 - Math.exp(-tau / 1.8)), spd = c.v0 * Math.exp(-tau / 1.8);
+          x = c.tx + c.sx * dist; z = c.tz + c.sz * dist;
+          if (!isIsland(x, z)) { y = (c.y != null ? c.y : 0) - dt * 12; if (y < SEA - 2) { c.done = true; if (c.mesh) c.mesh.visible = false; if (!MAP.fast) FX.splash(x, z, 1); continue; } }
+          else y = Math.max(0, groundAt(x, z, (c.y != null ? c.y : c.gy) + 1.2));
+          // sliding snow smashes the bottom of whatever it hits
+          if (spd > 3) for (const [p] of partsNear(x, z, c.s * 0.6 + 0.3, y + 1.5)) damagePart(p, 90 * c.s * dt, c.sx * 4, 1, c.sz * 4);
+          if (onIsl(me) && spd > 2.5 && !(c.hitT > t)) {
+            const hx = me.pos.x - x, hz = me.pos.z - z;
+            if (Math.hypot(hx, hz) < c.s * 0.6 + 0.6 && Math.abs(me.pos.y - y) < c.s + 0.6) {
+              c.hitT = t + 1; hurt(me, 10 + c.s * 9, 3);
+              me.ext.x += c.sx * spd * 1.2; me.ext.z += c.sz * spd * 1.2; me.vel.y = Math.max(me.vel.y, 5); me.onGround = false; // knocked off your feet
+            }
+          }
+          if (!MAP.fast && spd > 3 && Math.random() < dt * 6) FX.add(x, y + 0.2, z, 0, 1, 0, c.s, 0.6, 'white', 1, 0.8);
+        }
+        c.y = y;
+        if (c.mesh) { c.mesh.position.set(x, y + c.s * 0.5, z); c.mesh.rotation.set(c.ry + t * (k < 1 ? 3 : 0.3), c.ry, 0); }
       }
-      for (const d of MAP.debris) { const pr = d.m.position.x * dx + d.m.position.z * dz; if (pr > s - 14 && pr < s + 1 && d.m.position.y < 8) wake(d, dx * 6 * dt * 10, 1, dz * 6 * dt * 10); }
-      if (!MAP.fast && Math.random() < dt * 30) { const o = (Math.random() - 0.5) * 120; FX.add(dx * s - dz * o, 6 + Math.random() * 3, dz * s + dx * o, dx * 6, 3, dz * 6, 1.2, 1.2, 'white', 3, 1.5); }
-      if (onIsl(me)) {
-        const pr = me.pos.x * dx + me.pos.z * dz;
-        if (pr > s - 14 && pr < s + 0.6 && me.pos.y < 7.6) { me.ext.x = dx * (sp + 3); me.ext.z = dz * (sp + 3); hurt(me, 30 * dt, 3); if (me.pos.y < 7.4 && me.onGround) me.vel.y = 3; }
-      }
-    }, env(t, dur) { const k = ramp(t, dur, 4); return { k, fog: '#e4edf6', near: 50, far: 300, sky: '#dde8f2', sun: 1.2, hemi: 1.2, weather: ['snow', 0.6 * k, [3, 0]], loops: { rumble: clamp((t - 4) / 4, 0, 1) * (t < 34 ? 0.55 : 0.1) * k } }; } },
+    }, env(t, dur) { const k = ramp(t, dur, 4); return { k, fog: '#e4edf6', near: 60, far: 320, sky: '#dde8f2', sun: 1.2, hemi: 1.2, weather: ['snow', 0.45 * k, [2, 0]], loops: { rumble: (t < 7 ? 0.7 : 0.35) * k, wind: 0.2 * k } }; } },
   { key: 'blizzard', name: 'Blizzard', icon: '❄️', tip: 'Shelter inside, out of the wind!',
     start(D, r) {
       D.a0 = r() * Math.PI * 2;
@@ -1579,77 +1625,86 @@ const DISASTERS = [
         }
       }
     }, env(t, dur, D) { const k = ramp(t, dur, 4); let near = 1; if (D.c && G.me) near = clamp(1 - Math.hypot(G.me.pos.x - D.c[0], G.me.pos.z - D.c[1]) / 60, 0, 1); return { k, fog: '#7d858c', near: 40, far: 300, sky: '#8f989f', sun: 0.6, hemi: 0.8, weather: ['rain', 0.35 * k], loops: { wind: (0.25 + 0.6 * near) * k, rain: 0.15 * k } }; } },
-  { key: 'tsunami', name: 'Tsunami', icon: '🌊', tip: 'Get as high as you can!',
+  { key: 'tsunami', name: 'Tsunami', icon: '🌊', tip: 'A huge wave is coming — get as high as you can!',
     start(D, r) {
       const a = r() * Math.PI * 2; D.dir = [Math.cos(a), Math.sin(a)];
-      D.waves = [{ t0: 6, H: 12 }, { t0: 27, H: 17 }];
+      D.H = 18; D.t0 = 5; D.sp = 12; // one giant wave, from one side of the map right across to the other
       const tex = canvasTex(64, (x, s) => { const g = x.createLinearGradient(0, s, 0, 0); g.addColorStop(0, '#0f4a8a'); g.addColorStop(0.75, '#2d8ae0'); g.addColorStop(0.92, '#bfe6ff'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, s, s); });
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-      for (const w of D.waves) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(190, 1, 16), new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: 0.93 }));
-        m.rotation.y = Math.atan2(D.dir[0], D.dir[1]) + Math.PI / 2; m.scale.y = w.H; m.visible = false; w.m = dMesh(D, m);
-      }
+      const m = new THREE.Mesh(new THREE.BoxGeometry(240, 1, 18), new THREE.MeshLambertMaterial({ map: tex, transparent: true, opacity: 0.93 }));
+      m.rotation.y = Math.atan2(D.dir[0], D.dir[1]) + Math.PI / 2; m.visible = false; D.wave = dMesh(D, m);
     }, update(D, t, dt, me) {
-      const [dx, dz] = D.dir, sp = 16;
-      for (const w of D.waves) {
-        const s = -120 + (t - w.t0) * sp;
-        w.m.visible = t > w.t0 && s < 130;
-        if (!w.m.visible) continue;
-        // the wave rises as it reaches the shore
-        const H = w.H * clamp((s + 120) / 60, 0.25, 1);
-        w.m.scale.y = H; w.m.position.set(dx * (s - 8), SEA + H / 2 - 0.5, dz * (s - 8));
-        for (const p of MAP.parts) {
-          if (!p.alive || p.min[1] > H + SEA) continue;
-          const c = pc(p), pr = c[0] * dx + c[2] * dz;
-          if (pr > s - 12 && pr < s + 1) damagePart(p, 100 * (w.H / 17) * dt, dx * 15, 3, dz * 15);
-        }
-        for (const d of MAP.debris) { const pr = d.m.position.x * dx + d.m.position.z * dz; if (pr > s - 16 && pr < s + 1 && d.m.position.y < H + SEA) { wake(d, 0, 0, 0); d.v.x = dx * sp; d.v.z = dz * sp; d.v.y = Math.max(d.v.y, 2); } }
-        if (!MAP.fast && Math.random() < dt * 40 && s > -80) { const o = (Math.random() - 0.5) * 150; FX.add(dx * s - dz * o, SEA + H, dz * s + dx * o, dx * 8, 4 + Math.random() * 4, dz * 8, 0.8, 1, 'water', 14); }
-        if (onIsl(me)) {
-          const pr = me.pos.x * dx + me.pos.z * dz;
-          if (pr > s - 16 && pr < s + 0.8 && me.pos.y < H + SEA - 0.3) { me.ext.x = dx * (sp + 2); me.ext.z = dz * (sp + 2); me.vel.y = Math.max(me.vel.y, 2.5); hurt(me, 14 * dt, 12); }
-        }
-        if (!MAP.fast && !w.boomed && s > -60) { w.boomed = true; SFX.boom(0.6); }
-        if (G.me) { const pr = G.me.pos.x * dx + G.me.pos.z * dz; G.shake = Math.max(G.shake, clamp(1 - Math.abs(pr - s) / 40, 0, 0.7)); }
+      const [dx, dz] = D.dir, sp = D.sp, s = -135 + (t - D.t0) * sp, TH = 18;
+      D.wave.visible = t > D.t0 && s < 150;
+      if (!D.wave.visible) return;
+      const H = D.H * clamp((s + 135) / 55, 0.35, 1), top = SEA + H;
+      D.wave.scale.y = H; D.wave.position.set(dx * (s - TH / 2), SEA + H / 2 - 0.5, dz * (s - TH / 2));
+      // everything under the wave gets wiped out
+      for (const p of MAP.parts) {
+        if (!p.alive || p.min[1] > top) continue;
+        const c = pc(p), pr = c[0] * dx + c[2] * dz;
+        if (pr > s - TH && pr < s + 1.5) damagePart(p, 320 * dt, dx * 16, 4, dz * 16);
       }
-    }, env(t, dur) { const k = ramp(t, dur, 4); return { k, fog: '#7f9db8', near: 60, far: 360, sky: '#9cb3c8', sun: 0.9, hemi: 0.95, weather: ['rain', 0.3 * k], loops: { rumble: 0.35 * k, rain: 0.15 * k } }; } },
-  { key: 'volcano', name: 'Volcanic Eruption', icon: '🌋', tip: 'Run from the lava and the falling rocks!',
+      for (const d of MAP.debris) { const pr = d.m.position.x * dx + d.m.position.z * dz; if (pr > s - TH && pr < s + 1.5 && d.m.position.y < top) { wake(d, 0, 0, 0); d.v.x = dx * sp; d.v.z = dz * sp; d.v.y = Math.max(d.v.y, (top - d.m.position.y) * 0.6); } }
+      if (!MAP.fast && Math.random() < dt * 50 && s > -110) { const o = (Math.random() - 0.5) * 200; FX.add(dx * s - dz * o, top, dz * s + dx * o, dx * 9, 4 + Math.random() * 5, dz * 9, 1, 1.1, 'water', 14); }
+      if (!MAP.fast && !D.boomed && s > -90) { D.boomed = true; SFX.boom(0.7); }
+      if (onIsl(me)) {
+        const pr = me.pos.x * dx + me.pos.z * dz;
+        if (pr > s - TH && pr < s + 1 && me.pos.y < top - 0.3) {
+          // swept along, slower than the wave so it can pass over you if you're lucky
+          me.ext.x = dx * sp * 0.6; me.ext.z = dz * sp * 0.6; me.vel.y = Math.max(me.vel.y, 3); hurt(me, 16 * dt, 12);
+        }
+      }
+      if (G.me) { const pr = G.me.pos.x * dx + G.me.pos.z * dz; G.shake = Math.max(G.shake, clamp(1 - Math.abs(pr - s) / 45, 0, 0.8)); }
+    }, env(t, dur) { const k = ramp(t, dur, 4); return { k, fog: '#7f9db8', near: 60, far: 360, sky: '#9cb3c8', sun: 0.9, hemi: 0.95, weather: ['rain', 0.3 * k], loops: { rumble: 0.45 * k, rain: 0.15 * k } }; } },
+  { key: 'volcano', name: 'Volcanic Eruption', icon: '🌋', tip: 'Dodge the falling magma — and never touch it!',
     start(D, r) {
-      const a = r() * Math.PI * 2; D.c = [Math.cos(a) * 30, Math.sin(a) * 30]; D.list = [];
-      for (let t = 11; t < DUR[11] - 3; t += 0.3 + r() * 0.45) { const [x, z] = rndDisc(r, 46); D.list.push({ t0: t, t1: t + 2.2 + r() * 1.2, x, z }); }
-      const tex = canvasTex(128, (x, s) => { noiseFill(x, s, '#4a3a33', 0.25, 700); x.fillStyle = '#ff5a12'; for (let i = 0; i < 8; i++) x.fillRect(Math.random() * s, 0, 3, s * 0.3); });
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 13, 18, 18, 1, true), new THREE.MeshLambertMaterial({ map: tex }));
-      const top = new THREE.Mesh(new THREE.CircleGeometry(3.5, 18), new THREE.MeshBasicMaterial({ color: '#ff6a1a' })); top.rotation.x = -Math.PI / 2; top.position.y = 9;
-      const g = new THREE.Group(); g.add(cone); g.add(top); g.position.set(D.c[0], -9, D.c[1]); D.cone = dMesh(D, g);
-      const lava = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: '#ff4a12', transparent: true, opacity: 0.92 }));
-      lava.rotation.x = -Math.PI / 2; lava.position.set(D.c[0], 0.08, D.c[1]); lava.visible = false; D.lava = dMesh(D, lava);
-      D.geo = new THREE.DodecahedronGeometry(0.8, 0); D.mat = new THREE.MeshLambertMaterial({ color: '#3b2b25', emissive: '#ff4010', emissiveIntensity: 0.9 });
+      const a = r() * Math.PI * 2; D.dir = [Math.cos(a), Math.sin(a)];
+      // the volcano bursts out of the sea right next to the island
+      D.M = [D.dir[0] * 78, D.dir[1] * 78]; D.TOP = 44;
+      D.vol = dMesh(D, offshorePeak(34, D.TOP - SEA, '#4a3a33', null, 0.24));
+      D.vol.position.set(D.M[0], -70, D.M[1]);
+      const lava = new THREE.Mesh(new THREE.CircleGeometry(7.5, 24), new THREE.MeshBasicMaterial({ color: '#ff6a1a' })); lava.rotation.x = -Math.PI / 2; lava.position.y = D.TOP - SEA - 0.6; D.vol.add(lava);
+      D.list = []; D.boxes = [];
+      for (let t = 10; t < DUR[11] - 4; t += 0.45 + r() * 0.6) { const [x, z] = rndDisc(r, 44); D.list.push({ t0: t, t1: t + 2.6 + r() * 0.8, x, z, s: 1.6 + r() * 1.8, ry: r() * 6 }); }
+      D.geo = new THREE.BoxGeometry(1, 1, 1);
     }, update(D, t, dt, me) {
-      const [vx, vz] = D.c, rise = clamp((t - 2) / 8, 0, 1), H = 18 * rise;
-      D.cone.position.y = -9 + H; D.cone.visible = rise > 0;
-      if (rise > 0 && rise < 1) { G.shake = Math.max(G.shake, 0.8); if (!MAP.fast && Math.random() < dt * 10) FX.dust(vx + (Math.random() - 0.5) * 20, 0, vz + (Math.random() - 0.5) * 20, 2); }
-      // the volcano is solid: stacked blocks you can't climb
-      if (rise > 0 && !D.boxed && rise >= 1) { D.boxed = true; for (let i = 0; i < 4; i++) { const h = (12.5 - i * 2.4) * 0.72; MAP.extra.push([vx - h, i * 4.5, vz - h, vx + h, (i + 1) * 4.5, vz + h]); } MAP.dirty = true; }
-      if (rise > 0) for (const [p, d] of partsNear(vx, vz, 13 * Math.min(1, rise * 1.5))) damagePart(p, 300 * dt, (pc(p)[0] - vx) * 0.8, 8, (pc(p)[2] - vz) * 0.8);
-      if (onIsl(me) && rise > 0 && rise < 1) { const d = Math.hypot(me.pos.x - vx, me.pos.z - vz); if (d < 13) { me.ext.x += (me.pos.x - vx) / (d || 1) * 30 * dt; me.ext.z += (me.pos.z - vz) / (d || 1) * 30 * dt; me.vel.y = Math.max(me.vel.y, 4); } }
-      // lava spreading round the bottom
-      const LR = t > 12 ? lerp(13, 22, clamp((t - 12) / (DUR[11] - 20), 0, 1)) : 0;
-      D.lava.visible = LR > 0; D.lava.scale.setScalar(Math.max(0.01, LR));
-      if (LR > 0) for (const [p, d] of partsNear(vx, vz, LR, 1)) { ignite(p); damagePart(p, 20 * dt); }
-      if (onIsl(me) && LR > 0 && me.pos.y < 1 && Math.hypot(me.pos.x - vx, me.pos.z - vz) < LR) hurt(me, 90 * dt, 13);
-      // lava bombs
-      if (rise >= 1) for (const b of D.list) {
+      const [vx, vz] = D.M, rise = clamp(t / 8, 0, 1);
+      D.vol.position.y = -70 + 70 * (1 - (1 - rise) ** 3) + SEA;
+      if (rise < 1) { G.shake = Math.max(G.shake, 0.7); if (!MAP.fast && Math.random() < dt * 25) FX.splash(vx + (Math.random() - 0.5) * 50, vz + (Math.random() - 0.5) * 50, 2.5, SEA); }
+      if (!MAP.fast && rise >= 1 && Math.random() < dt * 12) FX.add(vx + (Math.random() - 0.5) * 6, D.TOP, vz + (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, 8 + Math.random() * 6, (Math.random() - 0.5) * 3, 5, 5, Math.random() < 0.25 ? 'lava' : 'smoke', -0.3, 4);
+      for (const b of D.list) {
         if (t < b.t0 || b.done) continue;
-        const k = (t - b.t0) / (b.t1 - b.t0), y1 = Math.max(0, groundAt(b.x, b.z, 300));
-        if (k >= 1) { b.done = true; if (b.mesh) b.mesh.visible = false; impact(b.x, y1, b.z, 3.2, 200, 14, me, 0.6); continue; }
-        if (!MAP.fast) {
-          if (!b.mesh) b.mesh = dMesh(D, new THREE.Mesh(D.geo, D.mat));
-          const x = lerp(vx, b.x, k), z = lerp(vz, b.z, k), y = lerp(18, y1, k) + Math.sin(k * Math.PI) * 30;
-          b.mesh.position.set(x, y, z); if (Math.random() < 0.6) FX.add(x, y, z, 0, 0, 0, 0.8, 0.6, Math.random() < 0.5 ? 'lava' : 'smoke', 0, 1.3);
+        const k = (t - b.t0) / (b.t1 - b.t0);
+        if (!b.mesh && !MAP.fast) { b.mesh = dMesh(D, new THREE.Mesh(D.geo, new THREE.MeshLambertMaterial({ color: '#3a2620', emissive: '#ff4a10', emissiveIntensity: 1 }))); b.mesh.scale.setScalar(b.s); }
+        if (k < 1) {
+          if (b.mesh) {
+            const x = lerp(vx, b.x, k), z = lerp(vz, b.z, k), y = lerp(D.TOP, Math.max(0, b.gy0 != null ? b.gy0 : 0), k) + Math.sin(k * Math.PI) * 34;
+            b.mesh.position.set(x, y, z); b.mesh.rotation.set(t * 2 + b.ry, t * 1.5, 0);
+            if (Math.random() < 0.7) FX.add(x, y, z, 0, 0, 0, b.s * 0.9, 0.7, Math.random() < 0.5 ? 'lava' : 'smoke', 0, 1.3);
+          }
+          continue;
+        }
+        if (!b.landed) {
+          b.landed = true;
+          const y1 = Math.max(0, groundAt(b.x, b.z, 300));
+          impact(b.x, y1, b.z, b.s + 2.5, 240, 14, me, 0.6);
+          // the magma block stays where it lands, glowing hot
+          const gy = Math.max(0, groundAt(b.x, b.z, 300)), h = b.s / 2;
+          b.box = [b.x - h, gy, b.z - h, b.x + h, gy + b.s, b.z + h]; MAP.extra.push(b.box); D.boxes.push(b.box); MAP.dirty = true;
+          b.gy = gy; b.age = 0;
+          if (b.mesh) { b.mesh.position.set(b.x, gy + h, b.z); b.mesh.rotation.set(0, b.ry, 0); }
+        }
+        b.age += dt;
+        if (b.mesh) b.mesh.material.emissiveIntensity = Math.max(0.35, 1 - b.age / 25);
+        if (onIsl(me)) {
+          const bx = b.box;
+          if (me.pos.x > bx[0] - 0.55 && me.pos.x < bx[3] + 0.55 && me.pos.z > bx[2] - 0.55 && me.pos.z < bx[5] + 0.55 && me.pos.y < bx[4] + 0.2 && me.pos.y + PH_H > bx[1]) hurt(me, 45 * dt, 13);
         }
       }
-      if (!MAP.fast && rise >= 1 && Math.random() < dt * 10) FX.add(vx + (Math.random() - 0.5) * 3, 18, vz + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, 6 + Math.random() * 4, (Math.random() - 0.5) * 2, 3, 4, 'smoke', -0.3, 3);
-    }, env(t, dur) { const k = ramp(t, dur, 5); return { k, fog: '#5b3f36', near: 40, far: 300, sky: '#a2624a', sun: 0.8, hemi: 0.7, weather: ['ash', 0.8 * k, [1, 0], '#3d3734'], loops: { rumble: 0.6 * k }, tint: '#ff3a00', tintA: 0.08 * k }; } }
+    }, end(D) {
+      if (D.boxes.length) { MAP.extra = MAP.extra.filter((b) => !D.boxes.includes(b)); MAP.dirty = true; }
+    }, env(t, dur) { const k = ramp(t, dur, 5); return { k, fog: '#5b3f36', near: 50, far: 320, sky: '#a2624a', sun: 0.8, hemi: 0.7, weather: ['ash', 0.7 * k, [1, 0], '#3d3734'], loops: { rumble: 0.7 * k }, tint: '#ff3a00', tintA: 0.07 * k }; } }
 ];
 
 // ---------- running the disasters ----------
@@ -1664,12 +1719,12 @@ function startDisasters(ids, seed) {
 }
 function stopDisasters() {
   for (const D of DIS.list) { if (D.def.end) D.def.end(D); for (const m of D.meshes) scene.remove(m); }
-  DIS.list = []; DIS.water = null; DIS.slow = 1;
+  DIS.list = []; DIS.water = null; DIS.slow = 1; DIS.slip = 0;
   if (MAP.group) MAP.group.position.set(0, 0, 0);
   // extra boxes from the volcano stay as long as the map does
 }
 function tickDisasters(t, dt, me) {
-  DIS.slow = 1; DIS.flash = 0; DIS.t = t;
+  DIS.slow = 1; DIS.flash = 0; DIS.slip = 0; DIS.t = t;
   for (const D of DIS.list) if (t <= DUR[D.id] + 0.5) D.def.update(D, Math.min(t, DUR[D.id]), dt, me);
 }
 // fast-forward a disaster that was already going when we joined
