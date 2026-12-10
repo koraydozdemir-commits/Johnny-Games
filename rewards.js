@@ -142,6 +142,21 @@
           function (n) { return 'Get ' + n + ' eliminations in a row'; }]
       ]
     },
+    'Johnny Disaster': {
+      icon: '🌪️',
+      snap: function () {
+        var d = null; try { d = JSON.parse(ls('jg_disaster_v1') || 'null'); } catch (e) {}
+        return d && typeof d === 'object' ? { surv: num(d.surv) || 0, best: num(d.best) || 0, dbl: num(d.double) || 0 } : null;
+      },
+      tracks: [
+        ['surv', 'Disasters survived', function (s) { return s.surv; }, [[1, 10], [10, 20], [50, 30], [150, 50]],
+          function (n) { return n === 1 ? 'Survive a disaster' : 'Survive ' + n + ' disasters'; }],
+        ['best', 'Best survival streak', function (s) { return s.best; }, [[3, 15], [7, 30]],
+          function (n) { return 'Survive ' + n + ' rounds in a row'; }],
+        ['dbl', 'Double disasters survived', function (s) { return s.dbl; }, [[1, 20]],
+          function () { return 'Survive a double disaster'; }]
+      ]
+    },
     'Football Manager': {
       icon: '⚽',
       snap: function (w) {
