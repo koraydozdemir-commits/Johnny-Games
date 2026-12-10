@@ -21,6 +21,7 @@
   // details only printed on the front of a shirt (the 3D back uses the same art without them)
   var BACK = false;
   function front(s, back) { return BACK ? (back || '') : s; }
+  function ls(c) { return '<path d="M30 148L98 28" stroke="' + c + '" stroke-width="9" stroke-linecap="round" opacity=".35"/><path d="M30 148L98 28" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M30 148L98 28" stroke="' + c + '" stroke-width="2" stroke-linecap="round" opacity=".8"/><path d="M22 162l9-15" stroke="#9aa3ad" stroke-width="6" stroke-linecap="round"/>'; }
   var E = '<circle cx="51" cy="25" r="3.4" fill="#1d1d1d"/><circle cx="69" cy="25" r="3.4" fill="#1d1d1d"/>';
 
   // ---------- catalog ----------
@@ -77,6 +78,35 @@
     ['a_cape', 'acc', 'Hero Cape', 350, function () { return '<path d="M30 52h60l10 108H20z" fill="#c21f2b"/><path d="M30 52h60l2 10H28z" fill="#9e1822"/>'; }, 'back'],
     ['a_chain', 'acc', 'Gold Chain', 500, function () { return '<path d="M44 52q16 26 32 0" fill="none" stroke="#ffc928" stroke-width="3"/><circle cx="60" cy="72" r="6" fill="#ffc928" stroke="#a36a00" stroke-width="1.5"/><text x="60" y="75" text-anchor="middle" font-family="Arial Black,Arial" font-size="7" fill="#7a4a00">J</text>'; }, 'neck'],
     ['a_wings', 'acc', 'Angel Wings', 900, function () { return '<path d="M34 60q-30-24-32 14q8-6 14 2q-10 2-8 12q14-8 26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/><path d="M86 60q30-24 32 14q-8-6-14 2q10 2 8 12q-14-8-26-10z" fill="#fff" stroke="#d9e4f2" stroke-width="1.5"/>'; }, 'back'],
+    // ---------- pop culture (inspired-by) ----------
+    ['h_quiff', 'hair', 'Rockstar Quiff', 500, function () { return '<path d="M36 24V14q0-12 20-13q22-1 28 9q3 5-4 7H41v7z" fill="#121212"/><path d="M41 10q8-20 36-12q-8 2-13 9z" fill="#1c1c1c"/><path d="M48 2q10-6 22-3" stroke="#555" stroke-width="1.5" fill="none"/><rect x="37" y="16" width="4" height="17" fill="#121212"/><rect x="79" y="16" width="4" height="17" fill="#121212"/>'; }],
+    ['h_moptop', 'hair', 'Mop Top', 400, function () { return '<path d="M34 30V16q0-14 26-14t26 14v14q-3-7-6-8V22H40v0q-3 1-6 8z" fill="#5e3b1c"/><path d="M38 14h44v8q-22 4-44 0z" fill="#5e3b1c"/><path d="M44 20v4M52 21v4M60 21v4M68 21v4M76 20v4" stroke="#3e2610" stroke-width="1.5"/>'; }],
+    ['h_frost', 'hair', 'Bleach Spikes', 300, function () { return '<path d="M37 18l3-10 5 5 4-9 5 8 6-10 5 9 5-8 4 9 5-5 3 11z" fill="#6b4a2a"/><path d="M40 8l2-6 3 4zM49 4l2-7 3 6zM60 3l1-8 4 7zM70 4l2-7 3 7zM78 8l2-5 2 6z" fill="#f5e08a"/><rect x="37" y="12" width="46" height="6" fill="#6b4a2a"/>'; }],
+    ['h_mullet', 'hair', 'Mullet Legend', 350, function () { return '<rect x="37" y="5" width="46" height="11" rx="5" fill="#8a5a2b"/><path d="M36 14h6v38l-6-4zM78 14h6v34l-6 4z" fill="#8a5a2b"/><path d="M38 50q22 6 44 0v6q-22 6-44 0z" fill="#7a4e24"/>'; }],
+    ['a_chemspecs', 'acc', 'Chemistry Teacher Glasses', 150, function () { return '<rect x="43" y="20" width="15" height="9" rx="1" fill="#ffffff22" stroke="#1b1b1b" stroke-width="1.6"/><rect x="62" y="20" width="15" height="9" rx="1" fill="#ffffff22" stroke="#1b1b1b" stroke-width="1.6"/><path d="M58 23.5h4M38 22h5M77 22h5" stroke="#1b1b1b" stroke-width="1.6"/>'; }, 'face'],
+    ['a_goatee', 'acc', 'Chemistry Teacher Goatee', 150, function () { return '<path d="M50 32q10-4 20 0v2q-10-3-20 0z" fill="#5a4630"/><path d="M50 33q-1 6 4 7M70 33q1 6-4 7" stroke="#5a4630" stroke-width="2.5" fill="none"/><path d="M54 39h12v6q-6 4-12 0z" fill="#5a4630"/>'; }, 'beard'],
+    ['a_roundspecs', 'acc', 'Round Wizard Specs', 150, function () { return '<circle cx="51" cy="25" r="6.5" fill="#ffffff1a" stroke="#2a1a10" stroke-width="1.6"/><circle cx="69" cy="25" r="6.5" fill="#ffffff1a" stroke="#2a1a10" stroke-width="1.6"/><path d="M57.5 25q2.5-2 5 0M38 23h6.5M75.5 23h6.5" stroke="#2a1a10" stroke-width="1.6" fill="none"/>'; }, 'face'],
+    ['a_wrapshades', 'acc', 'Wraparound Shades', 200, function () { return '<path d="M37 20h46v5q-3 6-13 6-6 0-10-4-4 4-10 4-10 0-13-6z" fill="#0b0b0b"/><path d="M42 22h12M66 22h12" stroke="#4fe06b" stroke-width="1" opacity=".55"/>'; }, 'face'],
+    ['a_hockey', 'acc', 'Hockey Mask', 450, function () { return '<rect x="40" y="8" width="40" height="37" rx="13" fill="#efeadb" stroke="#c9c2ad"/><path d="M45 22q6-4 12 0l-2 6h-8zM63 22q6-4 12 0l-2 6h-8z" fill="#1b1b1b"/><path d="M46 13l3 4 3-4M68 13l3 4 3-4M52 34l2 3 2-3M64 34l2 3 2-3" stroke="#c21f2b" stroke-width="2" fill="none"/><g fill="#555"><circle cx="56" cy="38" r="1.1"/><circle cx="60" cy="40" r="1.1"/><circle cx="64" cy="38" r="1.1"/><circle cx="60" cy="33" r="1.1"/><circle cx="48" cy="33" r="1"/><circle cx="72" cy="33" r="1"/></g>'; }, 'face'],
+    ['t_porkpie', 'hat', 'Pork Pie Hat', 250, function () { return '<ellipse cx="60" cy="9" rx="28" ry="4" fill="#111"/><rect x="44" y="-7" width="32" height="15" rx="2" fill="#161616"/><rect x="44" y="1" width="32" height="4" fill="#2c2c2c"/>'; }],
+    ['t_explorer', 'hat', 'Explorer Fedora', 400, function () { return '<g transform="rotate(-5 60 6)"><ellipse cx="60" cy="10" rx="33" ry="5" fill="#5b3d22"/><path d="M41 10q0-19 19-19t19 19z" fill="#7a5532"/><path d="M53 -8q7 5 14 0" stroke="#5b3d22" stroke-width="2" fill="none"/><rect x="41" y="3" width="38" height="5" fill="#2e1d10"/></g>'; }],
+    ['t_plumber', 'hat', 'Plumber Cap', 200, function () { return '<path d="M37 16q0-15 23-15t23 15z" fill="#d81e1e"/><rect x="34" y="14" width="52" height="5" rx="2" fill="#a81212"/><circle cx="60" cy="9" r="5.5" fill="#fff"/>'; }],
+    ['t_wizard', 'hat', 'Wizard Hat', 450, function () { return '<path d="M40 12q6-20 14-30q6-8 16-6q-8 4-8 10l10 26z" fill="#4b23b5"/><ellipse cx="60" cy="12" rx="30" ry="5" fill="#3a1a90"/><path d="M52 -2l1.5 3 3 .4-2.2 2 .6 3-2.9-1.5-2.9 1.5.6-3-2.2-2 3-.4zM66 4l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z" fill="#ffe14d"/>'; }],
+    ['t_bucket', 'hat', 'Wavy Bucket Hat', 250, function () { return '<path d="M42 13l3-16h30l3 16z" fill="#ff4fd8"/><path d="M43 4q8-4 17 0t17 0M44 -2q8-4 16 0t16 0" stroke="#3ee0ff" stroke-width="3" fill="none"/><path d="M33 12h54l-6 9H39z" fill="#ffd23a"/><path d="M36 16q6-3 12 0t12 0 12 0 12 0" stroke="#7c5cff" stroke-width="2" fill="none"/>'; }],
+    ['s_thriller', 'shirt', 'Zombie Dance Jacket', 600, function () { return torso('#c8102e', '<path d="M33 58l27 13 27-13M33 70l27 13 27-13" stroke="#111" stroke-width="4" fill="none"/><path d="M60 50v52" stroke="#111" stroke-width="1.5"/><path d="M46 50l-4 12M74 50l4 12" stroke="#8a0a1e" stroke-width="3"/>') + sleeves('#c8102e', 49) + '<path d="M11 66h19M90 66h19M11 76h19M90 76h19" stroke="#111" stroke-width="3"/>'; }],
+    ['s_hazmat', 'shirt', 'Hazmat Suit', 450, function () { return torso('#f0cf1c', '<path d="M60 52v50" stroke="#8a7608" stroke-width="2"/><rect x="66" y="60" width="14" height="10" fill="#e0bd10" stroke="#8a7608"/><path d="M32 52q28 10 56 0" stroke="#d1b20e" stroke-width="5" fill="none"/>') + sleeves('#f0cf1c', 49) + '<rect x="11" y="90" width="19" height="10" rx="4" fill="#2b2b2b"/><rect x="90" y="90" width="19" height="10" rx="4" fill="#2b2b2b"/>'; }],
+    ['s_ghost', 'shirt', 'Ghost Hunter Jumpsuit', 500, function () { return torso('#c8b88e', '<rect x="66" y="58" width="16" height="7" fill="#fff"/><path d="M68 61.5h12" stroke="#c21f2b" stroke-width="1.4"/><rect x="38" y="58" width="12" height="12" fill="#b3a37a"/><circle cx="44" cy="76" r="5" fill="#fff" stroke="#c21f2b" stroke-width="1.5"/><path d="M60 50v40" stroke="#8a7d55" stroke-width="2"/><rect x="32" y="90" width="56" height="5" fill="#4a4030"/>') + sleeves('#c8b88e', 49) + '<rect x="11" y="92" width="19" height="8" fill="#4a4030"/><rect x="90" y="92" width="19" height="8" fill="#4a4030"/>'; }],
+    ['s_dream', 'shirt', 'Striped Dream Sweater', 400, function () { var st = ''; for (var y = 56; y < 102; y += 10) st += '<rect x="32" y="' + y + '" width="56" height="5" fill="#1f6b2a"/><rect x="11" y="' + y + '" width="19" height="5" fill="#1f6b2a"/><rect x="90" y="' + y + '" width="19" height="5" fill="#1f6b2a"/>'; return torso('#a8201a') + sleeves('#a8201a', 49) + st; }],
+    ['s_robe', 'shirt', 'Space Monk Robe', 450, function () { return torso('#6b4a2e', '<path d="M47 50l13 26 13-26z" fill="#e8dcc0"/><path d="M47 50l13 26M73 50L60 76" stroke="#d6c8a4" stroke-width="3"/><rect x="32" y="82" width="56" height="6" fill="#3a2614"/><rect x="57" y="81" width="6" height="8" fill="#8a8a8a"/>') + sleeves('#6b4a2e', 49) + '<rect x="9" y="86" width="23" height="14" rx="3" fill="#5a3d24"/><rect x="88" y="86" width="23" height="14" rx="3" fill="#5a3d24"/>'; }],
+    ['p_flares', 'pants', 'Disco Flares', 300, function () { return legs('#f4f4f4', '<path d="M33 136l-5 24h32l-1-24zM61 136l-1 24h32l-5-24z" fill="#f4f4f4"/><path d="M46 106v54M74 106v54" stroke="#d8d8d8" stroke-width="1.5"/><rect x="33" y="104" width="54" height="5" fill="#c9a227"/>'); }],
+    ['p_moonwalk', 'pants', 'Moonwalk Trousers', 300, function () { return legs('#111', '<rect x="33" y="144" width="26" height="9" fill="#fff"/><rect x="61" y="144" width="26" height="9" fill="#fff"/><rect x="31" y="153" width="29" height="7" rx="2" fill="#0b0b0b"/><rect x="60" y="153" width="29" height="7" rx="2" fill="#0b0b0b"/>'); }],
+    ['a_glove', 'acc', 'Sparkle Glove', 400, function () { return '<rect x="10" y="84" width="21" height="17" rx="5" fill="#f4f4f8" stroke="#c9c9d8"/><g fill="#9fd0ff"><circle cx="15" cy="89" r="1.2"/><circle cx="22" cy="92" r="1.2"/><circle cx="27" cy="87" r="1.2"/><circle cx="18" cy="96" r="1.2"/><circle cx="26" cy="97" r="1.2"/></g>'; }, 'hand'],
+    ['a_gauntlet', 'acc', 'Cosmic Gauntlet', 1200, function () { return '<rect x="89" y="80" width="21" height="21" rx="5" fill="#e0a915" stroke="#a36a00" stroke-width="1.5"/><circle cx="93" cy="86" r="2" fill="#ff3b3b"/><circle cx="98" cy="85" r="2" fill="#3b7bff"/><circle cx="103" cy="85" r="2" fill="#a24bff"/><circle cx="107" cy="87" r="2" fill="#ffe14d"/><circle cx="99" cy="93" r="2.6" fill="#3ee06b"/><circle cx="105" cy="95" r="2" fill="#ff8a1a"/>'; }, 'hand'],
+    ['a_lsblue', 'acc', 'Lightsword (Blue)', 1000, function () { return ls('#3fb4ff'); }, 'back'],
+    ['a_lsgreen', 'acc', 'Lightsword (Green)', 1000, function () { return ls('#4fff6b'); }, 'back'],
+    ['a_lsred', 'acc', 'Lightsword (Red)', 1000, function () { return ls('#ff3b3b'); }, 'back'],
+    ['a_protonpack', 'acc', 'Ghost Catcher Pack', 800, function () { return '<rect x="20" y="52" width="80" height="54" rx="5" fill="#5c6168"/><rect x="24" y="58" width="14" height="40" rx="3" fill="#3b3f45"/><rect x="82" y="58" width="14" height="40" rx="3" fill="#3b3f45"/><circle cx="31" cy="64" r="3" fill="#ff3b2f"/><path d="M96 100q10 10 4 30" stroke="#222" stroke-width="4" fill="none"/>'; }, 'back'],
+    ['a_hoverboard', 'acc', 'Hoverboard', 1200, function () { return '<ellipse cx="60" cy="164" rx="44" ry="3" fill="#ff5fa8" opacity=".35"/><rect x="14" y="153" width="92" height="9" rx="4.5" fill="#ff5fa8"/><rect x="24" y="155" width="16" height="5" rx="2" fill="#ffe14d"/><rect x="80" y="155" width="16" height="5" rx="2" fill="#3ee06b"/><path d="M46 157.5h28" stroke="#fff" stroke-width="2" opacity=".7"/>'; }, 'feet'],
     // theme rewards: free with the theme they come from (price -1, last field = theme id)
     ['t_helmet', 'hat', 'Football Helmet', -1, function () { return '<path d="M35 36V20q0-18 25-18t25 18v16z" fill="#13294b"/><path d="M57 2.4h6V20h-6z" fill="#fff"/><path d="M60 2.4h1.6V20H60z" fill="#c8102e"/><circle cx="39" cy="28" r="3" fill="#0a1a33"/><circle cx="81" cy="28" r="3" fill="#0a1a33"/><path d="M38 33h44M41 39h38M60 33v9M44 33v8M76 33v8" stroke="#e8e8e8" stroke-width="2.6" fill="none" stroke-linecap="round"/>'; }, null, 'retro'],
     ['t_fedora', 'hat', 'Classic Fedora', -1, function () { return '<ellipse cx="60" cy="10" rx="31" ry="5" fill="#2c1f16"/><path d="M42 10q0-18 18-18t18 18z" fill="#4a3426"/><path d="M54 -7q6 4 12 0" stroke="#2c1f16" stroke-width="2" fill="none"/><rect x="42" y="3" width="36" height="5" fill="#141414"/>'; }, null, 'rbx16'],
@@ -89,9 +119,15 @@
     ['a_star', 'acc', 'Orbiting Star', -1, function () { return '<ellipse cx="60" cy="-14" rx="30" ry="5" fill="none" stroke="#c9b8ff" stroke-width="1" stroke-dasharray="3 3" opacity=".8"/><path d="M94 -21l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9-7-3.7-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1z" fill="#ffe14d" stroke="#ffb800" stroke-width="1.2"/><circle cx="30" cy="-12" r="1.6" fill="#fff"/><circle cx="78" cy="-6" r="1.1" fill="#fff"/>'; }, 'float', 'galaxy']
   ];
   var BY = {}; ITEMS.forEach(function (i) { BY[i[0]] = i; });
-  var CATS = [['fits', 'Outfits'], ['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
+  var CATS = [['fits', 'Outfits'], ['bund', 'Bundles'], ['skin', 'Skin'], ['face', 'Faces'], ['hair', 'Hair'], ['hat', 'Hats'], ['shirt', 'Shirts'], ['pants', 'Pants'], ['acc', 'Accessories']];
   var TN = { backrooms: 'The Backrooms', galaxy: 'Galaxy', retro: 'Retro Bowl', ps4: 'PS4', x360: 'Xbox 360', rbx16: 'Roblox 2016', rbxx: 'Roblox Xbox', aero: 'Frutiger Aero', surv: 'Doomsday Survivor' };
   var REWARD = {}; // theme id -> item
+  // bundles: a few items together for less
+  var BUNDLES = [['b_king', 'King of Pop & Rock', ['h_quiff', 's_thriller', 'p_moonwalk', 'a_glove']], ['b_chem', 'Chemistry Teacher Set', ['t_porkpie', 'a_chemspecs', 'a_goatee', 's_hazmat']], ['b_ghost', 'Ghost Hunter Kit', ['s_ghost', 'a_protonpack', 'p_black']]];
+  var BUND = {}; BUNDLES.forEach(function (b) { BUND[b[0]] = b; });
+  function bundleLeft(b) { return b[2].filter(function (id) { return !owns(id); }); }
+  function bundlePrice(b) { var full = 0; bundleLeft(b).forEach(function (id) { full += BY[id][3]; }); return { full: full, price: Math.round(full * 0.7 / 10) * 10 }; }
+  function wearBundle(w, b) { if (b[2].some(function (id) { return BY[id][1] === 'hair'; }) && !b[2].some(function (id) { return BY[id][1] === 'hat'; })) w.hat = 't_none'; b[2].forEach(function (id) { var it = BY[id]; if (it[1] === 'acc') { if (w.acc.indexOf(id) < 0) wearInto(w, id); } else w[it[1]] = id; }); }
   function isBack(id) { var it = BY[id]; return !!it && it[5] === 'back'; }
   var DEFAULT = { skin: '#f5c542', face: 'f_smile', hair: 'h_short', hat: 't_none', shirt: 's_blue', pants: 'p_jeans', acc: [] };
 
@@ -112,8 +148,8 @@
     var acc = (w.acc || []).filter(function (id) { return BY[id]; });
     var slot = function (s) { return acc.filter(function (id) { return BY[id][5] === s; }).map(g).join(''); };
     var head = '<rect x="38" y="6" width="44" height="40" rx="8" fill="' + skin + '"/><rect x="38" y="6" width="44" height="10" rx="7" fill="#fff" opacity=".13"/>';
-    var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('waist') + slot('neck') +
-      head + g(w.face || DEFAULT.face) + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
+    var body = slot('back') + arms(skin) + legs(shade(skin, -18)) + g(w.pants || DEFAULT.pants) + slot('feet') + torso(skin) + g(w.shirt || DEFAULT.shirt) + slot('hand') + slot('waist') + slot('neck') +
+      head + g(w.face || DEFAULT.face) + slot('beard') + g(w.hair || DEFAULT.hair) + slot('face') + g(w.hat || DEFAULT.hat) + slot('float');
     var vb = opts.head ? '24 -24 72 72' : '-4 -24 128 190';
     return '<svg class="' + (opts.cls || 'jgav') + '" viewBox="' + vb + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + body + '</svg>';
   }
@@ -142,7 +178,7 @@
     '.jgav-panel{display:flex;flex-direction:column;min-width:0}.jgav-panel .items{max-height:min(60vh,560px);padding-bottom:10px}.jgav-panel .buybar{margin:8px 0 0;border-radius:10px}.jgav-panel .top{margin-bottom:8px}.jgav-panel .x{display:none}' +
     '@media(max-width:760px){.jgav-panel .items{max-height:none;overflow:visible}}';
   var m, V = null, cat = 'face', trying = null, embedded = false, styled = false;
-  function preview() { var w = JSON.parse(JSON.stringify(current())); if (trying) wearInto(w, trying); return w; }
+  function preview() { var w = JSON.parse(JSON.stringify(current())); if (trying && BUND[trying]) wearBundle(w, BUND[trying]); else if (trying) wearInto(w, trying); return w; }
   function wearInto(w, id) {
     var it = BY[id]; if (!it) return;
     if (it[1] === 'acc') { var i = w.acc.indexOf(id); if (i >= 0) w.acc.splice(i, 1); else { w.acc = w.acc.filter(function (x) { return BY[x][5] !== it[5]; }); w.acc.push(id); } }
@@ -152,11 +188,12 @@
   function closeModal() { if (!m) return; m.classList.remove('open'); doc.documentElement.style.overflow = ''; trying = null; if (V && V.side === m.querySelector('.side')) V = null; }
   // one click handler for both the pop-up and the panel inside a theme's Avatar page
   function onClick(e) {
-    var b = e.target.closest('[data-c],[data-i],[data-s],[data-do],[data-of],[data-ofd]'); if (!b) return;
+    var b = e.target.closest('[data-c],[data-i],[data-s],[data-do],[data-of],[data-ofd],[data-bund]'); if (!b) return;
     e.preventDefault();
     if (b.dataset.c) { cat = b.dataset.c; trying = null; return render(); }
     if (b.dataset.s) { var a = state(); a.wear.skin = b.dataset.s; L().save(); changed(); return render(); }
     if (b.dataset.i) return pick(b.dataset.i);
+    if (b.dataset.bund) { var bd = BUND[b.dataset.bund]; if (!bundleLeft(bd).length) { var aw = state(); wearBundle(aw.wear, bd); trying = null; L().save(); changed(); return render(); } trying = trying === bd[0] ? null : bd[0]; return render(); }
     if (b.dataset.ofd) { e.stopPropagation(); API.deleteOutfit(+b.dataset.ofd); return; }
     if (b.dataset.of) { var o = API.outfits()[+b.dataset.of]; API.wearOutfit(+b.dataset.of); if (o) L().toast('👕', 'Outfit on!', o.name); return; }
     var d = b.dataset.do;
@@ -198,6 +235,13 @@
     trying = trying === id ? null : id; render();
   }
   function buy(id) {
+    var bd = BUND[id];
+    if (bd) {
+      var bp = bundlePrice(bd);
+      if (!L().spend(bp.price)) { L().toast(L().JB, 'Not enough Johnny Bucks', 'You need ' + (bp.price - S().coins).toLocaleString() + ' more. Play games to earn them!'); return; }
+      var ab = state(); bd[2].forEach(function (x) { ab.owned[x] = 1; }); wearBundle(ab.wear, bd); trying = null; L().save(); L().confetti(120);
+      L().toast('🛍️', 'You got the ' + bd[1] + '!', 'All ' + bd[2].length + ' items are on your avatar'); changed(); return render();
+    }
     var it = BY[id]; if (!it || it[3] <= 0) return;
     if (!L().spend(it[3])) { L().toast(L().JB, 'Not enough Johnny Bucks', 'You need ' + (it[3] - S().coins).toLocaleString() + ' more. Play games to earn them!'); return; }
     var a = state(); a.owned[id] = 1; wearInto(a.wear, id); trying = null; L().save(); L().confetti(90);
@@ -245,7 +289,7 @@
     if (!snapCache[k]) snapCache[k] = snapQ = snapQ.then(function () { return load3d(); }).then(function (mod) { return mod ? mod.snapshot(wear, texSVG, opts) : null; }).catch(function () { return null; });
     return snapCache[k];
   }
-  function thumbOpts(it) { return { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' || it[5] === 'face', size: 168, back: it[5] === 'back' }; }
+  function thumbOpts(it) { return { head: it[1] === 'face' || it[1] === 'hair' || it[1] === 'hat' || it[5] === 'face' || it[5] === 'beard', size: 168, back: it[5] === 'back' }; }
   function render() {
     if (!V) return;
     var a = state();
@@ -261,6 +305,13 @@
       }).join('');
       if (list.length < 12) h += '<button class="it of new" data-do="save"><span class="plus">+</span>Save this look<small class="free">New outfit</small></button>';
       if (!list.length) h += '<p class="empty">Save looks you like as outfits, then switch between them in one tap.</p>';
+    } else if (cat === 'bund') {
+      h += BUNDLES.map(function (bd) {
+        var w = JSON.parse(JSON.stringify(DEFAULT)); w.skin = a.wear.skin; wearBundle(w, bd); jobs.push([bd[0], w, { size: 168 }]);
+        var left = bundleLeft(bd), bp = bundlePrice(bd);
+        var lab = !left.length ? '<small class="own">Owned · tap to wear</small>' : '<small>' + L().JB + ' ' + bp.price.toLocaleString() + ' <s style="opacity:.6">' + bp.full.toLocaleString() + '</s></small>';
+        return '<button class="it' + (trying === bd[0] ? ' try' : '') + '" data-bund="' + bd[0] + '"><span class="th" data-th="' + bd[0] + '">' + draw(w) + '</span>' + bd[1] + '<small class="free" style="font-weight:600">' + bd[2].length + ' items</small>' + lab + '</button>';
+      }).join('');
     } else if (cat === 'skin') h += SKINS.map(function (s) { return '<button class="it' + (a.wear.skin === s ? ' on' : '') + '" data-s="' + s + '" aria-label="Skin colour"><span class="sw" style="background:' + s + '"></span><small class="free">' + (a.wear.skin === s ? '✓ Wearing' : 'Free') + '</small></button>'; }).join('');
     else h += ITEMS.filter(function (it) { return it[1] === cat; }).map(function (it) {
       var tw = JSON.parse(JSON.stringify(a.wear)); if (it[1] !== 'acc') tw[it[1]] = it[0]; else { tw.acc = []; wearInto(tw, it[0]); }
@@ -269,8 +320,9 @@
       return '<button class="it' + (worn ? ' on' : '') + (trying === it[0] ? ' try' : '') + (it[6] && !owns(it[0]) ? ' locked' : '') + '" data-i="' + it[0] + '"><span class="th" data-th="' + it[0] + '">' + draw(tw, { head: o.head }) + '</span>' + it[2] + label(it) + '</button>';
     }).join('');
     h += '</div>';
-    var t = trying && BY[trying], bar = '';
-    if (t && t[6]) bar = '<span>Comes free with the <b>' + TN[t[6]] + '</b> theme</span><button class="ghost" data-do="cancel">Take off</button>' + (t[6] === 'surv' ? '' : '<button data-do="theme">See theme</button>');
+    var t = trying && BY[trying], bar = '', tb = trying && BUND[trying];
+    if (tb) { var tp = bundlePrice(tb); bar = '<span>Trying on <b>' + tb[1] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + tp.price.toLocaleString() + '</button>'; t = tb; }
+    if (tb) {} else if (t && t[6]) bar = '<span>Comes free with the <b>' + TN[t[6]] + '</b> theme</span><button class="ghost" data-do="cancel">Take off</button>' + (t[6] === 'surv' ? '' : '<button data-do="theme">See theme</button>');
     else if (t) bar = '<span>Trying on <b>' + t[2] + '</b></span><button class="ghost" data-do="cancel">Take off</button><button data-do="buy">Buy ' + L().JB + ' ' + t[3].toLocaleString() + '</button>';
     h += '<div class="buybar' + (t ? ' show' : '') + '">' + bar + '</div>';
     var side = V.side, sc = side.querySelector('.items'), top = sc ? sc.scrollTop : 0;
