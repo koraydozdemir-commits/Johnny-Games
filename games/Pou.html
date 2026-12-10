@@ -23,7 +23,69 @@ body{position:fixed;inset:0;touch-action:pan-x pan-y}
 #content{position:absolute;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;touch-action:manipulation}
 #content canvas,#content iframe,#content video{max-width:100%;max-height:100%;touch-action:none}
 #orientation{position:fixed;inset:0;z-index:9999;pointer-events:none}
+/* Johnny Games: landscape support. Pou is a portrait game and covered the screen in black when
+   held sideways. We never show that cover; instead the game gets a portrait-shaped area in the
+   middle of the screen (see the script below). */
+#orientation{display:none!important}
+html.jg-land #content{left:50%;right:auto;width:var(--jg-w);margin-left:calc(var(--jg-w) / -2)}
 </style>
+<script>
+// Johnny Games: make Pou think the screen is portrait when the device is sideways, so it runs
+// in a tall area in the middle (black bars at the sides) instead of showing "rotate your device".
+// This runs before any game code, so everything the game checks gives the portrait answer.
+(function(){
+  'use strict';
+  var de=document.documentElement;
+  var desc=function(o,p){while(o){var d=Object.getOwnPropertyDescriptor(o,p);if(d)return d;o=Object.getPrototypeOf(o);}return null;};
+  var dW=desc(window,'innerWidth'),dH=desc(window,'innerHeight');
+  var realW=function(){return dW&&dW.get?dW.get.call(window):de.clientWidth;};
+  var realH=function(){return dH&&dH.get?dH.get.call(window):de.clientHeight;};
+  var land=function(){return realW()>realH();};
+  // width of the portrait area: 3:4 like an upright iPad (which we know works), never wider than the screen
+  var boxW=function(){return land()?Math.min(realW(),Math.round(realH()*3/4)):realW();};
+  function layout(){
+    var l=land();de.classList.toggle('jg-land',l);
+    de.style.setProperty('--jg-w',boxW()+'px');
+  }
+  layout();
+  window.addEventListener('resize',layout,true);
+  window.addEventListener('orientationchange',function(){layout();setTimeout(layout,300);},true);
+  function def(obj,prop,get){try{Object.defineProperty(obj,prop,{configurable:true,get:get});}catch(e){}}
+  // window size
+  def(window,'innerWidth',boxW);
+  def(window,'innerHeight',realH);
+  def(window,'outerWidth',boxW);
+  try{
+    var cw=desc(de,'clientWidth');
+    def(de,'clientWidth',function(){return land()?boxW():cw.get.call(de);});
+    if(document.body)def(document.body,'clientWidth',function(){return boxW();});
+  }catch(e){}
+  // window.orientation (old iOS) -> always upright
+  def(window,'orientation',function(){return 0;});
+  // screen size and screen.orientation
+  var scr=window.screen,sW=desc(scr,'width'),sH=desc(scr,'height');
+  var sMin=function(){return Math.min(sW.get.call(scr),sH.get.call(scr));};
+  var sMax=function(){return Math.max(sW.get.call(scr),sH.get.call(scr));};
+  if(sW&&sH){def(scr,'width',sMin);def(scr,'height',sMax);}
+  var so=desc(scr,'orientation'),realSO=so&&so.get?so.get.call(scr):null;
+  var fakeSO={type:'portrait-primary',angle:0,onchange:null,
+    lock:function(){return Promise.resolve();},unlock:function(){},
+    addEventListener:function(t,f,o){if(realSO&&realSO.addEventListener)realSO.addEventListener(t,f,o);},
+    removeEventListener:function(t,f,o){if(realSO&&realSO.removeEventListener)realSO.removeEventListener(t,f,o);},
+    dispatchEvent:function(){return true;}};
+  def(scr,'orientation',function(){return fakeSO;});
+  // CSS orientation media queries asked from code
+  if(window.matchMedia){
+    var mm=window.matchMedia.bind(window);
+    window.matchMedia=function(q){
+      var s=String(q);
+      if(/orientation\s*:\s*portrait/i.test(s))return mm('all');
+      if(/orientation\s*:\s*landscape/i.test(s))return mm('not all');
+      return mm(q);
+    };
+  }
+})();
+</script>
 </head>
 <body>
 <div id="content"></div>
