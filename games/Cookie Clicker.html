@@ -64,6 +64,89 @@ Feel free to alter this code to your liking, but please do not re-host it, do no
 
 <link href="style.css?v=10c" rel="stylesheet" type="text/css">
 <script src="main2.js?v=13g"></script>
+<script>
+/* Johnny Games: fast-click lag fix.
+   The stock PlaySound() swaps the src of an <audio> element on every click,
+   which makes the browser reload and re-decode the mp3 each time (very slow on
+   iPads/Chromebooks). This swaps it for Web Audio: every sound is downloaded and
+   decoded once, then replayed from memory. Falls back to the original if needed. */
+(function () {
+	var AC = window.AudioContext || window.webkitAudioContext;
+	if (!AC || typeof PlaySound !== 'function') return;
+	var ctx;
+	try { ctx = new AC(); } catch (e) { return; }
+
+	var originalPlaySound = PlaySound;
+	var buffers = {}, loading = {}, failed = {}, lastPlayed = {}, pending = {};
+	var voices = 0, MAX_VOICES = 12, MIN_GAP_MS = 20;
+
+	function unlock() {
+		if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+	}
+	['touchstart', 'touchend', 'mousedown', 'keydown'].forEach(function (ev) {
+		document.addEventListener(ev, unlock, true);
+	});
+
+	function resolve(url) {
+		return (url.indexOf('snd/') === 0 && window.Game && Game.resPath) ? Game.resPath + url : url;
+	}
+
+	function load(url) {
+		if (loading[url]) return;
+		loading[url] = 1;
+		fetch(resolve(url)).then(function (r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.arrayBuffer();
+		}).then(function (data) {
+			return new Promise(function (res, rej) { ctx.decodeAudioData(data, res, rej); });
+		}).then(function (buf) {
+			buffers[url] = buf;
+			// play it now if it was asked for very recently (first click of a sound)
+			var p = pending[url];
+			if (p && Date.now() - p.t < 300) play(url, p.gain);
+			delete pending[url];
+		}).catch(function () {
+			failed[url] = 1;
+			delete pending[url];
+		});
+	}
+
+	function play(url, gainValue) {
+		if (voices >= MAX_VOICES) return;
+		var src = ctx.createBufferSource();
+		src.buffer = buffers[url];
+		var gain = ctx.createGain();
+		gain.gain.value = gainValue;
+		src.connect(gain);
+		gain.connect(ctx.destination);
+		voices++;
+		src.onended = function () { voices--; try { src.disconnect(); gain.disconnect(); } catch (e) {} };
+		src.start(0);
+	}
+
+	PlaySound = window.PlaySound = function (url, vol, pitchVar) {
+		if (failed[url]) return originalPlaySound(url, vol, pitchVar);
+		var volume = (typeof vol !== 'undefined') ? vol : 1;
+		var volumeSetting = Game.volume;
+		if (volume < -5) { volume += 10; volumeSetting = Game.volumeMusic; }
+		if (!volumeSetting || volume == 0) return 0;
+		var gainValue = Math.pow((volume * volumeSetting) / 100, 2);
+
+		var now = Date.now();
+		if (lastPlayed[url] && now - lastPlayed[url] < MIN_GAP_MS) return; // skip exact duplicates
+		lastPlayed[url] = now;
+
+		unlock();
+		if (buffers[url]) play(url, gainValue);
+		else { pending[url] = { t: now, gain: gainValue }; load(url); }
+	};
+
+	// preload the big cookie click sounds so the first taps are instant too
+	setTimeout(function () {
+		for (var i = 1; i <= 7; i++) { load('snd/click' + i + '.mp3'); load('snd/clickb' + i + '.mp3'); }
+	}, 1500);
+})();
+</script>
 
 <!-- ad -->
 <script type="text/javascript">
