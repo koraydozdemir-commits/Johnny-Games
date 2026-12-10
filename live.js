@@ -276,6 +276,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<span class="rec">● REC</span><span class="cam">CAM 03 &nbsp;LEVEL 0</span><span class="ts">' + new Date().toLocaleDateString('en-GB') + ' &nbsp;03:33:07</span>';
       doc.body.appendChild(fx);
     }
+    var oldHud = doc.getElementById('jgvc-hud'); if (oldHud && !root.classList.contains('jgt-vice')) { clearInterval(oldHud._t); oldHud.remove(); }
+    if (root.classList.contains('jgt-vice') && !doc.getElementById('jgvc-hud') && doc.body) {
+      var hud = doc.createElement('div'); hud.id = 'jgvc-hud'; hud.setAttribute('aria-hidden', 'true');
+      hud.innerHTML = '<div class="map"><svg viewBox="0 0 170 120" preserveAspectRatio="none"><g stroke="#2f4652" stroke-width="7" fill="none" stroke-linecap="round"><path d="M-5 40H175M-5 92H175M30 -5V125M118 -5V125M60 -5L150 125"/></g><rect x="128" y="-5" width="50" height="130" fill="#1e5a6e"/><path d="M85 70V40H118V8" stroke="#fb75a4" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="118" cy="8" r="5" fill="#fb75a4"/></svg><span class="n">N</span><span class="me"></span></div><div class="row"><span class="t"></span><b class="jb"></b></div>';
+      doc.body.appendChild(hud);
+      var tick = function () { var d = new Date(); hud.querySelector('.t').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); hud.querySelector('.jb').textContent = 'JB ' + (S.coins || 0); };
+      tick(); hud._t = setInterval(tick, 5000);
+    }
     shell();
     if (window.JGXmas) JGXmas.refresh();
     try { doc.dispatchEvent(new CustomEvent('jg-theme', { detail: id })); } catch (e) {}

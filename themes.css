@@ -559,7 +559,7 @@ html.jgt-vice body:before{
  inset:-4%!important;
  background:
   linear-gradient(180deg,rgba(26,6,48,.35) 0%,rgba(26,6,48,.15) 40%,rgba(26,6,48,.75) 100%),
-  linear-gradient(120deg,rgba(255,47,146,.38),rgba(255,138,61,.18) 50%,rgba(31,214,201,.22)),
+  linear-gradient(120deg,rgba(255,62,142,.28),rgba(255,138,61,.12) 50%,rgba(162,75,255,.2)),
   var(--jgt-vc) center/cover no-repeat,
   linear-gradient(180deg,#1a0636,#a3166f 55%,#ff8a3d 70%,#0e6f86)!important;
  filter:saturate(1.35) contrast(1.08)!important;opacity:1!important;
@@ -567,54 +567,80 @@ html.jgt-vice body:before{
 @media (prefers-reduced-motion:reduce){html.jgt-vice body:before{animation:none}}
 html.jgt-vice .site-footer:after{content:"Vice City photos: Marc Averette (public domain, CC BY-SA 3.0) · Benjamin D. Esham (CC BY-SA 4.0), via Wikimedia Commons";display:block;margin-top:6px;font-size:11px;opacity:.6}
 
-/* bars + buttons: dark glass with neon edges */
-html.jgt-vice .console-rail,html.jgt-vice .bar,html.jgt-vice .tb{background:linear-gradient(180deg,rgba(26,6,48,.86),rgba(40,8,60,.78))!important;border:0!important;border-bottom:2px solid #ff2f92!important;box-shadow:0 2px 0 rgba(31,214,201,.55),0 10px 40px rgba(255,47,146,.35)!important}
-html.jgt-vice .bar{border:2px solid #ff2f92!important;border-radius:14px!important}
-html.jgt-vice .brand-mark{background:linear-gradient(160deg,#ff2f92,#ff8a3d 60%,#ffd23f)!important;color:#1a0630!important;border:0!important;border-radius:10px!important;box-shadow:0 0 20px rgba(255,47,146,.8)!important;font-family:Anton,Impact,sans-serif!important}
-html.jgt-vice .brand-copy{font-family:Anton,Impact,sans-serif!important;text-transform:uppercase;letter-spacing:.04em;color:#fff!important}
-html.jgt-vice .tab,html.jgt-vice .rail-link,html.jgt-vice #jgl-pill,html.jgt-vice #jga-btn,html.jgt-vice #jgf-btn,html.jgt-vice #jg-tools button,html.jgt-vice #jg-tools select,html.jgt-vice #jg-tools .jg-popular,html.jgt-vice #jg-feedback summary,html.jgt-vice .search-shell,html.jgt-vice .hero-action,html.jgt-vice .tb a,html.jgt-vice .tb button{background:rgba(26,6,48,.6)!important;border:1px solid rgba(255,47,146,.55)!important;color:#ffe6f4!important;border-radius:10px!important}
-html.jgt-vice .tab.on,html.jgt-vice .tab:hover,html.jgt-vice .rail-link:hover,html.jgt-vice #jg-tools button:hover,html.jgt-vice #jgf-btn:hover{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;border-color:#ffd23f!important;color:#fff!important;box-shadow:0 0 18px rgba(255,47,146,.7)!important}
-html.jgt-vice #jgf-btn{border-color:#1fd6c9!important;box-shadow:0 0 12px rgba(31,214,201,.45)!important}
+/* ---------- GTA VI-style UI: minimal, rounded, translucent black, white text, pink accent ---------- */
+html.jgt-vice{--vc-pink:#fb75a4;--vc-hot:#ff3e8e;--vc-grad:linear-gradient(100deg,#ffcf4a 0%,#ff7a59 30%,#ff3e8e 60%,#a24bff 100%)}
+html.jgt-vice body,html.jgt-vice button,html.jgt-vice input,html.jgt-vice select{font-family:"Inter","Helvetica Neue",Arial,sans-serif}
+html.jgt-vice .console-rail,html.jgt-vice .tb{background:rgba(8,6,12,.55)!important;border:0!important;box-shadow:0 8px 30px rgba(0,0,0,.25)!important;backdrop-filter:blur(14px) saturate(1.2)!important}
+html.jgt-vice .bar{background:rgba(8,6,12,.55)!important;border:0!important;border-radius:16px!important;box-shadow:none!important;backdrop-filter:blur(14px)!important}
+html.jgt-vice .brand-mark{background:var(--vc-grad)!important;color:#fff!important;border:0!important;border-radius:12px!important;box-shadow:none!important;font-weight:900!important}
+html.jgt-vice .brand-copy{color:#fff!important;font-weight:900!important;letter-spacing:-.01em}
+html.jgt-vice .tab,html.jgt-vice .rail-link,html.jgt-vice #jgl-pill,html.jgt-vice #jga-btn,html.jgt-vice #jgf-btn,html.jgt-vice #jg-tools button,html.jgt-vice #jg-tools select,html.jgt-vice #jg-tools .jg-popular,html.jgt-vice #jg-feedback summary,html.jgt-vice .search-shell,html.jgt-vice .hero-action,html.jgt-vice .tb a,html.jgt-vice .tb button{background:rgba(255,255,255,.08)!important;border:0!important;border-radius:12px!important;color:#fff!important;box-shadow:none!important;font-weight:700!important}
+html.jgt-vice .tab:hover,html.jgt-vice .rail-link:hover,html.jgt-vice #jgl-pill:hover,html.jgt-vice #jga-btn:hover,html.jgt-vice #jgf-btn:hover,html.jgt-vice #jg-tools button:hover,html.jgt-vice #jg-feedback summary:hover,html.jgt-vice .hero-action:hover,html.jgt-vice .tb a:hover,html.jgt-vice .tb button:hover{background:rgba(255,255,255,.16)!important}
+/* selected menu item: solid white with black text, pink edge (GTA menu feel) */
+html.jgt-vice .tab.on{background:#fff!important;color:#0b0810!important;box-shadow:inset 4px 0 0 var(--vc-pink)!important}
+html.jgt-vice .tab.on *{color:#0b0810!important}
+html.jgt-vice #jgf-btn{background:var(--vc-pink)!important;color:#1a0510!important}
+html.jgt-vice #jgf-btn:hover{background:#ff92b9!important}
 html.jgt-vice .bar input{color:#fff!important}
-html.jgt-vice .count,html.jgt-vice .section-subtitle,html.jgt-vice #jgl-stat{color:#ffc3e2!important}
+html.jgt-vice .count,html.jgt-vice .section-subtitle,html.jgt-vice #jgl-stat{color:rgba(255,255,255,.7)!important}
 html.jgt-vice #jgl-stat b{color:#fff!important}
-html.jgt-vice .hero img{filter:saturate(1.25) hue-rotate(-12deg) drop-shadow(0 5px 20px #000a)!important;opacity:.7!important}
-html.jgt-vice .hero h1,html.jgt-vice #allTitle{font-family:Anton,Impact,sans-serif!important;text-transform:uppercase;letter-spacing:.03em!important;background:linear-gradient(180deg,#fff 0%,#ffd23f 30%,#ff8a3d 55%,#ff2f92 85%);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 3px 0 #2a0b4a) drop-shadow(0 0 14px rgba(255,47,146,.6))}
-html.jgt-vice .hero-kicker{font-family:Yellowtail,cursive!important;font-size:1.6em!important;letter-spacing:0!important;text-transform:none!important;color:#7ffff4!important;text-shadow:0 0 6px #1fd6c9,0 0 18px #1fd6c9!important}
-html.jgt-vice #jg-feature{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:0!important}
-html.jgt-vice .card{background:rgba(26,6,48,.72)!important;border:1px solid rgba(255,47,146,.35)!important;border-radius:12px!important}
-html.jgt-vice #grid .card p{color:#fff!important;font-weight:800!important}
-html.jgt-vice #grid.grid>.card.is-selected,html.jgt-vice #grid .card:hover{border-color:#1fd6c9!important;box-shadow:0 0 0 2px #ff2f92,0 0 34px rgba(31,214,201,.65),0 22px 60px #000c!important}
-html.jgt-vice .jg-badge,html.jgt-vice .jgl-hot{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:0!important}
-html.jgt-vice .site-footer{color:#ffc3e2!important}
+html.jgt-vice .hero{border-radius:20px!important;border:0!important;box-shadow:0 20px 60px rgba(0,0,0,.35)!important}
+html.jgt-vice .hero img{filter:saturate(1.2) drop-shadow(0 5px 20px #000a)!important;opacity:.75!important}
+html.jgt-vice .hero h1{font-weight:900!important;letter-spacing:-.03em!important;text-transform:none;background:var(--vc-grad);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 4px 18px rgba(0,0,0,.45))}
+html.jgt-vice #allTitle{font-weight:900!important;letter-spacing:-.02em!important;color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.5)!important}
+html.jgt-vice #allTitle:after{content:"";display:block;width:56px;height:4px;margin-top:8px;border-radius:2px;background:var(--vc-pink)}
+html.jgt-vice .hero-kicker{font-weight:800!important;letter-spacing:.18em!important;font-size:.8em!important;color:var(--vc-pink)!important;text-shadow:none!important}
+html.jgt-vice #jg-feature{background:#fff!important;color:#0b0810!important;border:0!important;border-radius:12px!important}
+html.jgt-vice .card{background:rgba(8,6,12,.55)!important;border:0!important;border-radius:16px!important;box-shadow:0 10px 30px rgba(0,0,0,.3)!important;overflow:hidden}
+html.jgt-vice #grid .card p{color:#fff!important;font-weight:800!important;letter-spacing:-.01em}
+html.jgt-vice #grid.grid>.card.is-selected,html.jgt-vice #grid .card:hover{box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(251,117,164,.55),0 24px 60px rgba(0,0,0,.5)!important}
+html.jgt-vice .jg-badge,html.jgt-vice .jgl-hot{background:var(--vc-pink)!important;color:#1a0510!important;border:0!important;border-radius:8px!important;font-weight:800!important}
+html.jgt-vice .card .fav{background:rgba(8,6,12,.6)!important;border:0!important;border-radius:10px!important}
+html.jgt-vice .site-footer{color:rgba(255,255,255,.65)!important}
+
+/* notifications: GTA-style phone popups */
+html.jgt-vice .jgl-toast{background:rgba(10,8,14,.82)!important;border:0!important;border-radius:16px!important;backdrop-filter:blur(14px);box-shadow:0 12px 34px rgba(0,0,0,.45)!important;color:#fff!important}
+html.jgt-vice .jgl-toast .i{background:var(--vc-pink);border-radius:10px;width:36px;height:36px;display:inline-grid;place-items:center;flex:none}
+
+/* HUD: rounded minimap with a pink GPS route + clock (decoration, bottom-left) */
+#jgvc-hud{display:none}
+html.jgt-vice #jgvc-hud{display:block;position:fixed;left:18px;bottom:18px;z-index:50;pointer-events:none;width:170px;font:800 12px/1 Inter,Arial,sans-serif;color:#fff}
+html.jgt-vice #jgvc-hud .map{position:relative;height:120px;border-radius:18px;overflow:hidden;background:#1b2a33;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 2px rgba(255,255,255,.12)}
+html.jgt-vice #jgvc-hud .map svg{position:absolute;inset:0;width:100%;height:100%}
+html.jgt-vice #jgvc-hud .me{position:absolute;left:50%;top:58%;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:16px solid #fff;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
+html.jgt-vice #jgvc-hud .n{position:absolute;left:50%;top:6px;transform:translateX(-50%);width:16px;height:16px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;font-size:9px}
+html.jgt-vice #jgvc-hud .row{display:flex;justify-content:space-between;margin-top:8px;padding:0 4px;text-shadow:0 1px 4px #000}
+html.jgt-vice #jgvc-hud .row b{color:var(--vc-pink)}
+@media (max-width:760px){html.jgt-vice #jgvc-hud{display:none}}
 
 /* Lounge chat */
-html.jgt-vice #chat{background:rgba(26,6,48,.94);border:1px solid #ff2f92;box-shadow:0 0 40px rgba(255,47,146,.4)}
-html.jgt-vice #chathead{background:linear-gradient(90deg,#ff2f92,#ff8a3d)}
-html.jgt-vice #cbtn{background:linear-gradient(90deg,#ff2f92,#ff8a3d)!important;border:0!important;color:#fff!important;box-shadow:0 0 22px rgba(255,47,146,.7)!important}
+html.jgt-vice #chat{background:rgba(10,8,14,.9);border:0;border-radius:18px;backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+html.jgt-vice #chathead{background:transparent;border-bottom:1px solid rgba(255,255,255,.08)}
+html.jgt-vice #cbtn{background:var(--vc-pink)!important;border:0!important;color:#1a0510!important;border-radius:999px!important;box-shadow:0 10px 30px rgba(0,0,0,.4)!important;font-weight:800!important}
 
-/* ---------- Snapmatic (Friends + DMs while Vice City is on) ---------- */
-html.jgt-vice #jgf-m{background:rgba(26,6,48,.7)}
-html.jgt-vice .jgf-box{background:linear-gradient(180deg,#22083e,#160428);border:2px solid #ff2f92;border-radius:26px;box-shadow:0 0 0 6px #0c0216,0 0 60px rgba(255,47,146,.45),0 30px 80px #000c}
-html.jgt-vice .jgf-side{border-color:rgba(255,47,146,.25)}
-html.jgt-vice .jgf-top{background:linear-gradient(90deg,rgba(26,6,48,.55),rgba(255,47,146,.35)),url("https://commons.wikimedia.org/wiki/Special:FilePath/Miamiatnightpink.jpg?width=900") center 60%/cover;border-bottom:1px solid rgba(255,47,146,.35)}
-html.jgt-vice .jgf-snaplogo{font:400 34px/1 Yellowtail,cursive;background:linear-gradient(90deg,#ff2f92,#ff8a3d 55%,#ffd23f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(255,47,146,.6));padding-right:4px}
-html.jgt-vice .jgf-snapcam{font-size:22px;margin-right:8px;vertical-align:4px}
-html.jgt-vice .jgf-tabs button{border-color:rgba(255,47,146,.4)}
-html.jgt-vice .jgf-tabs button.on{background:linear-gradient(90deg,#ff2f92,#ff8a3d);color:#fff!important;border-color:transparent}
-html.jgt-vice button.jgf-row:hover,html.jgt-vice .jgf-menu button:hover{background:rgba(255,47,146,.14)}
-html.jgt-vice .jgf-head{background:linear-gradient(160deg,#ff2f92,#1fd6c9);box-shadow:0 0 0 2px #ff2f92}
-html.jgt-vice .jgf-who small.on{color:#7ffff4}
-html.jgt-vice .jgf-chead{background:rgba(255,47,146,.1);border-color:rgba(255,47,146,.3)}
-html.jgt-vice .jgf-msgs{background:radial-gradient(ellipse at 50% 120%,rgba(255,138,61,.18),transparent 60%)}
-html.jgt-vice .jgf-b span{border-radius:4px!important;padding:10px 13px 12px!important;box-shadow:0 4px 0 rgba(0,0,0,.35)}
-html.jgt-vice .jgf-b.me span{background:linear-gradient(135deg,#ff2f92,#ff8a3d)!important;color:#fff!important;border:2px solid #fff}
-html.jgt-vice .jgf-b.them span{background:rgba(31,214,201,.16)!important;color:#eafffd!important;border:2px solid rgba(31,214,201,.65)}
-html.jgt-vice .jgf-b.me{transform:rotate(.6deg)}html.jgt-vice .jgf-b.them{transform:rotate(-.6deg)}
-html.jgt-vice .jgf-day,html.jgt-vice .jgf-sys{color:#ffd23f;opacity:.8}
-html.jgt-vice .jgf-send{border-color:rgba(255,47,146,.3)}
-html.jgt-vice #jgf-in,html.jgt-vice #jgf-add,html.jgt-vice .jgf-inp{background:#0c0216!important;border-color:rgba(255,47,146,.5)!important}
-html.jgt-vice .jgf-send button,html.jgt-vice .jgf-addrow button,html.jgt-vice .jgf-wide,html.jgt-vice .jgf-yes{background:linear-gradient(135deg,#ff2f92,#ff8a3d)!important;box-shadow:0 0 14px rgba(255,47,146,.55)}
-html.jgt-vice .jgf-menu,html.jgt-vice .jgf-panel{background:#1d0634;border-color:rgba(255,47,146,.4)}
-html.jgt-vice .jgf-dot{background:#1fd6c9;color:#0c0216}
-@media(max-width:700px){html.jgt-vice .jgf-box{border-radius:0;border:0;box-shadow:none}}
+/* ---------- Snapmatic: a GTA VI-style phone app ---------- */
+html.jgt-vice #jgf-m{background:rgba(5,4,8,.6);backdrop-filter:blur(8px)}
+html.jgt-vice .jgf-box{background:rgba(12,10,16,.94);border:0;border-radius:28px;box-shadow:0 0 0 8px #050407,0 0 0 9px rgba(255,255,255,.12),0 40px 100px rgba(0,0,0,.7)}
+html.jgt-vice .jgf-side{border-color:rgba(255,255,255,.07)}
+html.jgt-vice .jgf-top{padding:18px 16px 12px!important;background:linear-gradient(180deg,rgba(12,10,16,.1),rgba(12,10,16,.85)),url("https://commons.wikimedia.org/wiki/Special:FilePath/Miamiatnightpink.jpg?width=900") center 60%/cover}
+html.jgt-vice .jgf-snaplogo{font-weight:900;font-size:26px;letter-spacing:-.03em;color:#fff}
+html.jgt-vice .jgf-snapcam{display:inline-grid;place-items:center;width:34px;height:34px;margin-right:10px;border-radius:10px;background:var(--vc-grad);font-size:18px;vertical-align:-6px}
+html.jgt-vice .jgf-x,html.jgt-vice .jgf-more,html.jgt-vice .jgf-back,html.jgt-vice .jgf-back2{background:rgba(255,255,255,.1)}
+html.jgt-vice .jgf-tabs button{border:0;background:rgba(255,255,255,.07);border-radius:10px}
+html.jgt-vice .jgf-tabs button.on{background:#fff;color:#0b0810!important}
+html.jgt-vice button.jgf-row{border-radius:14px}
+html.jgt-vice button.jgf-row:hover,html.jgt-vice .jgf-menu button:hover{background:rgba(255,255,255,.07)}
+html.jgt-vice .jgf-head{background:#2a2433;box-shadow:0 0 0 2px var(--vc-pink)}
+html.jgt-vice .jgf-who small.on{color:#5dffa1}
+html.jgt-vice .jgf-chead{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.07)}
+html.jgt-vice .jgf-b span{border-radius:20px!important}
+html.jgt-vice .jgf-b.me span{background:var(--vc-pink)!important;color:#1a0510!important;font-weight:600;border-bottom-right-radius:6px!important}
+html.jgt-vice .jgf-b.them span{background:#24202b!important;color:#fff!important;border-bottom-left-radius:6px!important}
+html.jgt-vice .jgf-day{color:rgba(255,255,255,.45)}
+html.jgt-vice .jgf-send{border-color:rgba(255,255,255,.07)}
+html.jgt-vice #jgf-in,html.jgt-vice #jgf-add,html.jgt-vice .jgf-inp{background:rgba(255,255,255,.07)!important;border:0!important}
+html.jgt-vice .jgf-send button,html.jgt-vice .jgf-addrow button,html.jgt-vice .jgf-wide,html.jgt-vice .jgf-yes{background:var(--vc-pink)!important;color:#1a0510!important}
+html.jgt-vice .jgf-menu,html.jgt-vice .jgf-panel{background:#16131b;border-color:rgba(255,255,255,.1)}
+html.jgt-vice .jgf-dot{background:var(--vc-pink);color:#1a0510}
+html.jgt-vice .jgf-pick{opacity:.55}
+@media(max-width:700px){html.jgt-vice .jgf-box{border-radius:0;box-shadow:none}}
