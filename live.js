@@ -236,9 +236,6 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   // Real James Webb Space Telescope photos (NASA, ESA, CSA, STScI; public domain on Wikimedia Commons)
   var GAL = ['NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg', 'Pillars_of_Creation_(NIRCam_Image).jpg', "Stephan's_Quintet_taken_by_James_Webb_Space_Telescope.jpg"]
     .map(function (f) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f.replace(/'/g, '%27') + '?width=1920'; });
-  // Vice City: real Miami photos from Wikimedia Commons (free licences, credited in the footer by themes.css)
-  var VICE = ['Miamiatnightpink.jpg', 'Night_Panorama_Miami_Florida_5462.jpg', 'Sunset_behind_palm_trees.jpg']
-    .map(function (f) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f + '?width=1920'; });
   var THEMES = [
     ['classic', 'Johnny Classic', 0, 'The original purple arcade look.', 'linear-gradient(135deg,#a18aff,#4430a2)'],
     ['galaxy', 'Galaxy', 300, 'Real James Webb telescope photos, a new one each day, slowly drifting.', 'url(' + GAL[0].replace('1920', '240') + ') center/cover,#04020d'],
@@ -249,7 +246,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: slate-blue wall with glowing light bars, big blue tabs and picture-only game tiles.', 'linear-gradient(90deg,transparent 55%,#7cc3ff 57%,transparent 59%),linear-gradient(160deg,#243444,#121b24)'],
     ['aero', 'Frutiger Aero', 500, 'Glossy glass, aqua buttons, bubbles, blue sky and green hills. Pure 2008.', 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(ellipse at 50% 120%,#5cc93a 0 40%,transparent 41%),linear-gradient(180deg,#2aa4f4,#c8ecff)'],
     ['backrooms', 'The Backrooms', 700, 'Mono-yellow wallpaper, buzzing fluorescent lights and a few things that are not quite right. Level 0.', 'repeating-linear-gradient(90deg,#c9b458 0 6px,#bba64c 6px 12px),#c9b458'],
-    ['vice', 'Vice City', 800, 'Real Miami skylines and sunsets with a hot-pink neon grade, and your messages become Snapmatic.', 'linear-gradient(180deg,rgba(255,47,146,.35),rgba(255,138,61,.35)),url(' + VICE[0].replace('1920', '240') + ') center/cover,#1a0630'],
+    ['vice', 'Vice City', 800, 'A GTA VI-style pause menu home screen over a Vice City sunset, and your messages become Snapmatic.', 'url(images/vice-city-thumb.webp) center/cover,#c98bc0'],
     ['surv', 'Doomsday Survivor', 0, 'Wasteland sky, falling ash and hazard stripes. Only for players who were here on Doomsday.', 'linear-gradient(180deg,#2a1d12,#7a3b12 80%),#2a1d12']
   ];
   S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};
@@ -268,18 +265,9 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         '<span class="rec">● REC</span><span class="cam">CAM 03 &nbsp;LEVEL 0</span><span class="ts">' + new Date().toLocaleDateString('en-GB') + ' &nbsp;03:33:07</span>';
       doc.body.appendChild(fx);
     }
-    var oldHud = doc.getElementById('jgvc-hud'); if (oldHud && !root.classList.contains('jgt-vice')) { clearInterval(oldHud._t); oldHud.remove(); }
-    if (root.classList.contains('jgt-vice') && !doc.getElementById('jgvc-hud') && doc.body) {
-      var hud = doc.createElement('div'); hud.id = 'jgvc-hud'; hud.setAttribute('aria-hidden', 'true');
-      hud.innerHTML = '<div class="map"><svg viewBox="0 0 170 120" preserveAspectRatio="none"><g stroke="#2f4652" stroke-width="7" fill="none" stroke-linecap="round"><path d="M-5 40H175M-5 92H175M30 -5V125M118 -5V125M60 -5L150 125"/></g><rect x="128" y="-5" width="50" height="130" fill="#1e5a6e"/><path d="M85 70V40H118V8" stroke="#fb75a4" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="118" cy="8" r="5" fill="#fb75a4"/></svg><span class="n">N</span><span class="me"></span></div><div class="row"><span class="t"></span><b class="jb"></b></div>';
-      doc.body.appendChild(hud);
-      var tick = function () { var d = new Date(); hud.querySelector('.t').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); hud.querySelector('.jb').textContent = 'JB ' + (S.coins || 0); };
-      tick(); hud._t = setInterval(tick, 5000);
-    }
     shell();
     try { doc.dispatchEvent(new CustomEvent('jg-theme', { detail: id })); } catch (e) {}
     if (id === 'galaxy') galaxyBg();
-    if (id === 'vice') viceBg();
   }
   // Today's photo; if it won't load, fall back to the previous day's, then the day before, and so on.
   var galDay = -1;
@@ -295,19 +283,6 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         root.style.setProperty('--jgt-gal', 'url("' + url + '")');
         try { localStorage.setItem('jg_gal_last', url); } catch (e) {}
       };
-      img.onerror = function () { tryDay(back + 1); };
-      img.src = url;
-    })(0);
-  }
-  // Same as Galaxy: a different photo each day, falling back to the next one if it won't load.
-  var viceDay = -1;
-  function viceBg() {
-    var day = Math.floor(Date.now() / 864e5);
-    if (viceDay === day) return; viceDay = day;
-    (function tryDay(back) {
-      if (back >= VICE.length) return;
-      var url = VICE[(day + back) % VICE.length], img = new Image();
-      img.onload = function () { root.style.setProperty('--jgt-vc', 'url("' + url + '")'); };
       img.onerror = function () { tryDay(back + 1); };
       img.src = url;
     })(0);
