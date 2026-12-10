@@ -394,6 +394,10 @@
     drawOf: function (w, opts) { return draw(cleanWear(w), opts); },
     snapOf: function (w, opts) { return snap(cleanWear(w), opts || { size: 200 }); },
     mountWear: function (box, w) { mount(box, cleanWear(w)); },
+    // body textures (SVG) for a look, so games can build 3D avatars with avatar3d.js
+    tex: function (w, kind) { return texSVG(cleanWear(w), kind); },
+    allItems: function () { return ITEMS.map(function (it) { return { id: it[0], cat: it[1], name: it[2] }; }); },
+    skins: function () { return SKINS.slice(); },
     // outfits: saved looks, like Roblox's "My Collection"
     outfits: function () { var a = state(); a.outfits = Array.isArray(a.outfits) ? a.outfits : []; return a.outfits; },
     saveOutfit: function (name) {

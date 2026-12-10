@@ -125,6 +125,21 @@
           function (n) { return n === 1 ? 'Ascend once' : 'Ascend ' + n + ' times'; }]
       ]
     },
+    'Johnny Shooter': {
+      icon: '🔫',
+      snap: function () {
+        var d = null; try { d = JSON.parse(ls('jg_shooter_v1') || 'null'); } catch (e) {}
+        return d && typeof d === 'object' ? { kills: num(d.kills) || 0, wins: num(d.wins) || 0, heads: num(d.heads) || 0 } : null;
+      },
+      tracks: [
+        ['kills', 'Eliminations', function (s) { return s.kills; }, [[10, 10], [50, 20], [150, 30], [400, 50]],
+          function (n) { return 'Get ' + n + ' eliminations'; }],
+        ['wins', 'Matches won', function (s) { return s.wins; }, [[1, 20], [5, 30], [20, 50]],
+          function (n) { return n === 1 ? 'Win a match' : 'Win ' + n + ' matches'; }],
+        ['heads', 'Headshot eliminations', function (s) { return s.heads; }, [[25, 15], [100, 30]],
+          function (n) { return n + ' headshot eliminations'; }]
+      ]
+    },
     'Football Manager': {
       icon: '⚽',
       snap: function (w) {
