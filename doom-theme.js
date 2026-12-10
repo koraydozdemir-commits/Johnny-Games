@@ -16,6 +16,11 @@
   // Visitors can switch the event theme off from the theme shop.
   var optOut = false;
   try { optOut = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
+  // The admin can let players' own shop themes win over event themes.
+  try {
+    var shopT = localStorage.getItem('jg_shop_theme');
+    if (localStorage.getItem('jg_cfg_themes_events') === '1' && shopT && shopT !== 'classic') optOut = true;
+  } catch (e) {}
   if (optOut && !pv) return;
   var phase = pv === 'horror' || pv === 'doom' ? pv : now < END ? 'doom' : now < HORROR_END ? 'horror' : 'off';
   if (phase === 'off') {

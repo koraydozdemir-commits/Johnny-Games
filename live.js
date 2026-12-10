@@ -67,6 +67,15 @@
 #jgl-modal .acts .buy{background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;border-color:#ffd25a}
 #jgl-modal .acts .buy.poor{opacity:.55}
 #jgl-modal .acts .eq{background:#43e97b22;border-color:#43e97b88;color:#9ff5bd;cursor:default}
+#jgl-modal .adm{display:grid;gap:10px}
+#jgl-modal .adm section{padding:12px;border-radius:13px;background:#ffffff08;border:1px solid #ffffff14}
+#jgl-modal .adm h3{margin:0 0 8px;font-size:14px}
+#jgl-modal .adm .row{display:flex;gap:6px;flex-wrap:wrap}
+#jgl-modal .adm input{flex:1;min-width:90px;height:36px;padding:0 10px;border-radius:9px;border:1px solid #ffffff30;background:#0008;color:#fff;font:600 13px Inter,system-ui,sans-serif}
+#jgl-modal .adm button{height:36px;padding:0 14px;border-radius:9px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 12px Inter,system-ui,sans-serif;cursor:pointer}
+#jgl-modal .adm button.off{background:#ffffff14;border-color:#ffffff30;color:#fff}
+#jgl-modal .adm small{display:block;color:#aaa6bd;margin-top:6px}
+#jgl-modal .pid{display:inline-block;padding:2px 8px;border-radius:7px;background:#ffffff14;font:800 12px ui-monospace,monospace;letter-spacing:1px;color:#ffd25a}
 #jgl-modal .acts .pv{height:26px;background:none;border-color:#ffffff22;color:#cfcbe0;font-size:11px}
 #jgl-confetti{position:fixed;inset:0;z-index:99985;pointer-events:none}
 html.jgl-party body{animation:jglHue 2s linear infinite}
@@ -167,7 +176,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
       '<div class="stats"><div><b>🪙 ' + S.coins.toLocaleString() + '</b>coins</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button></div>';
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' +
+      (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
       if (Date.now() < Date.UTC(2026, 11, 11, 0, 0, 0) || eventOn()) {
@@ -176,6 +186,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           (eventOn() ? '<button data-act="eventoff" data-id="x">Turn off</button>' : '<button data-act="eventon" data-id="x">Turn on</button>') + '</div></div>';
       }
       html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
+        '<p class="sub" style="margin-top:-8px">Your player ID: <span class="pid">' + playerId() + '</span></p>' +
         '<div class="shop">' + THEMES.map(function (t) {
           var own = S.owned[t[0]], on = eq === t[0], btn;
           if (on) btn = '<button class="eq" disabled>✓ Equipped</button>';
@@ -184,6 +195,16 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small></div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
         }).join('') + '</div>';
+    } else if (tab === 'admin' && isAdmin()) {
+      var tev = !!CFG.themesEvents;
+      html += '<div class="adm">' +
+        '<section><h3>🪙 Give myself coins</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
+        '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
+        '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
+        '<small>Players see their ID in the theme shop. Gifts arrive within a minute while they have Johnny Games open (or next time they visit, up to 7 days). ALL sends to everyone.</small></section>' +
+        '<section><h3>🎨 Shop themes during events</h3><div class="row"><button data-act="admevents" data-id="x" class="' + (tev ? '' : 'off') + '">' + (tev ? '✓ ON: players\' own themes beat the event' : 'OFF: the event theme takes over') + '</button></div>' +
+        '<small>When ON, anyone who has equipped a shop theme keeps it during Doomsday and other events. Players on the classic look still get the event.</small></section>' +
+        '<small id="jga-msg"></small></div>';
     } else {
       html += '<ul>' + ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3] + ' · +100 🪙') + '</small></div></li>'; }).join('') + '</ul>';
     }
@@ -192,20 +213,24 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
 
   // ---------- theme shop ----------
+  // Real James Webb Space Telescope photos (NASA, ESA, CSA, STScI; public domain on Wikimedia Commons)
+  var GAL = ['NASA%E2%80%99s_Webb_Reveals_Cosmic_Cliffs%2C_Glittering_Landscape_of_Star_Birth.jpg', 'Pillars_of_Creation_(NIRCam_Image).jpg', "Stephan's_Quintet_taken_by_James_Webb_Space_Telescope.jpg"]
+    .map(function (f) { return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f.replace(/'/g, '%27') + '?width=1920'; });
   var THEMES = [
     ['classic', 'Johnny Classic', 0, 'The original purple arcade look.', 'linear-gradient(135deg,#a18aff,#4430a2)'],
-    ['galaxy', 'Galaxy', 300, 'Drifting stars, nebula glow, cosmic gradients.', 'radial-gradient(circle at 30% 30%,#8c3cff,transparent 50%),radial-gradient(circle at 75% 70%,#00beff,transparent 45%),#04020d'],
+    ['galaxy', 'Galaxy', 300, 'Real James Webb telescope photos, a new one each day, slowly drifting.', 'url(' + GAL[0].replace('1920', '240') + ') center/cover,#04020d'],
     ['retro', 'Retro Bowl', 400, 'Pixel font, turf stripes and scoreboard navy.', 'repeating-linear-gradient(90deg,#3d9140 0 20px,#368638 20px 40px)'],
     ['ps4', 'PS4', 500, 'Deep blue waves and clean, thin console UI.', 'linear-gradient(180deg,#001a5c,#0a5ad6)'],
     ['x360', 'Xbox 360', 500, 'Glossy silver blades with a green glow.', 'radial-gradient(circle at 75% 25%,#7ee02e,transparent 40%),linear-gradient(180deg,#f4f5f6,#b9bec3)'],
     ['rbx16', 'Roblox 2016', 600, 'Bright blue top bar, white tiles, green buttons.', 'linear-gradient(180deg,#00a2ff 0 30%,#e3e3e3 30%)']
   ];
-  S.owned = S.owned || { classic: 1 };
+  S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};
   function eventOn() { return root.classList.contains('jg-doomtheme') || root.classList.contains('jg-horror'); }
   function equipped() { try { return localStorage.getItem('jg_shop_theme') || 'classic'; } catch (e) { return 'classic'; } }
   function applyTheme(id) {
     THEMES.forEach(function (t) { root.classList.remove('jgt-' + t[0]); });
     if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
+    if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
   }
   var previewT = 0;
   function shopAction(id, act) {
@@ -217,6 +242,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       var u = new URL(location.href); u.searchParams.delete('doompreview'); location.replace(u.toString());
       return;
     }
+    if (act.indexOf('adm') === 0) return adminAction(act);
     var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
     if (act === 'buy') {
       if (S.coins < t[2]) { toast('🪙', 'Not enough coins', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
@@ -237,6 +263,81 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       return;
     }
     openModal('shop');
+  }
+
+  // ---------- admin tools + site config (stored with the ad settings on the Johnny Games proxy) ----------
+  var ADS = 'https://johnny-games-proxy.onrender.com/api/ads', CFG = {};
+  try { CFG.themesEvents = localStorage.getItem('jg_cfg_themes_events') === '1'; } catch (e) {}
+  function isAdmin() { return !!window.JG_ADMIN_PASSWORD; }
+  function playerId() {
+    var v = '';
+    try {
+      v = localStorage.getItem('jg_analytics_visitor') || localStorage.getItem('jg_player_id') || '';
+      if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('jg_player_id', v); }
+    } catch (e) { v = 'guest0'; }
+    return v.replace(/[^a-z0-9]/gi, '').slice(0, 6).toUpperCase();
+  }
+  function adminSave(change) {
+    var pw = window.JG_ADMIN_PASSWORD;
+    if (!pw) return Promise.reject(new Error('Sign in with the Admin button first.'));
+    return fetch(ADS, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Could not reach the Johnny Games server.'); return r.json(); }).then(function (d) {
+      d = d && typeof d === 'object' ? d : {}; d.jg = d.jg || {}; change(d.jg);
+      return fetch(ADS, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pw }, body: JSON.stringify(d) });
+    }).then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? 'Admin session expired. Sign in again.' : 'The server rejected the save.'); });
+  }
+  function admMsg(t, bad) { var m = doc.getElementById('jga-msg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
+  function adminAction(act) {
+    if (!isAdmin()) return toast('🛡️', 'Admin only', 'Sign in with the Admin button first');
+    var val = function (id) { var e = doc.getElementById(id); return e ? e.value.trim() : ''; };
+    if (act === 'admself') {
+      var n = Math.floor(+val('jga-self'));
+      if (!(n > 0 && n <= 100000)) return admMsg('Enter an amount from 1 to 100,000.', true);
+      coins(n, 'Admin bonus'); return openModal('admin');
+    }
+    if (act === 'admgive') {
+      var to = val('jga-to').toUpperCase(), amt = Math.floor(+val('jga-amt')), note = val('jga-note').slice(0, 60);
+      if (to !== 'ALL' && !/^[A-Z0-9]{6}$/.test(to)) return admMsg('Player IDs are 6 letters/numbers (or type ALL).', true);
+      if (!(amt > 0 && amt <= 100000)) return admMsg('Enter an amount from 1 to 100,000.', true);
+      admMsg('Sending…');
+      var gid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      adminSave(function (j) {
+        var g = j.grants || {}, cut = Date.now() - 7 * 864e5;
+        Object.keys(g).forEach(function (k) { if (!g[k] || g[k].t < cut) delete g[k]; });
+        g[gid] = { to: to, amount: amt, note: note, t: Date.now() }; j.grants = g;
+      }).then(function () {
+        if (to === 'ALL' || to === playerId()) S.claimed[gid] = 1, coins(amt, 'Admin gift' + (note ? ': ' + note : ''));
+        admMsg('🎁 Sent ' + amt.toLocaleString() + ' coins to ' + (to === 'ALL' ? 'everyone' : to) + '.');
+      }).catch(function (e) { admMsg(e.message, true); });
+      return;
+    }
+    if (act === 'admevents') {
+      var next = !CFG.themesEvents; admMsg('Saving…');
+      adminSave(function (j) { j.themesEvents = next; }).then(function () {
+        setCfgFlag(next); admMsg(next ? 'Shop themes now beat event themes for everyone.' : 'Event themes take over again.');
+        setTimeout(function () { openModal('admin'); }, 900);
+      }).catch(function (e) { admMsg(e.message, true); });
+    }
+  }
+  function setCfgFlag(on) {
+    var before = !!CFG.themesEvents; CFG.themesEvents = !!on;
+    try { localStorage.setItem('jg_cfg_themes_events', on ? '1' : '0'); } catch (e) {}
+    // Reload only when it changes what this visitor sees right now.
+    if (before !== !!on && !isPlay && equipped() !== 'classic' && (on ? eventOn() : Date.now() < Date.UTC(2026, 11, 11))) {
+      toast('🎨', on ? 'Your theme is back' : 'The event is taking over', 'Refreshing…');
+      setTimeout(function () { location.reload(); }, 1600);
+    }
+  }
+  function loadCfg() {
+    fetch(ADS, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d) return; var j = d.jg || {};
+      setCfgFlag(!!j.themesEvents);
+      var g = j.grants || {}, me = playerId(), cut = Date.now() - 7 * 864e5;
+      Object.keys(g).sort().forEach(function (k) {
+        var x = g[k]; if (!x || S.claimed[k] || x.t < cut || (x.to !== 'ALL' && x.to !== me)) return;
+        var n = Math.min(100000, Math.max(0, Math.floor(+x.amount) || 0)); S.claimed[k] = 1; save();
+        if (n) { coins(n, '🎁 Gift from the admin' + (x.note ? ': ' + String(x.note).replace(/[<>&]/g, '') : '')); confetti(); }
+      });
+    }).catch(function () {});
   }
 
   // ---------- secrets ----------
@@ -277,6 +378,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
 
   function init() {
+    if (!eventOn()) applyTheme(equipped());
     if (isPlay) {
       var g = new URLSearchParams(location.search).get('g');
       if (g) setTimeout(function () { recordLaunch(g); }, 1500);
@@ -303,6 +405,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       if (++clicks >= 7) { clicks = 0; logo.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(720deg) scale(1.4)' }, { transform: 'rotate(1080deg)' }], { duration: 1200 }); confetti(80); award('logo'); }
     });
     loadStats(); setInterval(loadStats, 60000);
+    loadCfg(); setInterval(loadCfg, 60000);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 })();
