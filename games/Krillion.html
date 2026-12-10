@@ -3,37 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07131c">
+<meta name="theme-color" content="#050a14">
 <title>Krillion · Johnny Games</title>
 <style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07131c;color:#cfe6ee;font:15px system-ui,sans-serif}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#07131c}
-#msg{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050a14}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#050a14}
 </style>
 </head>
 <body>
-<div id="msg">Loading Krillion…</div>
-<script>
-// The real Krillion, served through the Johnny Games proxy so it still loads where krillion.cc is blocked.
-// Falls back to krillion.cc directly if the proxy can't be reached on this network.
-(function(){
-  var hosts=['https://krillion.johnnygames.workers.dev','https://krillion.cc'];
-  function reachable(h){
-    return Promise.race([
-      fetch(h+'/favicon.ico?'+Date.now(),{mode:'no-cors',cache:'no-store'}).then(function(){return true},function(){return false}),
-      new Promise(function(r){setTimeout(function(){r(false)},5000)})
-    ]);
-  }
-  function show(h){
-    var f=document.createElement('iframe');
-    f.src=h+'/embed/';f.title='Krillion';f.allow='fullscreen; autoplay; clipboard-write';f.allowFullscreen=true;
-    document.body.appendChild(f);document.getElementById('msg').remove();
-  }
-  (function next(i){
-    if(i>=hosts.length){document.getElementById('msg').textContent='Krillion is blocked on this network.';return;}
-    reachable(hosts[i]).then(function(ok){ok?show(hosts[i]):next(i+1)});
-  })(0);
-})();
-</script>
+<!-- OpenKrillion (MIT, github.com/VulcanEon/openkrillion.com-service, static Pages edition from
+     github.com/sharmnten/krillion-og), self-hosted under games/openkrillion/ so it loads from
+     Johnny Games itself with no outside hosts. Independent game, not affiliated with krillion.io. -->
+<iframe src="openkrillion/" title="Krillion" allow="fullscreen; autoplay; clipboard-write" allowfullscreen></iframe>
 </body>
 </html>
