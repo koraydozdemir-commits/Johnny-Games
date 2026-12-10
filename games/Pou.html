@@ -23,138 +23,215 @@ body{position:fixed;inset:0;touch-action:pan-x pan-y}
 #content{position:absolute;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;touch-action:manipulation}
 #content canvas,#content iframe,#content video{max-width:100%;max-height:100%;touch-action:none}
 #orientation{position:fixed;inset:0;z-index:9999;pointer-events:none}
-#pou-loader-error{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;padding:24px;background:#080808;color:#fff;font:16px/1.5 system-ui,-apple-system,sans-serif;text-align:center}
-#pou-loader-error.show{display:flex}
-#pou-loader-error button{display:block;margin:18px auto 0;padding:12px 22px;border:0;border-radius:10px;background:#fff;color:#111;font:700 15px system-ui}
 </style>
 </head>
 <body>
 <div id="content"></div>
 <div id="orientation"></div>
-<div id="pou-loader-error" role="alert">
-  <div>
-    <strong>Pou couldn't start.</strong>
-    <p>The game server may be taking too long to respond. Check your connection and try again.</p>
-    <button type="button" onclick="location.reload()">Try again</button>
+<!-- Johnny Games loading screen: shows real progress, and if something goes wrong it says
+     exactly which step got stuck (handy for working out what a school filter is blocking). -->
+<div id="jg-load" role="status" aria-live="polite">
+  <div class="box">
+    <div class="title">Pou</div>
+    <div class="bar"><i id="jg-fill"></i></div>
+    <div class="pct" id="jg-pct">0%</div>
+    <div class="step" id="jg-step">Connecting…</div>
+    <div class="detail" id="jg-detail"></div>
+    <div class="err" id="jg-err"></div>
+    <button type="button" id="jg-retry" onclick="location.reload()">Try again</button>
   </div>
 </div>
+<style>
+#jg-load{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:#111;color:#fff;font:15px/1.45 system-ui,-apple-system,sans-serif;text-align:center;transition:opacity .4s}
+#jg-load.done{opacity:0;pointer-events:none}
+#jg-load .box{width:min(360px,100%)}
+#jg-load .title{font:900 56px/1 system-ui,-apple-system,sans-serif;letter-spacing:.02em;margin-bottom:28px;color:#d9a35f;text-shadow:0 3px 0 #6b4a22}
+#jg-load .bar{height:16px;border-radius:9px;background:#2a2a2a;overflow:hidden;box-shadow:inset 0 0 0 2px #3a3a3a}
+#jg-fill{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#4ade80,#a3e635);transition:width .25s}
+#jg-load .pct{margin-top:10px;font-weight:800;font-size:20px}
+#jg-load .step{margin-top:4px;font-weight:600}
+#jg-load .detail{margin-top:2px;font-size:12.5px;opacity:.55;min-height:18px;word-break:break-word}
+#jg-load .err{display:none;margin-top:14px;padding:10px 12px;border-radius:10px;background:#3b1418;color:#ffb4bb;font-size:13px;text-align:left;word-break:break-word}
+#jg-load.failed .err{display:block}#jg-load.failed #jg-fill{background:#ef4444}
+#jg-retry{display:none;margin:16px auto 0;padding:12px 22px;border:0;border-radius:10px;background:#fff;color:#111;font:700 15px system-ui}
+#jg-load.failed #jg-retry{display:block}
+</style>
 <script>
 (function(){
 'use strict';
-var error=document.getElementById('pou-loader-error');
-var failed=false;
-var timeout=setTimeout(showError,45000);
-function showError(){if(failed)return;failed=true;error.classList.add('show');}
+var $=function(id){return document.getElementById(id);};
+var box=$('jg-load'),T0=Date.now(),pct=0,finished=false,failed=false,lastProgress=Date.now(),stepName='Connecting',firstError='';
+
+// ---------- loading screen ----------
+function setPct(p){p=Math.max(pct,Math.min(100,p));pct=p;$('jg-fill').style.width=p+'%';$('jg-pct').textContent=Math.floor(p)+'%';lastProgress=Date.now();}
+function step(name,detail){stepName=name;$('jg-step').textContent=name+'…';if(detail!=null)$('jg-detail').textContent=detail;lastProgress=Date.now();}
+function detail(t){$('jg-detail').textContent=t;}
+function hostOf(u){try{return new URL(u,location.href).host;}catch(e){return u;}}
+function fail(why){
+  if(finished||failed)return;failed=true;box.classList.add('failed');
+  $('jg-step').textContent="Pou couldn't start";
+  $('jg-err').innerHTML='';
+  var lines=['Stuck at: '+stepName+' ('+Math.floor(pct)+'%)',why||''];
+  if(firstError)lines.push('Error: '+firstError);
+  lines.push('After '+Math.round((Date.now()-T0)/1000)+'s');
+  lines.forEach(function(l){if(!l)return;var d=document.createElement('div');d.textContent=l;$('jg-err').appendChild(d);});
+}
+function finish(){if(finished)return;finished=true;setPct(100);step('Ready','');setTimeout(function(){box.classList.add('done');setTimeout(function(){box.style.display='none';},450);},250);}
+// Show the first real error on screen, so it can be read off an iPad.
+window.addEventListener('error',function(e){
+  var m=e&&e.message?e.message:(e&&e.target&&e.target.src?'Could not load '+e.target.src:'');
+  if(m&&!firstError){firstError=m.slice(0,200);if(!finished)detail('Error: '+firstError);}
+},true);
+window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;if(!firstError&&r&&r.name!=='AbortError'){firstError=String(r&&r.message||r).slice(0,200);}});
+// If nothing moves for 30s, say where it got stuck instead of sitting there.
+setInterval(function(){if(!finished&&!failed&&Date.now()-lastProgress>30000)fail('Nothing happened for 30 seconds.'+(pct<86?' Your wifi may be blocking jsDelivr, where the game is downloaded from.':''));},1000);
+
 function loadScript(url,onload,onerror){
   var s=document.createElement('script');
-  s.src=url;
-  s.async=true;
+  s.src=url;s.async=true;
   s.onload=function(){if(onload)onload();};
   s.onerror=function(){s.remove();if(onerror)onerror();};
   document.body.appendChild(s);
 }
-window._azerionIntegration={
-  gdId:"d1362abc246f43bdb5c26643aec2b61b",
-  advType:"gd",
-  alxType:"std",
-  af:false,
-  sa:false,
-  la:false,
-  bd:0,
-  playBtn:true,
-  cp:false
-};
+
+// ---------- game settings ----------
+window._azerionIntegration={gdId:"d1362abc246f43bdb5c26643aec2b61b",advType:"gd",alxType:"std",af:false,sa:false,la:false,bd:0,playBtn:true,cp:false};
 window.libs=[];
 window.azDefaultLanguage=undefined;
 var CDN="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/";
 var ALT="https://fastly.jsdelivr.net/gh/greeniYT/clever@gh-pages/";
 var host=CDN;
-var gameName=window.gameName=CDN+"pou.min.js";
-// Johnny Games fix: Pou only starts once its 3 fonts load, and the font loader gives up
-// after 3 seconds. On slow or filtered wifi that meant a black screen forever.
-// We download the game, let it start even if the fonts are slow, and give them longer.
-// Johnny Games fix #2: the game also downloads its ad module from
-// "patch/js/gd-sdk.js?html5.api.gamedistribution.com/main.min.js". School/adblock filters
-// block addresses like that, and without it the game crashes to a black screen.
-// We never download it: __jgInstallGD (below) sets up an ad-free version right here.
+window.gameName=CDN+"pou.min.js";
+var GAME_SIZE=2942132; // pou.min.js size in bytes, for the progress bar
+
+// ---------- no ads (school/adblock filters block them, and the game froze waiting) ----------
+// 1) The game downloads its ad module from "patch/js/gd-sdk.js?html5.api.gamedistribution.com/
+//    main.min.js". Filters block that address and the game crashed to black. We never download
+//    it: __jgInstallGD sets up an ad-free version instead.
 var GD_LOADER='t.src="patch/js/gd-sdk.js?html5.api.gamedistribution.com/main.min.js",i.parentNode&&i.parentNode.insertBefore(t,i)';
+function gdEvent(o){try{window.GD_OPTIONS&&window.GD_OPTIONS.onEvent&&window.GD_OPTIONS.onEvent(o)}catch(e){}}
+function noAdCalls(sdk){
+  sdk.__jgNoAds=1;
+  sdk.showAd=function(type){
+    if(type==='rewarded')gdEvent({name:'SDK_REWARDED_WATCH_COMPLETE',message:'Rewarded',status:'success'});
+    gdEvent({name:'SDK_GAME_START',message:'No Message'});return Promise.resolve(true);
+  };
+  sdk.showBanner=function(){gdEvent({name:'SDK_GAME_START',message:'No Message'});return Promise.resolve(true);};
+  return sdk;
+}
 window.__jgInstallGD=function(){
-  var ev=function(o){try{window.GD_OPTIONS&&window.GD_OPTIONS.onEvent&&window.GD_OPTIONS.onEvent(o)}catch(e){}};
-  var start=function(){ev({name:'SDK_GAME_START',message:'No Message'});};
-  window.gdsdk={
+  window.gdsdk=noAdCalls({
     AdType:{Rewarded:'rewarded',Interstitial:'interstitial',Preroll:'interstitial',Midroll:'interstitial',Display:'display'},
-    __jgNoAds:1,
     getSession:function(){return Promise.resolve(true);},
     preloadAd:function(){return Promise.resolve(true);},
     cancelAd:function(){return Promise.resolve(true);},
-    showAd:function(type){
-      if(type==='rewarded')ev({name:'SDK_REWARDED_WATCH_COMPLETE',message:'Rewarded',status:'success'});
-      start();return Promise.resolve(true);
-    },
-    showBanner:function(){start();return Promise.resolve(true);},
     sendEvent:function(){},openConsole:function(){},
     leaderboard:{addScore:function(){},show:function(){}}
-  };
-  setTimeout(function(){ev({name:'SDK_READY',message:'Everything is ready.',status:'success'});},0);
+  });
+  setTimeout(function(){gdEvent({name:'SDK_READY',message:'Everything is ready.',status:'success'});},0);
 };
-window.op3n=function(){}; // the game's "more games" button opened an ad site; do nothing
+// 2) Backup: if the game ever does load the real ad module, swap out its ad calls (they waited
+//    on www.ubg235.com, which a filter can hold open forever).
+(function(){
+  var real;
+  try{Object.defineProperty(window,'gdsdk',{configurable:true,enumerable:true,
+    get:function(){return real;},
+    set:function(v){real=(v&&typeof v==='object'&&!v.__jgNoAds)?noAdCalls(v):v;}});}catch(e){}
+})();
+window.op3n=function(){}; // the "more games" button opened an ad site; do nothing
+
+// Changes made to the game's code before it runs.
 function patch(code){
   if(code.indexOf(GD_LOADER)>-1)code=code.replace(GD_LOADER,'window.__jgInstallGD()');
+  // Pou only started once its 3 fonts loaded, and the font loader gave up after 3s, which on
+  // slow wifi meant a black screen forever. Give fonts longer and start either way.
   return code.replace('custom:{families:n.Fonts.list,urls:e},active:function(){return t.showPreloader()}}',
     'custom:{families:n.Fonts.list,urls:e},timeout:15000,active:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())},inactive:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())}}');
 }
-function ok(){clearTimeout(timeout);failed=false;error.classList.remove('show');}
-// Johnny Games fix: the game's ad shim waits for an ad script from www.ubg235.com
-// before it starts. When a wifi filter makes that request hang (instead of failing),
-// Pou sits on its loading screen forever. We swap in ad calls that never go online
-// and just let the game carry on straight away.
+
+// ---------- track the game loading its pictures, sounds and data (90% -> 100%) ----------
+var started=0,loaded=0,quietTimer=null,gameRunning=false;
 (function(){
-  var real;
-  function noAds(sdk){
-    if(!sdk||typeof sdk!=='object'||sdk.__jgNoAds)return sdk;
-    sdk.__jgNoAds=1;
-    var ev=function(o){try{window.GD_OPTIONS&&window.GD_OPTIONS.onEvent&&window.GD_OPTIONS.onEvent(o)}catch(e){}};
-    sdk.showAd=function(type){
-      if(type==='rewarded')ev({name:'SDK_REWARDED_WATCH_COMPLETE',message:'Rewarded',status:'success'});
-      ev({name:'SDK_GAME_START',message:'No Message'});
-      return Promise.resolve(true);
-    };
-    sdk.showBanner=function(){ev({name:'SDK_GAME_START',message:'No Message'});return Promise.resolve(true);};
-    return sdk;
-  }
-  try{
-    Object.defineProperty(window,'gdsdk',{configurable:true,enumerable:true,
-      get:function(){return real;},
-      set:function(v){real=noAds(v);}});
-  }catch(e){}
+  var open=XMLHttpRequest.prototype.open,send=XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open=function(m,u){this.__jgUrl=u;return open.apply(this,arguments);};
+  XMLHttpRequest.prototype.send=function(){
+    var x=this;
+    if(gameRunning&&!finished){started++;
+      x.addEventListener('loadend',function(){
+        loaded++;
+        if(x.status>=400||x.status===0){if(!firstError)firstError='Could not load '+(x.__jgUrl||'a file')+' (status '+x.status+')';}
+        assetProgress();
+      });
+    }
+    return send.apply(this,arguments);
+  };
 })();
-// Wait at most this long for a CDN to answer before trying the other address.
-function withTimeout(ms,run,onTimeout){var done=false,t=setTimeout(function(){if(!done){done=true;onTimeout();}},ms);run(function(){if(!done){done=true;clearTimeout(t);return true;}return false;});}
+function assetProgress(){
+  if(finished)return;
+  setPct(90+9*(loaded/Math.max(started,1)));
+  step('Loading pictures and sounds',loaded+' / '+started+' files');
+  clearTimeout(quietTimer);
+  // all files that were asked for are in, and nothing new for a moment: the game is ready
+  if(loaded>=started&&started>0)quietTimer=setTimeout(function(){if(document.querySelector('canvas'))finish();},1200);
+}
+// Safety net: once the game has drawn its canvas and gone quiet, don't keep covering it.
+setInterval(function(){if(gameRunning&&!finished&&document.querySelector('canvas')&&loaded>=started&&Date.now()-lastProgress>4000)finish();},1000);
+
+// ---------- download the game code (5% -> 85%) ----------
+function readWithProgress(res,onChunk){
+  if(!res.body||!res.body.getReader||!window.TextDecoder)return res.text();
+  var reader=res.body.getReader(),chunks=[],got=0;
+  return (function pump(){
+    return reader.read().then(function(r){
+      if(r.done){var all=new Uint8Array(got),o=0;chunks.forEach(function(c){all.set(c,o);o+=c.length;});return new TextDecoder().decode(all);}
+      chunks.push(r.value);got+=r.value.length;onChunk(got);return pump();
+    });
+  })();
+}
+function mb(b){return (b/1048576).toFixed(1);}
 function startGame(){
   var url=host+"pou.min.js?v="+encodeURIComponent(window.version||"tc-90");
   window.gameName=host+"pou.min.js";
-  // If the CDN hasn't even started answering after 15s (a filter holding the request),
-  // give up on it and try the other address instead of waiting forever.
-  var ctrl=window.AbortController?new AbortController():null;
-  var wait=setTimeout(function(){if(ctrl)ctrl.abort();},15000);
-  fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){clearTimeout(wait);if(!r.ok)throw new Error(r.status);return r.text();}).then(function(code){
+  step('Downloading game','from '+hostOf(host));setPct(6);
+  // If the server stops sending for 15s (a filter holding the request), try the other address.
+  var ctrl=window.AbortController?new AbortController():null,watch;
+  var poke=function(){clearTimeout(watch);watch=setTimeout(function(){if(ctrl)ctrl.abort();},15000);};
+  poke();
+  fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+    poke();if(!r.ok)throw new Error('HTTP '+r.status+' from '+hostOf(url));
+    return readWithProgress(r,function(got){
+      poke();setPct(6+79*Math.min(got/GAME_SIZE,1));
+      detail(mb(Math.min(got,GAME_SIZE))+' / '+mb(GAME_SIZE)+' MB from '+hostOf(host));
+    });
+  }).then(function(code){
+    clearTimeout(watch);
+    setPct(86);step('Starting game','');
     var s=document.createElement('script');
     s.src=URL.createObjectURL(new Blob([patch(code)],{type:'text/javascript'}));
-    s.onload=ok;s.onerror=showError;document.body.appendChild(s);
-  }).catch(function(){
-    if(host===CDN){useAlt();return startGame();} // try the other jsDelivr address
-    loadScript(url,ok,showError);
+    s.onload=function(){gameRunning=true;setPct(90);step('Loading pictures and sounds','');};
+    s.onerror=function(){fail('The game code downloaded but would not run.');};
+    gameRunning=true; // count the files the game asks for as soon as it starts
+    document.body.appendChild(s);
+  }).catch(function(err){
+    clearTimeout(watch);
+    var why=(err&&err.name==='AbortError')?hostOf(host)+' stopped responding':String(err&&err.message||err);
+    if(host===CDN){detail(why+', trying backup server');useAlt();return startGame();}
+    detail(why+', trying one last way');
+    loadScript(url,function(){gameRunning=true;setPct(90);},function(){fail('Could not download the game from '+hostOf(CDN)+' or '+hostOf(ALT)+'. Your wifi may be blocking jsDelivr.');});
   });
 }
 // Some networks block cdn.jsdelivr.net but not fastly.jsdelivr.net: switch everything over,
 // including the <base> the game loads its pictures and sounds from.
 function useAlt(){host=ALT;var b=document.querySelector('base');if(b)b.href=ALT;}
-// version.js is tiny, so if a CDN takes over 8s for it, move on (a hung request never errors).
+
+// ---------- 1st step: version.js (0% -> 5%) ----------
+// It's tiny, so if a server takes over 8s for it, move on (a held request never errors).
 function loadVersion(base,next){
-  withTimeout(8000,function(first){
-    loadScript(base+"version.js?v="+Date.now(),function(){if(first())startGame();},function(){if(first())next();});
-  },next);
+  step('Connecting','to '+hostOf(base));
+  var done=false,t=setTimeout(function(){if(!done){done=true;next();}},8000);
+  loadScript(base+"version.js?v="+Date.now(),function(){if(!done){done=true;clearTimeout(t);setPct(5);startGame();}},function(){if(!done){done=true;clearTimeout(t);next();}});
 }
+setPct(1);
 loadVersion(CDN,function(){
   useAlt();
   loadVersion(ALT,function(){window.version=window.version||"tc-90";startGame();});
