@@ -13,8 +13,11 @@
 <base href="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/">
 <link rel="icon" type="image/png" href="../icons/icon_40x40.png">
 <link rel="apple-touch-icon" type="image/png" href="../icons/icon_40x40.png">
-<link rel="stylesheet" href="assets/css/app.css">
+<!-- Johnny Games: the game's small stylesheet (assets/css/app.css) is copied in here so a
+     slow or filtered CDN can't block the whole page from drawing. -->
 <style>
+body,html{padding:0;margin:0;overflow:hidden;background-color:#000;-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-touch-callout:none;-webkit-text-size-adjust:none;-webkit-user-select:none}
+#orientation{margin:0 auto;position:fixed;top:0;left:0;width:100%;height:100%;background-image:url(rotate.png);background-repeat:no-repeat;background-position:center;background-color:#000;background-size:25%;z-index:999;display:none}
 html,body{width:100%;height:100%;height:100dvh;margin:0;padding:0;overflow:hidden!important;background:#000;overscroll-behavior:none}
 body{position:fixed;inset:0;touch-action:pan-x pan-y}
 #content{position:absolute;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;touch-action:manipulation}
@@ -75,10 +78,40 @@ function patch(code){
     'custom:{families:n.Fonts.list,urls:e},timeout:15000,active:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())},inactive:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())}}');
 }
 function ok(){clearTimeout(timeout);failed=false;error.classList.remove('show');}
+// Johnny Games fix: the game's ad shim waits for an ad script from www.ubg235.com
+// before it starts. When a wifi filter makes that request hang (instead of failing),
+// Pou sits on its loading screen forever. We swap in ad calls that never go online
+// and just let the game carry on straight away.
+(function(){
+  var real;
+  function noAds(sdk){
+    if(!sdk||typeof sdk!=='object'||sdk.__jgNoAds)return sdk;
+    sdk.__jgNoAds=1;
+    var ev=function(o){try{window.GD_OPTIONS&&window.GD_OPTIONS.onEvent&&window.GD_OPTIONS.onEvent(o)}catch(e){}};
+    sdk.showAd=function(type){
+      if(type==='rewarded')ev({name:'SDK_REWARDED_WATCH_COMPLETE',message:'Rewarded',status:'success'});
+      ev({name:'SDK_GAME_START',message:'No Message'});
+      return Promise.resolve(true);
+    };
+    sdk.showBanner=function(){ev({name:'SDK_GAME_START',message:'No Message'});return Promise.resolve(true);};
+    return sdk;
+  }
+  try{
+    Object.defineProperty(window,'gdsdk',{configurable:true,enumerable:true,
+      get:function(){return real;},
+      set:function(v){real=noAds(v);}});
+  }catch(e){}
+})();
+// Wait at most this long for a CDN to answer before trying the other address.
+function withTimeout(ms,run,onTimeout){var done=false,t=setTimeout(function(){if(!done){done=true;onTimeout();}},ms);run(function(){if(!done){done=true;clearTimeout(t);return true;}return false;});}
 function startGame(){
   var url=host+"pou.min.js?v="+encodeURIComponent(window.version||"tc-90");
   window.gameName=host+"pou.min.js";
-  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(code){
+  // If the CDN hasn't even started answering after 15s (a filter holding the request),
+  // give up on it and try the other address instead of waiting forever.
+  var ctrl=window.AbortController?new AbortController():null;
+  var wait=setTimeout(function(){if(ctrl)ctrl.abort();},15000);
+  fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){clearTimeout(wait);if(!r.ok)throw new Error(r.status);return r.text();}).then(function(code){
     var s=document.createElement('script');
     s.src=URL.createObjectURL(new Blob([patch(code)],{type:'text/javascript'}));
     s.onload=ok;s.onerror=showError;document.body.appendChild(s);
@@ -90,9 +123,15 @@ function startGame(){
 // Some networks block cdn.jsdelivr.net but not fastly.jsdelivr.net: switch everything over,
 // including the <base> the game loads its pictures and sounds from.
 function useAlt(){host=ALT;var b=document.querySelector('base');if(b)b.href=ALT;}
-loadScript(CDN+"version.js?v="+Date.now(),startGame,function(){
+// version.js is tiny, so if a CDN takes over 8s for it, move on (a hung request never errors).
+function loadVersion(base,next){
+  withTimeout(8000,function(first){
+    loadScript(base+"version.js?v="+Date.now(),function(){if(first())startGame();},function(){if(first())next();});
+  },next);
+}
+loadVersion(CDN,function(){
   useAlt();
-  loadScript(ALT+"version.js?v="+Date.now(),startGame,function(){window.version="tc-90";startGame();});
+  loadVersion(ALT,function(){window.version=window.version||"tc-90";startGame();});
 });
 })();
 </script>
