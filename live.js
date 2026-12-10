@@ -106,6 +106,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     })(t0);
   }
 
+  window.JGL = { toast: toast, confetti: confetti };
   // ---------- coins + achievements ----------
   var ACH = [
     ['first', '🎮', 'First Launch', 'Play your first game'],
