@@ -119,6 +119,14 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
 .face{width:34px;height:34px;border-radius:10px;background:#ffffff14;display:block;overflow:hidden}
 .face img{width:100%;height:100%;display:block}
 .fr{color:#7dffb2;font-size:11px;margin-left:4px}
+.code{display:flex;gap:6px;align-items:center}
+#oCode{width:96px;height:38px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font:inherit;font-weight:900;font-size:19px;text-align:center;letter-spacing:.18em;text-transform:uppercase;-webkit-user-select:text;user-select:text;touch-action:manipulation}
+#oCode::placeholder{color:#ffffff40}
+.code button{height:38px;border-radius:10px;border:1px solid #ffffff2a;background:#ffffff14;font-weight:800;padding:0 12px}
+#wait{position:absolute;top:calc(52px + var(--st));left:50%;transform:translateX(-50%);background:#0d0b1fd8;border:1px solid #ffffff22;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:800;text-align:center;display:none;white-space:nowrap}
+.touch #wait{top:calc(84px + var(--st))}
+#wait.on{display:block}
+.net-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#43e97b;margin-right:5px;vertical-align:middle}
 @media (max-height:450px){.who .pic{max-width:120px}h1{font-size:28px}.tag{margin-bottom:6px}.card{padding:12px 16px}.row{margin-top:6px}.big{height:50px}}
 #dead{position:fixed;inset:0;z-index:8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,#4a001466,#000a);pointer-events:none}
 #dead.open{display:flex}
@@ -138,7 +146,8 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
   <div id="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
   <div id="hm"></div>
   <button id="menuB" aria-label="Pause">II</button>
-  <div id="top"><span class="pill me" id="sMe">You 0</span><span class="pill" id="sTime">6:00</span><span class="pill lead" id="sLead">Top 0</span></div>
+  <div id="top"><span class="pill me" id="sMe">You 0</span><span class="pill" id="sTime">6:00</span><span class="pill lead" id="sLead">Top 0</span><span class="pill" id="sRoom" style="display:none"></span></div>
+  <div id="wait"></div>
   <div id="feed"></div>
   <div id="msg"></div>
   <div id="rot">📱↻ Turn sideways for the best view</div>
@@ -166,8 +175,11 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
     <div>
       <button class="big" id="play">▶ PLAY</button>
       <div class="btns" id="pauseBtns" style="display:none"><button class="pri" id="resume">Resume</button><button id="quit">Quit match</button></div>
-      <div class="row">Bots<div class="seg" id="oBots"></div></div>
-      <div class="row">Difficulty<div class="seg" id="oDiff"></div></div>
+      <div class="row">Mode<div class="seg" id="oMode"></div></div>
+      <div class="row" id="botRow">Bots<div class="seg" id="oBots"></div></div>
+      <div class="row" id="diffRow">Difficulty<div class="seg" id="oDiff"></div></div>
+      <div class="row" id="roomRow">Room<div class="seg" id="oRoom"></div></div>
+      <div class="row" id="codeRow">Room code<span class="code"><input id="oCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD"><button id="newCode">New</button></span></div>
       <div class="row">Look speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
       <div class="row" id="afRow">Auto-fire on target<button class="sw" id="oAuto" aria-label="Auto-fire"></button></div>
       <div class="stats" id="mStats"></div>
@@ -198,7 +210,7 @@ const LS = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-const settings = Object.assign({ sens: 1, autofire: TOUCH, bots: 5, diff: 1 }, LS.get('jg_shooter_set', {}));
+const settings = Object.assign({ sens: 1, autofire: TOUCH, bots: 5, diff: 1, mode: 'bots', room: 'pub', code: '' }, LS.get('jg_shooter_set', {}));
 const saveSettings = () => LS.set('jg_shooter_set', settings);
 const ST = Object.assign({ kills: 0, deaths: 0, heads: 0, wins: 0, matches: 0, best: 0 }, LS.get('jg_shooter_v1', {}));
 const saveStats = () => LS.set('jg_shooter_v1', ST);
@@ -722,11 +734,19 @@ function fire(a, dir) {
   a.ammo[a.w]--; a.fireCD = 1 / (a.isPlayer ? W.rate : W.rate * DIFF[settings.diff].rate);
   const o = eye(a), mz = muzzleOf(a), spread = spreadFor(a, W);
   const oA = [o.x, o.y, o.z]; let anyHit = false, killed = false, headHit = false;
+  const net = G.online && a.isPlayer, hits = net ? new Map() : null, ends = [];
   for (let p = 0; p < W.pellets; p++) {
     const d = jitter(dir, spread), r = castShot(oA, [d.x, d.y, d.z], W.range, a);
     const end = o.clone().addScaledVector(d, r.t);
-    if (p < 4 || W.pellets === 1) tracer(mz, end, W.color);
-    if (r.actor) {
+    if (p < 4 || W.pellets === 1) { tracer(mz, end, W.color); if (net) ends.push([end.x, end.y, end.z]); }
+    if (r.actor && net) {
+      // online: the server decides the damage, we only report what we hit
+      if (r.actor.prot <= 0) {
+        const key = r.actor.netId + (r.head ? 'h' : 'b'), h = hits.get(key) || { id: r.actor.netId, head: r.head, n: 0 };
+        h.n++; hits.set(key, h); anyHit = true; headHit = headHit || r.head;
+      }
+      puff(end, r.head ? '#ff4d6d' : '#ff9a9a', 0.35);
+    } else if (r.actor) {
       let dmg = W.dmg * (r.head ? W.head : 1);
       if (W.falloff) dmg *= clamp(1.25 - r.t / 22, 0.25, 1);
       if (!a.isPlayer && r.actor.isPlayer) dmg *= DIFF[settings.diff].dmg;
@@ -743,6 +763,7 @@ function fire(a, dir) {
     VM.kick += W.recoil * 7; a.pitch = Math.min(1.45, a.pitch + W.recoil * (G.scoped ? 0.6 : 1)); a.yaw += (Math.random() - 0.5) * W.recoil * 0.4;
     if (anyHit) hitmark(headHit, killed);
     if (G.scoped && W.scope) setScope(false, true);
+    if (net) Net.send({ t: 'f', w: a.w, e: ends.map((e) => e.map((v) => Math.round(v * 100) / 100)), h: [...hits.values()] });
   }
   if (a.ammo[a.w] <= 0) startReload(a);
   return true;
@@ -769,7 +790,7 @@ function kill(t, by, head, dir) {
   }
   if (t.isPlayer) { ST.deaths++; saveStats(); showDead(by); setScope(false); }
   else breakApart(t, dir);
-  if (by && by.kills >= KILLS_TO_WIN) setTimeout(() => endMatch(), 600);
+  if (!G.online && by && by.kills >= KILLS_TO_WIN) setTimeout(() => endMatch(), 600);
 }
 function breakApart(a, dir) {
   if (!a.pieces) return; a.breakT = 2.4; if (a.clip) a.clip[0].constant = 1e6;
@@ -948,7 +969,7 @@ function hud(dt) {
   const p = G.player;
   if (Math.round(p.hp) !== lastHp) { lastHp = Math.round(p.hp); $('hpf').style.width = Math.max(0, p.hp) + '%'; $('hpf').classList.toggle('low', p.hp < 35); $('hpt').textContent = Math.max(0, lastHp); if (p.hp >= 30 && p.alive) $('vig').style.opacity = 0; }
   hudAmmo();
-  const left = Math.max(0, MATCH_LEN - G.time), lead = G.actors.reduce((m, a) => a.kills > m.kills ? a : m, G.actors[0]);
+  const left = Math.max(0, G.online ? G.netLeft : MATCH_LEN - G.time), lead = G.actors.reduce((m, a) => a.kills > m.kills ? a : m, G.actors[0]);
   const sc = p.kills + '|' + Math.ceil(left) + '|' + lead.kills + lead.name;
   if (sc !== lastScore) {
     lastScore = sc; $('sMe').textContent = '🎯 ' + p.kills + ' / ' + KILLS_TO_WIN;
@@ -1003,6 +1024,7 @@ async function setupMatch() {
   me.w = 0; VM.setGun(0); hudAmmo(true); lastHp = -1; lastScore = '';
 }
 async function startMatch() {
+  if (settings.mode === 'online') return startOnline();
   SFX.init();
   closeAll();
   G.state = 'starting';
@@ -1017,7 +1039,9 @@ function pause(on) {
   G.paused = on;
   if (on) {
     IN.fireN = 0; IN.mouseFire = false; IN.jx = IN.jy = 0; PT.clear();
-    $('play').style.display = 'none'; $('pauseBtns').style.display = 'flex'; $('mTag').textContent = 'Paused';
+    $('play').style.display = 'none'; $('pauseBtns').style.display = 'flex';
+    $('mTag').textContent = G.online ? (Net.code ? 'Online · room code ' + Net.code + ' · the match keeps going' : 'Online · the match keeps going') : 'Paused';
+    $('quit').textContent = G.online ? 'Leave match' : 'Quit match';
     $('menu').classList.add('open'); if (document.pointerLockElement) document.exitPointerLock();
   } else {
     $('menu').classList.remove('open');
@@ -1026,9 +1050,10 @@ function pause(on) {
 }
 function closeAll() { ['menu', 'end', 'board'].forEach((id) => $(id).classList.remove('open')); $('dead').classList.remove('open'); }
 function toMenu() {
+  if (G.online) leaveOnline();
   closeAll(); G.state = 'menu'; G.paused = false; document.documentElement.classList.remove('playing', 'scoped');
   for (const a of G.actors) if (!a.isPlayer) a.root.visible = false;
-  $('play').style.display = ''; $('pauseBtns').style.display = 'none'; $('mTag').textContent = 'Free-for-all arena · your avatar vs the bots';
+  $('play').style.display = ''; $('pauseBtns').style.display = 'none';
   renderMenu(); $('menu').classList.add('open');
   if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -1036,13 +1061,226 @@ function endMatch() {
   if (G.state !== 'play' || G.ending) return; G.ending = true;
   const rows = [...G.actors].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), p = G.player;
   const won = rows[0] === p && p.kills > 0 && (rows.length < 2 || rows[1].kills < p.kills);
+  showEnd(rows, won);
+}
+function showEnd(rows, won) {
+  const p = G.player;
   if (won) ST.wins++; ST.best = Math.max(ST.best, p.kills); saveStats();
   G.state = 'end'; document.documentElement.classList.remove('playing', 'scoped'); $('dead').classList.remove('open'); $('board').classList.remove('open');
   if (document.pointerLockElement) document.exitPointerLock();
   $('eTitle').textContent = won ? '🏆 Victory!' : rows[0] === p ? 'Draw!' : rows[0].name + ' wins';
   $('eSub').textContent = 'You got ' + p.kills + ' elimination' + (p.kills === 1 ? '' : 's') + ' and ' + p.heads + ' headshot' + (p.heads === 1 ? '' : 's') + (SITE ? ' · milestones earn Johnny Bucks' : '');
+  $('again').disabled = !!G.online; if (!G.online) $('again').textContent = 'Play again';
   $('eTab').innerHTML = boardHTML(); fillFaces($('eTab')); $('end').classList.add('open');
   if (won) SFX.kill();
+}
+
+// ======================= online =======================
+// One Cloudflare Durable Object per room (workers/johnny-shooter/worker.js). Each player moves themselves and
+// reports their own hits; the room keeps health, kills, respawns and the clock, and checks every shot.
+const NET_URL = new URLSearchParams(location.search).get('srv') || 'wss://johnny-shooter.johnnygames.workers.dev';
+const PUBLIC_ROOMS = ['pub1', 'pub2', 'pub3', 'pub4', 'pub5', 'pub6'];
+function newCode() { const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let c = ''; for (let i = 0; i < 4; i++) c += L[Math.floor(Math.random() * L.length)]; return c; }
+function netName() {
+  const a = LS.get('jg_account', null);
+  if (a && a.u) return String(a.u).slice(0, 18);
+  let g = LS.get('jg_shooter_guest', null);
+  if (!g) { g = 'Guest ' + (1000 + Math.floor(Math.random() * 9000)); LS.set('jg_shooter_guest', g); }
+  return g;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'); }
+function feedText(t) {
+  const d = document.createElement('div'); d.textContent = t;
+  const f = $('feed'); f.prepend(d); while (f.children.length > 5) f.lastChild.remove();
+  setTimeout(() => d.remove(), 4000);
+}
+const Net = {
+  ws: null, id: 0, room: '', code: '', byId: new Map(), sendT: 0, nextT: 0, roomT: 0,
+  connect(room) {
+    return new Promise((res) => {
+      let done = false, ws;
+      const fin = (v) => { if (done) return; done = true; clearTimeout(to); res(v); };
+      try { ws = new WebSocket(NET_URL + '/room/' + room); } catch (e) { res('error'); return; }
+      const to = setTimeout(() => { fin('error'); try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name: netName(), wear: G.player.wear }));
+      ws.onmessage = (e) => {
+        let m; try { m = JSON.parse(e.data); } catch (er) { return; }
+        if (m.t === 'full') { fin('full'); return; }
+        if (m.t === 'welcome' && !done) { this.ws = ws; this.room = room; this.welcome(m); fin('ok'); return; }
+        if (this.ws === ws) this.on(m);
+      };
+      ws.onclose = () => { if (!done) { fin('error'); return; } if (this.ws === ws) { this.ws = null; this.lost(); } };
+      ws.onerror = () => {};
+    });
+  },
+  send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
+  close() { const ws = this.ws; this.ws = null; if (ws) try { ws.close(); } catch (e) {} },
+  welcome(m) {
+    this.id = m.id; G.player.netId = m.id; G.player.name = m.name;
+    this.byId.clear(); this.byId.set(m.id, G.player);
+    G.netLeft = m.left / 1000;
+    for (const p of m.players) if (p.id !== m.id) this.add(p);
+    if (m.over) { G.netWaitRound = true; }
+  },
+  add(p) {
+    const a = makeActor({ name: p.name, wear: clean(p.wear || {}) });
+    a.remote = true; a.netId = p.id; a.buf = []; a.kills = p.kills || 0; a.deaths = p.deaths || 0; a.heads = p.heads || 0; a.w = p.w || 0;
+    a.alive = !!p.alive; a.hp = p.hp; if (p.pos) a.pos.set(p.pos[0], p.pos[1], p.pos[2]); a.yaw = (p.yaw || 0) + Math.PI;
+    this.byId.set(p.id, a);
+    prepareActor(a).then(() => {
+      if (this.byId.get(p.id) !== a) { scene.remove(a.root); return; }
+      setBotGun(a);
+      if (a.alive) remoteSpawn(a, [a.pos.x, a.pos.y, a.pos.z], 0);
+      G.actors.push(a); this.roomT = 0;
+    });
+  },
+  on(m) {
+    const A = (id) => this.byId.get(id);
+    if (m.t === 'snap') {
+      G.netLeft = m.left / 1000; const now = performance.now();
+      for (const r of m.ps) {
+        if (r[0] === this.id) continue; const a = A(r[0]); if (!a) continue;
+        a.buf.push({ t: now, x: r[1], y: r[2], z: r[3], yaw: r[4] + Math.PI, pitch: r[5], w: r[6], vx: r[8], vz: r[9] });
+        if (a.buf.length > 20) a.buf.shift();
+      }
+    } else if (m.t === 'shot') {
+      const a = A(m.id); if (a && a.model && G.actors.includes(a)) remoteShot(a, m.w, m.e);
+    } else if (m.t === 'hit') {
+      const t = A(m.to), by = A(m.by); if (!t) return;
+      t.hp = m.hp;
+      if (t === G.player) { SFX.hurt(); hurtFx(by && by !== t ? by : null, m.dmg); }
+    } else if (m.t === 'kill') {
+      const t = A(m.to), by = A(m.by); if (!t) return;
+      let dir = null;
+      if (by && by !== t) { dir = new THREE.Vector3(t.pos.x - by.pos.x, 0, t.pos.z - by.pos.z); if (dir.lengthSq() > 1e-6) dir.normalize(); else dir = null; }
+      if (by === G.player) hitmark(m.head, true);
+      kill(t, by, m.head, dir);
+      if (by) by.kills = m.k;
+    } else if (m.t === 'spawn') {
+      const a = A(m.id); if (!a) return;
+      if (a === G.player) {
+        const p = G.player; p.pos.set(m.p[0], m.p[1], m.p[2]); p.vel.set(0, 0, 0); p.hp = 100; p.alive = true; p.prot = 1.6; p.reloadT = 0; p.fireCD = 0.3;
+        p.ammo = WEAPONS.map((w) => w.mag); p.yaw = Math.atan2(m.p[0], m.p[2]); p.pitch = 0; setScope(false);
+        $('dead').classList.remove('open'); VM.setGun(p.w); lastHp = -1;
+      } else remoteSpawn(a, m.p, 1.6);
+    } else if (m.t === 'join') {
+      if (!A(m.p.id)) { this.add(m.p); feedText('👋 ' + m.p.name + ' joined'); }
+    } else if (m.t === 'leave') {
+      const a = A(m.id); if (!a) return;
+      this.byId.delete(m.id); scene.remove(a.root); G.actors = G.actors.filter((o) => o !== a); faceCache.delete(a);
+      feedText('🚪 ' + a.name + ' left'); this.roomT = 0;
+    } else if (m.t === 'end') {
+      for (const r of m.board) { const a = A(r[0]); if (a) { a.kills = r[1]; a.deaths = r[2]; a.heads = r[3]; } }
+      const top = m.board[0], me = this.id;
+      const won = !!top && top[0] === me && top[1] > 0 && (!m.board[1] || m.board[1][1] < top[1]);
+      this.nextT = m.next / 1000; G.netWaitRound = false;
+      if (G.state !== 'play') { G.netWaitRound = true; return; }
+      G.ending = true;
+      const rows = m.board.map((r) => A(r[0])).filter((a) => a && (a === G.player || G.actors.includes(a)));
+      showEnd(rows.length ? rows : [G.player], won);
+    } else if (m.t === 'start') {
+      G.netLeft = m.left / 1000; G.netWaitRound = false;
+      for (const a of G.actors) { a.kills = a.deaths = a.heads = 0; }
+      if (G.state === 'end') {
+        closeAll(); G.state = 'play'; G.ending = false; document.documentElement.classList.add('playing');
+        ST.matches++; saveStats(); flashMsg('New round! First to ' + KILLS_TO_WIN + ' 🔫');
+      }
+      lastScore = '';
+    }
+  },
+  frame(dt) {
+    G.netLeft = Math.max(0, (G.netLeft || 0) - dt);
+    if (G.state === 'end') {
+      this.nextT = Math.max(0, this.nextT - dt);
+      const t = 'Next round in ' + Math.ceil(this.nextT) + 's';
+      if ($('again').textContent !== t) $('again').textContent = t;
+    }
+    if (G.state !== 'play') return;
+    const p = G.player;
+    if ((this.sendT -= dt) <= 0 && p.alive) {
+      this.sendT = 0.066;
+      const r = (v) => Math.round(v * 100) / 100;
+      this.send({ t: 's', p: [r(p.pos.x), r(p.pos.y), r(p.pos.z)], v: [r(p.vel.x), r(p.vel.z)], y: r(p.yaw), pi: r(p.pitch), w: p.w });
+    }
+    if ((this.roomT -= dt) <= 0) {
+      this.roomT = 1;
+      const n = G.actors.length, alone = n < 2;
+      $('sRoom').innerHTML = '<span class="net-dot"></span>' + (this.code ? esc(this.code) + ' · ' : '') + n + '/8';
+      const w = $('wait');
+      w.classList.toggle('on', alone || !!G.netWaitRound);
+      w.textContent = G.netWaitRound ? 'Round over — the next one starts in a moment' : this.code ? 'Waiting for friends… room code ' + this.code : 'Waiting for other players to join…';
+    }
+  },
+  lost() {
+    if (!G.online) return;
+    toMenu();
+    $('mHint').textContent = '⚠️ Lost connection to the online server. Check your internet and press Play to rejoin.';
+  }
+};
+function remoteSpawn(a, p, prot) {
+  a.pos.set(p[0], p[1], p[2]); a.vel.set(0, 0, 0); a.hp = 100; a.alive = true; a.prot = prot; a.buf = [];
+  if (a.pieces) for (const pc of a.pieces) { pc.o.position.copy(pc.p); pc.o.quaternion.copy(pc.q); }
+  if (a.model) { a.model.position.set(0, 0, 0); a.model.rotation.set(0, a.yaw, 0); }
+  a.breakT = 0; a.root.visible = true; if (a.plate) a.plate.visible = true;
+}
+function netInterp(a) {
+  const b = a.buf; if (!b.length) return;
+  const rt = performance.now() - 110; // render a little in the past so movement is smooth
+  while (b.length > 2 && b[1].t <= rt) b.shift();
+  const s0 = b[0], s1 = b[1] || b[0];
+  const k = s1.t > s0.t ? clamp((rt - s0.t) / (s1.t - s0.t), 0, 1) : 1;
+  a.pos.set(s0.x + (s1.x - s0.x) * k, s0.y + (s1.y - s0.y) * k, s0.z + (s1.z - s0.z) * k);
+  const dy = ((s1.yaw - s0.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  a.yaw = s0.yaw + dy * k; a.aimPitch = s0.pitch + (s1.pitch - s0.pitch) * k;
+  a.vel.set(s1.vx, 0, s1.vz);
+  if (s1.w !== a.w && WEAPONS[s1.w]) { a.w = s1.w; setBotGun(a); }
+}
+function remoteShot(a, w, ends) {
+  if (WEAPONS[w] && w !== a.w) { a.w = w; setBotGun(a); }
+  const W = WEAPONS[a.w], mz = muzzleOf(a);
+  for (const e of ends || []) { const end = new THREE.Vector3(e[0], e[1], e[2]); tracer(mz, end, W.color); puff(end, W.id === 'sniper' ? '#9ef3ff' : '#ffd27a', 0.22); }
+  SFX.shot(W.sound, clamp(1 - G.player.pos.distanceTo(a.pos) / 55, 0, 0.6));
+  if (a.gun) { const fl = a.gun.userData.flash; fl.visible = true; fl.material.rotation = Math.random() * 6; a.flashT = 0.05; }
+}
+async function startOnline() {
+  SFX.init(); closeAll();
+  G.state = 'starting';
+  for (const a of G.actors) if (!a.isPlayer) scene.remove(a.root);
+  const me = G.player;
+  G.actors = [me]; G.online = true; G.netLeft = MATCH_LEN; G.netWaitRound = false;
+  me.kills = me.deaths = me.heads = 0; me.alive = false; me.hp = 100; me.respawnT = 0;
+  for (const pk of G.packs) pk.m.visible = false; // health packs are off online
+  $('feed').innerHTML = ''; G.time = 0; G.ending = false; G.paused = false;
+  me.w = 0; VM.setGun(0); hudAmmo(true); lastHp = -1; lastScore = '';
+  let rooms = PUBLIC_ROOMS;
+  Net.code = '';
+  if (settings.room === 'priv') {
+    if (settings.code.length !== 4) { settings.code = newCode(); saveSettings(); }
+    Net.code = settings.code; rooms = ['p-' + settings.code.toLowerCase()];
+  }
+  setLoad(Net.code ? 'Joining room ' + Net.code + '…' : 'Finding a match…'); $('load').style.display = 'grid';
+  let res = 'error';
+  for (const r of rooms) { res = await Net.connect(r); if (res !== 'full') break; }
+  $('load').style.display = 'none';
+  if (res !== 'ok') {
+    G.online = false; toMenu();
+    $('mHint').textContent = res === 'full' ? (Net.code ? '⚠️ Room ' + Net.code + ' is full (8 players). Try another code.' : '⚠️ All public arenas are full right now — try again in a minute.') : '⚠️ Could not reach the online server. Check your internet and try again.';
+    return;
+  }
+  $('sRoom').style.display = ''; Net.roomT = 0;
+  G.state = 'play'; document.documentElement.classList.add('playing');
+  ST.matches++; saveStats();
+  flashMsg('Online! First to ' + KILLS_TO_WIN + ' wins 🌐');
+  if (!me.alive) { $('dead').classList.add('open'); $('dName').textContent = G.netWaitRound ? 'Round ending…' : 'Joining…'; $('dFace').innerHTML = ''; me.respawnT = 0; }
+  if (!TOUCH) { try { const r = $('c').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+}
+function leaveOnline() {
+  Net.close(); G.online = false; Net.byId.clear(); Net.code = '';
+  for (const a of G.actors) if (!a.isPlayer) scene.remove(a.root);
+  G.actors = [G.player];
+  for (const pk of G.packs) { pk.t = 0; pk.m.visible = true; }
+  $('sRoom').style.display = 'none'; $('wait').classList.remove('on');
+  $('again').textContent = 'Play again'; $('again').disabled = false;
 }
 
 // ======================= update =======================
@@ -1217,12 +1455,14 @@ function update(dt) {
   for (const a of G.actors) {
     a.fireCD -= dt; a.prot -= dt;
     if (a.reloadT > 0) { a.reloadT -= dt; if (a.reloadT <= 0) { a.reloadT = 0; a.ammo[a.w] = WEAPONS[a.w].mag; } }
+    if (a.remote) { if (a.alive) netInterp(a); continue; }
     if (!a.isPlayer) botUpdate(a, dt);
     if (a.alive) physics(a, dt);
     if (!a.isPlayer) botAfterPhysics(a, dt);
-    if (!a.alive) { a.respawnT -= dt; if (a.respawnT <= 0) { spawn(a); if (a.isPlayer) { $('dead').classList.remove('open'); VM.setGun(a.w); } } }
+    if (!a.alive) { a.respawnT -= dt; if (a.respawnT <= 0 && !G.online) { spawn(a); if (a.isPlayer) { $('dead').classList.remove('open'); VM.setGun(a.w); } } }
   }
-  if (!p.alive) $('dT').textContent = 'Respawning in ' + Math.max(1, Math.ceil(p.respawnT));
+  if (!p.alive) $('dT').textContent = p.respawnT > 0 ? 'Respawning in ' + Math.max(1, Math.ceil(p.respawnT)) : 'Respawning…';
+  if (G.online) return;
   if (p.alive && p.pos.y < -5) kill(p, null, false);
   updatePacks(dt);
   if (G.time >= MATCH_LEN) endMatch();
@@ -1259,12 +1499,14 @@ function resize() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
-  if (G.state === 'play' && !G.paused) update(dt);
-  if (G.actors.length && (G.state === 'play' || G.state === 'end')) for (const a of G.actors) if (!a.isPlayer) animateBot(a, G.paused ? 0 : dt);
+  const live = !G.paused || G.online; // an online match keeps going while the menu is open
+  if (G.online) Net.frame(dt);
+  if (G.state === 'play' && live) update(dt);
+  if (G.actors.length && (G.state === 'play' || G.state === 'end')) for (const a of G.actors) if (!a.isPlayer) animateBot(a, live ? dt : 0);
   if (G.state === 'menu') updatePacks(0); // keep packs bobbing
   updateFX(dt);
   updateCamera(dt);
-  if (G.state === 'play' && !G.paused) { VM.update(dt, G.player); hud(dt); }
+  if (G.state === 'play' && live) { VM.update(dt, G.player); hud(dt); }
   renderer.clear(); renderer.render(scene, cam);
   const showVM = G.state === 'play' && G.player.alive && !(G.scoped && WEAPONS[G.player.w].scope);
   if (showVM) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
@@ -1279,6 +1521,15 @@ function seg(el, opts, cur, onPick) {
   el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; onPick(opts[+b.dataset.i][0]); };
 }
 function renderMenu() {
+  const on = settings.mode === 'online';
+  seg($('oMode'), [['bots', 'Vs Bots'], ['online', '🌐 Online']], settings.mode, (v) => { settings.mode = v; saveSettings(); renderMenu(); });
+  seg($('oRoom'), [['pub', 'Quick play'], ['priv', 'With friends']], settings.room, (v) => { settings.room = v; if (v === 'priv' && settings.code.length !== 4) settings.code = newCode(); saveSettings(); renderMenu(); });
+  $('botRow').style.display = $('diffRow').style.display = on ? 'none' : '';
+  $('roomRow').style.display = on ? '' : 'none';
+  $('codeRow').style.display = on && settings.room === 'priv' ? '' : 'none';
+  if (document.activeElement !== $('oCode')) $('oCode').value = settings.code;
+  $('play').textContent = on ? '▶ PLAY ONLINE' : '▶ PLAY';
+  if (!G.paused) $('mTag').textContent = on ? 'Online free-for-all · up to 8 players, real avatars' : 'Free-for-all arena · your avatar vs the bots';
   seg($('oBots'), [[3, '3'], [5, '5'], [7, '7']], settings.bots, (v) => { settings.bots = v; saveSettings(); renderMenu(); });
   seg($('oDiff'), DIFF.map((d, i) => [i, d.name]), settings.diff, (v) => { settings.diff = v; saveSettings(); renderMenu(); });
   $('oSens').value = settings.sens; $('oAuto').classList.toggle('on', !!settings.autofire);
@@ -1286,7 +1537,7 @@ function renderMenu() {
   $('mStats').innerHTML = '<span>🎯 ' + ST.kills + ' eliminations</span><span>🏆 ' + ST.wins + ' wins</span><span>💀 ' + ST.heads + ' headshots</span><span>⭐ Best ' + ST.best + '</span>';
   const fr = friendProfiles().length;
   $('mHint').innerHTML = (TOUCH ? 'Left thumb: move · Right thumb: drag to look · FIRE to shoot (you can drag on it to aim too) · ⇄ switch weapon.' : 'WASD move · Mouse aim · Click shoot · Right-click aim/scope · Space jump · R reload · 1-3 / Q / wheel switch · Tab scores.') +
-    (fr ? ' Your friends are in the arena as bots, wearing their real avatars.' : '') + (SITE ? ' Eliminations, headshots and wins earn Johnny Bucks milestones.' : '');
+    (on ? (settings.room === 'priv' ? ' Send your friends the room code and they join the same arena.' : ' Quick play drops you into a public arena with other players.') : fr ? ' Your friends are in the arena as bots, wearing their real avatars.' : '') + (SITE ? ' Eliminations, headshots and wins earn Johnny Bucks milestones.' : '');
 }
 function bindMenu() {
   $('play').addEventListener('click', startMatch);
@@ -1297,6 +1548,9 @@ function bindMenu() {
   $('bClose').addEventListener('click', () => openBoard(false));
   $('oSens').addEventListener('input', (e) => { settings.sens = +e.target.value; saveSettings(); });
   $('oAuto').addEventListener('click', () => { settings.autofire = !settings.autofire; saveSettings(); renderMenu(); });
+  $('oCode').addEventListener('input', (e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); e.target.value = v; settings.code = v; saveSettings(); });
+  $('oCode').addEventListener('keydown', (e) => e.stopPropagation());
+  $('newCode').addEventListener('click', () => { settings.code = newCode(); saveSettings(); renderMenu(); });
 }
 
 // ======================= init =======================
@@ -1319,6 +1573,7 @@ async function init() {
   $('load').style.display = 'none';
   requestAnimationFrame(frame);
   window.__jgs = G; // handy for testing
+  G.dbg = { castShot, Net, eye, fire };
 }
 </script>
 </body>
