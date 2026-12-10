@@ -373,9 +373,9 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     });
     return map;
   }
+  function e(x) { return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tile(g, cls) {
     if (!g) return '<span class="jgx-tile jgx-empty ' + (cls || '') + '"></span>';
-    var e = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     return '<a class="jgx-tile ' + (cls || '') + '" href="' + e(g.href) + '"' + (g.target ? ' target="_blank" rel="noopener"' : '') + ' title="' + e(g.name) + '"><img src="' + e(g.img) + '" alt="' + e(g.name) + '" loading="lazy"><span>' + e(g.name) + '</span></a>';
   }
   var AVATAR = '<svg viewBox="0 0 120 160" class="jgx-av" aria-hidden="true"><rect x="38" y="6" width="44" height="40" rx="6" fill="#f5c542"/><rect x="38" y="6" width="44" height="12" rx="5" fill="#3b2a1a"/><circle cx="51" cy="27" r="3.2" fill="#222"/><circle cx="69" cy="27" r="3.2" fill="#222"/><path d="M50 35q10 8 20 0" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="34" y="48" width="52" height="50" rx="4" fill="#7c5cff"/><rect x="52" y="48" width="16" height="50" fill="#a18aff"/><rect x="14" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="88" y="50" width="18" height="46" rx="4" fill="#f5c542"/><rect x="36" y="100" width="23" height="52" rx="4" fill="#2b3a55"/><rect x="61" y="100" width="23" height="52" rx="4" fill="#2b3a55"/></svg>';
@@ -393,7 +393,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
         else if (x === 'games' || x === 'fav') { var t = doc.querySelector('.tab[data-t="' + (x === 'fav' ? 'fav' : 'all') + '"]'); if (t) t.click(); var g = doc.getElementById('allTitle'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (x === 'bucks') openModal('shop');
         else if (x === 'avatar') { if (window.JGAvatar) JGAvatar.open(); }
-        else if (x === 'friends') toast('👥', 'Friends are coming soon', 'Add friends and see what they\'re playing');
+        else if (x === 'friends') { if (window.JGFriends) JGFriends.open(b.dataset.u); }
         else if (x === 'more') { var a2 = doc.getElementById('allTitle'); if (a2) a2.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         else if (x === 'account') { if (window.JGAccount) JGAccount.open(); }
       });
@@ -410,15 +410,25 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       '<nav class="jgx-nav"><button data-x="home" class="on">Home</button><button data-x="avatar">Avatar</button><button data-x="games">Games</button><button data-x="friends">Friends</button><button data-x="bucks">Johnny Bucks</button></nav>' +
       '<div class="jgx-cols">' +
         '<div class="jgx-col jgx-me"><h3>' + uname.toUpperCase() + '</h3><button class="jgx-avbox" data-x="avatar">' + '<span class="jgx-avslot">' + (window.JGAvatar ? JGAvatar.draw({ cls: 'jgx-av' }) : AVATAR) + '</span>' + '<span class="jgx-cta">' + (acc ? 'Edit avatar' : 'Edit avatar · sign up to keep it forever') + '</span></button>' +
-          '<h3>Friend activity</h3><p class="jgx-none">Your friends are not online</p></div>' +
+          '<h3>Friend activity</h3>' + friendActivity() + '</div>' +
         '<div class="jgx-col jgx-recent"><h3>Recently played</h3><div class="jgx-rgrid">' + tile(info[recent[0]], 'big') + tile(info[recent[1]]) + tile(info[recent[2]]) + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
         '<div class="jgx-col jgx-feat"><h3>Featured</h3><div class="jgx-fgrid">' + featured.map(function (n) { return tile(info[n]); }).join('') + '</div><button class="jgx-more" data-x="more" aria-label="See all games">• • •</button></div>' +
       '</div>';
     if (window.JGAvatar) JGAvatar.mount(el.querySelector('.jgx-avslot'));
   }
+  function friendActivity() {
+    var F = window.JGFriends;
+    if (!F || !F.signedIn()) return '<p class="jgx-none">Sign up to add friends</p>';
+    var on = F.online().slice(0, 4);
+    if (!on.length) return '<p class="jgx-none">Your friends are not online</p>';
+    return on.map(function (f) {
+      return '<button class="jgx-friend" data-x="friends" data-u="' + e(f.username) + '">' + F.head(f) + '<span><b>' + e(f.username) + '</b><small class="on">' + (f.playing ? 'Playing ' + e(f.playing) : 'Online') + '</small></span></button>';
+    }).join('');
+  }
   var gridObs = null;
   function watchGrid() {
     if (window.JGAvatar && !watchGrid.av) { watchGrid.av = 1; JGAvatar.onChange(function () { if (root.classList.contains('jgt-rbxx')) xboxHome(true); }); }
+    if (window.JGFriends && !watchGrid.fr) { watchGrid.fr = 1; JGFriends.onChange(function () { var fa = doc.querySelector('#jgx-home .jgx-me'); if (fa && root.classList.contains('jgt-rbxx')) { var hs = fa.querySelectorAll('h3'); while (hs[1] && hs[1].nextSibling) hs[1].nextSibling.remove(); hs[1].insertAdjacentHTML('afterend', friendActivity()); } }); }
     var g = doc.getElementById('grid'); if (!g || gridObs) return;
     gridObs = new MutationObserver(function () { if (root.classList.contains('jgt-rbxx') && !doc.getElementById('jgx-home')) xboxHome(true); });
     gridObs.observe(g, { childList: true });

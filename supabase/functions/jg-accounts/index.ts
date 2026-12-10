@@ -71,6 +71,48 @@ async function accountFromToken(req: Request) {
   return { id: data.account_id as string, th };
 }
 
+// ---------- friends + DMs ----------
+const ONLINE_MS = 2 * 60_000;
+const BAD = ["fuck","fck","fuk","shit","bitch","cunt","dick","pussy","asshole","bastard","slut","whore","nigger","nigga","faggot","fag","retard","porn","sex","nude","nudes","kys"];
+const badRe = new RegExp("\\b(" + BAD.join("|") + ")\\w*", "gi");
+// Like Roblox: swear words, links, emails and phone numbers are hidden with #.
+function filterText(t: string) {
+  return t
+    .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, (m) => "#".repeat(m.length))
+    .replace(/\b(https?:\/\/|www\.)\S+/gi, (m) => "#".repeat(m.length))
+    .replace(/\b[\w-]+\.(com|net|org|io|gg|xyz|me|co|uk|ie|app|dev|tv|ly)\b\S*/gi, (m) => "#".repeat(m.length))
+    .replace(/\d(?:[\s().-]{0,3}\d){6,}/g, (m) => "#".repeat(m.length))
+    .replace(badRe, (m) => "#".repeat(m.length));
+}
+async function userByName(name: unknown) {
+  const u = String(name || "").trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(u)) return null;
+  const { data } = await db.from("jg_accounts").select("id,username").eq("username", u).maybeSingle();
+  return data as { id: string; username: string } | null;
+}
+async function friendRow(a: string, b: string) {
+  const { data } = await db.from("jg_friends").select("requester,addressee,status")
+    .or(`and(requester.eq.${a},addressee.eq.${b}),and(requester.eq.${b},addressee.eq.${a})`).maybeSingle();
+  return data as { requester: string; addressee: string; status: string } | null;
+}
+async function blockedEither(a: string, b: string) {
+  const { data } = await db.from("jg_blocks").select("blocker")
+    .or(`and(blocker.eq.${a},blocked.eq.${b}),and(blocker.eq.${b},blocked.eq.${a})`).limit(1);
+  return !!(data && data.length);
+}
+function cleanAvatar(a: unknown) {
+  if (!a || typeof a !== "object" || Array.isArray(a)) return undefined;
+  const s = JSON.stringify(a);
+  return s.length <= 1500 ? a : undefined;
+}
+async function counts(me: string) {
+  const [r, u] = await Promise.all([
+    db.from("jg_friends").select("requester", { count: "exact", head: true }).eq("addressee", me).eq("status", "pending"),
+    db.from("jg_messages").select("id", { count: "exact", head: true }).eq("recipient", me).is("read_at", null),
+  ]);
+  return { requests: r.count || 0, unread: u.count || 0 };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
@@ -146,6 +188,117 @@ Deno.serve(async (req) => {
       if (error) throw error;
       await db.from("jg_sessions").delete().eq("account_id", me.id).neq("token_hash", me.th);
       return reply({ ok: true });
+    }
+    if (action === "presence") {
+      const upd: Record<string, unknown> = { last_seen: new Date().toISOString(), playing: typeof body.playing === "string" ? body.playing.slice(0, 60) || null : null };
+      const av = cleanAvatar(body.avatar); if (av) upd.avatar = av;
+      await db.from("jg_accounts").update(upd).eq("id", me.id);
+      return reply(await counts(me.id));
+    }
+    if (action === "friends") {
+      const { data: rows, error } = await db.from("jg_friends").select("requester,addressee,status,created_at")
+        .or(`requester.eq.${me.id},addressee.eq.${me.id}`).limit(500);
+      if (error) throw error;
+      const ids = [...new Set((rows || []).map((r) => (r.requester === me.id ? r.addressee : r.requester)))];
+      const people: Record<string, any> = {};
+      if (ids.length) {
+        const { data: accs } = await db.from("jg_accounts").select("id,username,avatar,last_seen,playing").in("id", ids);
+        (accs || []).forEach((a) => (people[a.id] = a));
+      }
+      const unread: Record<string, number> = {};
+      const { data: un } = await db.from("jg_messages").select("sender").eq("recipient", me.id).is("read_at", null).limit(2000);
+      (un || []).forEach((m) => (unread[m.sender] = (unread[m.sender] || 0) + 1));
+      const now = Date.now(), friends: any[] = [], incoming: any[] = [], outgoing: any[] = [];
+      for (const r of rows || []) {
+        const oid = r.requester === me.id ? r.addressee : r.requester, p = people[oid];
+        if (!p) continue;
+        const online = !!p.last_seen && now - new Date(p.last_seen).getTime() < ONLINE_MS;
+        const item = { username: p.username, avatar: p.avatar || null, online, playing: online ? p.playing || null : null, last_seen: p.last_seen, unread: unread[oid] || 0 };
+        if (r.status === "accepted") friends.push(item);
+        else (r.requester === me.id ? outgoing : incoming).push({ username: p.username, avatar: p.avatar || null });
+      }
+      friends.sort((a, b) => (b.unread - a.unread) || (Number(b.online) - Number(a.online)) || a.username.localeCompare(b.username));
+      return reply({ friends, incoming, outgoing });
+    }
+    if (action === "friend_add") {
+      if (limited("fa:" + me.id, 40)) return reply({ error: "Slow down a bit, then try again." }, 429);
+      const them = await userByName(body.username);
+      if (!them) return reply({ error: "No player with that username." }, 404);
+      if (them.id === me.id) return reply({ error: "That's you!" }, 400);
+      if (await blockedEither(me.id, them.id)) return reply({ error: "You can't add this player." }, 403);
+      const row = await friendRow(me.id, them.id);
+      if (row?.status === "accepted") return reply({ ok: true, status: "friends" });
+      if (row && row.requester === them.id) {
+        await db.from("jg_friends").update({ status: "accepted" }).eq("requester", them.id).eq("addressee", me.id);
+        return reply({ ok: true, status: "friends", username: them.username });
+      }
+      if (row) return reply({ ok: true, status: "sent", username: them.username });
+      const { count } = await db.from("jg_friends").select("requester", { count: "exact", head: true }).or(`requester.eq.${me.id},addressee.eq.${me.id}`);
+      if ((count || 0) >= 200) return reply({ error: "You've hit the 200 friend limit." }, 400);
+      const { error } = await db.from("jg_friends").insert({ requester: me.id, addressee: them.id });
+      if (error && error.code !== "23505") throw error;
+      return reply({ ok: true, status: "sent", username: them.username });
+    }
+    if (action === "friend_respond" || action === "friend_remove") {
+      const them = await userByName(body.username);
+      if (!them) return reply({ error: "No player with that username." }, 404);
+      const pair = `and(requester.eq.${me.id},addressee.eq.${them.id}),and(requester.eq.${them.id},addressee.eq.${me.id})`;
+      if (action === "friend_respond" && body.accept)
+        await db.from("jg_friends").update({ status: "accepted" }).eq("requester", them.id).eq("addressee", me.id);
+      else await db.from("jg_friends").delete().or(pair);
+      return reply({ ok: true });
+    }
+    if (action === "block") {
+      const them = await userByName(body.username);
+      if (!them || them.id === me.id) return reply({ error: "No player with that username." }, 404);
+      await db.from("jg_friends").delete().or(`and(requester.eq.${me.id},addressee.eq.${them.id}),and(requester.eq.${them.id},addressee.eq.${me.id})`);
+      await db.from("jg_blocks").upsert({ blocker: me.id, blocked: them.id });
+      return reply({ ok: true });
+    }
+    if (action === "report") {
+      if (limited("rp:" + me.id, 20)) return reply({ error: "Slow down a bit, then try again." }, 429);
+      const them = await userByName(body.username);
+      if (!them) return reply({ error: "No player with that username." }, 404);
+      let mid: number | null = Number(body.message_id) || null, mbody: string | null = null;
+      if (mid) {
+        const { data: m } = await db.from("jg_messages").select("id,body,sender,recipient").eq("id", mid).maybeSingle();
+        if (m && m.sender === them.id && m.recipient === me.id) mbody = m.body; else mid = null;
+      }
+      await db.from("jg_reports").insert({ reporter: me.id, target: them.id, message_id: mid, message_body: mbody, reason: String(body.reason || "").slice(0, 300) });
+      return reply({ ok: true });
+    }
+    if (action === "dm_send") {
+      const text = String(body.body || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      if (!text) return reply({ error: "Type a message first." }, 400);
+      if (limited("dm:" + me.id, 150)) return reply({ error: "You're sending messages too fast. Wait a minute." }, 429);
+      const them = await userByName(body.username);
+      if (!them) return reply({ error: "No player with that username." }, 404);
+      const row = await friendRow(me.id, them.id);
+      if (row?.status !== "accepted" || await blockedEither(me.id, them.id)) return reply({ error: "You can only message your friends." }, 403);
+      const { data, error } = await db.from("jg_messages").insert({ sender: me.id, recipient: them.id, body: filterText(text) }).select("id,body,created_at").single();
+      if (error) throw error;
+      return reply({ ok: true, message: { id: data.id, body: data.body, at: data.created_at, mine: true } });
+    }
+    if (action === "dm_thread") {
+      const them = await userByName(body.username);
+      if (!them) return reply({ error: "No player with that username." }, 404);
+      const row = await friendRow(me.id, them.id);
+      if (row?.status !== "accepted") return reply({ error: "You can only message your friends." }, 403);
+      let q = db.from("jg_messages").select("id,sender,body,created_at,read_at")
+        .or(`and(sender.eq.${me.id},recipient.eq.${them.id}),and(sender.eq.${them.id},recipient.eq.${me.id})`)
+        .order("id", { ascending: false }).limit(60);
+      const after = Number(body.after) || 0; if (after) q = q.gt("id", after);
+      const { data, error } = await q;
+      if (error) throw error;
+      const msgs = (data || []).reverse();
+      if (msgs.some((m) => m.sender === them.id && !m.read_at))
+        await db.from("jg_messages").update({ read_at: new Date().toISOString() }).eq("sender", them.id).eq("recipient", me.id).is("read_at", null);
+      const { data: p } = await db.from("jg_accounts").select("last_seen,playing").eq("id", them.id).single();
+      const online = !!p?.last_seen && Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS;
+      return reply({
+        messages: msgs.map((m) => ({ id: m.id, body: m.body, at: m.created_at, mine: m.sender === me.id, seen: m.sender === me.id && !!m.read_at })),
+        online, playing: online ? p?.playing || null : null,
+      });
     }
     return reply({ error: "Unknown action" }, 400);
   } catch (e) {

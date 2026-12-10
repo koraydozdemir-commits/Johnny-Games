@@ -238,6 +238,13 @@
       });
     });
   }
+  function cleanWear(w) {
+    w = w && typeof w === 'object' ? w : {};
+    var o = { skin: /^#[0-9a-f]{6}$/i.test(w.skin) ? w.skin : DEFAULT.skin, acc: [] };
+    ['face', 'hair', 'hat', 'shirt', 'pants'].forEach(function (k) { o[k] = BY[w[k]] && BY[w[k]][1] === k ? w[k] : DEFAULT[k]; });
+    (Array.isArray(w.acc) ? w.acc : []).slice(0, 6).forEach(function (id) { if (BY[id] && BY[id][1] === 'acc' && o.acc.indexOf(id) < 0) o.acc.push(id); });
+    return o;
+  }
   var listeners = [];
   function changed() { listeners.forEach(function (f) { try { f(); } catch (e) {} }); }
 
@@ -246,6 +253,11 @@
     open: open,
     mount: function (box) { mount(box); },
     headshot: function () { return snap(L() ? current() : DEFAULT, { head: true, size: 96, ry: 0.35 }); },
+    // other players' avatars come from the server, so only known items and plain colours are allowed
+    clean: cleanWear,
+    wear: function () { return cleanWear(L() ? current() : DEFAULT); },
+    headshotOf: function (w) { return snap(cleanWear(w), { head: true, size: 96, ry: 0.35 }); },
+    drawOf: function (w, opts) { return draw(cleanWear(w), opts); },
     onChange: function (f) { listeners.push(f); }
   };
 })();
