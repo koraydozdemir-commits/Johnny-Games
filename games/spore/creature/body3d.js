@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { getMembraneTexture, getPartMaterial } from "../gfx/materials.js";
 import { spineSamples, vivid } from "../gfx/body.js";
 import { creaturePart, partGeometry } from "./parts.js";
-import { limbGrounded, limbPaired, limbRole } from "./limbs.js";
+import { limbGrounded, limbOffMid, limbRole, limbSides } from "./limbs.js";
 import { EYE_SPECS, buildEye } from "./eyes.js";
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -26,42 +26,65 @@ function ghostOf(mat) {
   return ghostCopies.get(mat);
 }
 
+/** A vertebra's width (side to side, as a share of its girth) at spine fraction u, eased between vertebrae. */
+function widthAt(spine, u) {
+  const f = Math.min(spine.length - 1.0001, Math.max(0, u * (spine.length - 1)));
+  const i = Math.floor(f),
+    k = f - i,
+    e = k * k * (3 - 2 * k);
+  return (spine[i].w || 1) + ((spine[i + 1].w || 1) - (spine[i].w || 1)) * e;
+}
+/**
+ * Which way a spot on the body faces "forward" for eyes and mouths: along the spine where it runs
+ * forward, but straight ahead where it climbs (an upright torso still looks ahead, not at the sky).
+ */
+export function facingOf(tan) {
+  return new THREE.Vector3(1.5 + Math.max(0, tan.x) * tan.x, Math.max(0, tan.x) * tan.y, 0).normalize();
+}
+
 /** Sweep the spine as a round body. Also returns a surface lookup used to seat legs and parts. */
 function sweepBody(spine, rings, around) {
   const samples = spineSamples(
     spine.map((n) => ({ x: n.x, y: n.y, r: n.r })),
     rings,
-  ).map((s) => ({ p: new THREE.Vector3(s.p.x, s.p.y, 0), tan: new THREE.Vector3(s.tan.x, s.tan.y, 0).normalize(), r: s.r }));
+  ).map((s) => ({ p: new THREE.Vector3(s.p.x, s.p.y, 0), tan: new THREE.Vector3(s.tan.x, s.tan.y, 0).normalize(), r: s.r, w: widthAt(spine, s.u) }));
   const head = samples.at(-1),
     tail = samples.at(0);
   const caps = 6,
     profile = [];
   for (let i = caps; i > 0; i--) {
     const k = i / caps;
-    profile.push({ p: tail.p.clone().addScaledVector(tail.tan, -tail.r * 0.9 * k), tan: tail.tan, r: tail.r * Math.sqrt(1 - k * k) + 0.002 });
+    profile.push({ p: tail.p.clone().addScaledVector(tail.tan, -tail.r * 0.9 * k), tan: tail.tan, r: tail.r * Math.sqrt(1 - k * k) + 0.002, w: tail.w });
   }
   profile.push(...samples);
   for (let i = 1; i <= caps; i++) {
     const k = i / caps;
-    profile.push({ p: head.p.clone().addScaledVector(head.tan, head.r * 0.9 * k), tan: head.tan, r: head.r * Math.sqrt(1 - k * k) + 0.002 });
+    profile.push({ p: head.p.clone().addScaledVector(head.tan, head.r * 0.9 * k), tan: head.tan, r: head.r * Math.sqrt(1 - k * k) + 0.002, w: head.w });
   }
-  const minX = profile[0].p.x,
-    maxX = profile.at(-1).p.x,
-    maxR = Math.max(...profile.map((p) => p.r));
+  // The skin's pattern runs along the body by distance travelled, so an upright or curled body is
+  // patterned as evenly as a long flat one.
+  const along = [0];
+  for (let i = 1; i < profile.length; i++) along.push(along[i - 1] + profile[i].p.distanceTo(profile[i - 1].p));
+  const minX = 0,
+    maxX = Math.max(0.01, along.at(-1)),
+    maxR = Math.max(...profile.map((p) => p.r * Math.max(1, p.w)));
+  const xs = profile.map((p) => p.p.x),
+    ys = profile.map((p) => p.p.y + p.r * 0.9);
+  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), top: Math.max(...ys), bottom: Math.min(...profile.map((p) => p.p.y - p.r * 0.9)) };
   const pos = [],
     uv = [],
     belly = [],
     idx = [];
   const n = new THREE.Vector3(),
     v = new THREE.Vector3();
-  profile.forEach((s) => {
+  profile.forEach((s, i) => {
     n.set(-s.tan.y, s.tan.x, 0).normalize(); // "up" across the spine
     for (let j = 0; j <= around; j++) {
       const a = (j / around) * Math.PI * 2;
       v.copy(s.p).addScaledVector(n, Math.cos(a) * s.r * 0.9);
-      v.z += Math.sin(a) * s.r;
+      v.z += Math.sin(a) * s.r * s.w;
       pos.push(v.x, v.y, v.z);
-      uv.push((v.x - minX) / (maxX - minX), 0.5 + v.z / (2 * maxR));
+      uv.push(along[i] / maxX, 0.5 + v.z / (2 * maxR));
       // 0 on the back and flanks, rising to 1 on the underside.
       const c = Math.cos(a);
       belly.push(Math.min(1, Math.max(0, (-c - 0.05) / 0.6)) ** 1.3);
@@ -89,14 +112,31 @@ function sweepBody(spine, rings, around) {
       b = samples[i + 1];
     const p = a.p.clone().lerp(b.p, k),
       tan = a.tan.clone().lerp(b.tan, k).normalize(),
-      r = a.r + (b.r - a.r) * k;
+      r = a.r + (b.r - a.r) * k,
+      w = a.w + (b.w - a.w) * k;
     const up = new THREE.Vector3(-tan.y, tan.x, 0).normalize();
-    const normal = up.clone().multiplyScalar(Math.cos(angle)).add(new THREE.Vector3(0, 0, Math.sin(angle))).normalize();
+    // The normal of the (elliptical) cross-section, so parts stand straight out of a wide or narrow body.
+    const normal = up
+      .clone()
+      .multiplyScalar(Math.cos(angle) / 0.9)
+      .add(new THREE.Vector3(0, 0, Math.sin(angle) / w))
+      .normalize();
     const point = p.clone().addScaledVector(up, Math.cos(angle) * r * 0.9);
-    point.z += Math.sin(angle) * r;
-    return { point, normal, tan, r };
+    point.z += Math.sin(angle) * r * w;
+    return { point, normal, tan, r, w, centre: p, up };
   };
-  return { geometry, surface, head, tail, minX, maxX, maxR };
+  /** The nearest point on the spine's centre line to a body-local point: { t, centre, r, w, up }. */
+  const nearest = (q) => {
+    let best = 0,
+      bestD = Infinity;
+    samples.forEach((s, i) => {
+      const d = (s.p.x - q.x) ** 2 + (s.p.y - q.y) ** 2 + q.z * q.z;
+      if (d < bestD) ((bestD = d), (best = i));
+    });
+    const s = samples[best];
+    return { t: best / (samples.length - 1), centre: s.p, r: s.r, w: s.w, tan: s.tan, up: new THREE.Vector3(-s.tan.y, s.tan.x, 0).normalize(), dist: Math.sqrt(bestD) };
+  };
+  return { geometry, surface, nearest, head, tail, minX, maxX, maxR, bounds, samples };
 }
 
 /** Parts this far off the spine's top or belly line have a mirror twin (see format.js). */
@@ -212,7 +252,8 @@ export function endMesh(endId, colors, nodes, headingEnd, mirrored) {
   if (def?.slot === "hand") mesh.rotation.z = -Math.PI / 2;
   else mesh.rotation.z = -headingEnd; // a foot sole faces the ground when the limb is at rest
   const len = nodes.reduce((sum, n, i) => (i ? sum + Math.hypot(n.x - nodes[i - 1].x, n.y - nodes[i - 1].y) : 0), 0);
-  mesh.scale.setScalar(def?.slot === "hand" ? Math.min(1.5, Math.max(0.7, 0.75 + len * 0.25)) : Math.min(1.5, Math.max(0.8, nodes[0].r / 1.02 / 0.1)));
+  // Hands grow with the arm's length, and with a thick wrist (so a big claw needs a stout arm).
+  mesh.scale.setScalar(def?.slot === "hand" ? Math.min(2.2, Math.max(0.7, 0.75 + len * 0.25, Math.min(1.5, 0.75 + len * 0.25) * (nodes.at(-1).r / 0.08))) : Math.min(1.5, Math.max(0.8, nodes[0].r / 1.02 / 0.1)));
   if (!mirrored) return mesh;
   // The far side's end is a true mirror image.
   const holder = new THREE.Group();
@@ -242,7 +283,8 @@ export function buildCreatureBody(record, opts = {}) {
   const quality = opts.quality || "medium";
   const detail = quality === "low" ? [22, 10] : quality === "medium" ? [32, 14] : [44, 18];
   const sweep = sweepBody(record.spine, detail[0], detail[1]);
-  const length = sweep.maxX - sweep.minX;
+  const length = sweep.bounds.maxX - sweep.bounds.minX;
+  const skinLength = sweep.maxX - sweep.minX;
   const colors = record.colors;
   const texture = getMembraneTexture({
     base: vivid(colors.base),
@@ -250,7 +292,7 @@ export function buildCreatureBody(record, opts = {}) {
     accent: colors.accent,
     kind: record.pattern,
     strokes: [],
-    extent: { minX: sweep.minX, maxX: sweep.maxX, minY: -sweep.maxR, maxY: sweep.maxR, width: length, height: 2 * sweep.maxR },
+    extent: { minX: sweep.minX, maxX: sweep.maxX, minY: -sweep.maxR, maxY: sweep.maxR, width: skinLength, height: 2 * sweep.maxR },
     size: quality === "low" ? 256 : 512,
     seed: opts.seed || 3,
   });
@@ -282,10 +324,10 @@ export function buildCreatureBody(record, opts = {}) {
    * and performs, nothing at all sways like a tail.
    */
   const disposables = [sweep.geometry, skin];
-  const sides = (l) => (limbPaired(l) ? [1, -1] : [0]);
+  const sides = limbSides;
   const attachOf = (l, side) => {
-    if (l.t <= 0.03 && !limbPaired(l)) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), normal: sweep.tail.tan.clone().negate(), r: sweep.tail.r };
-    if (l.t >= 0.97 && !limbPaired(l)) return { point: sweep.head.p.clone().addScaledVector(sweep.head.tan, sweep.head.r * 0.75), normal: sweep.head.tan.clone(), r: sweep.head.r };
+    if (l.t <= 0.03 && !limbOffMid(l)) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), normal: sweep.tail.tan.clone().negate(), r: sweep.tail.r };
+    if (l.t >= 0.97 && !limbOffMid(l)) return { point: sweep.head.p.clone().addScaledVector(sweep.head.tan, sweep.head.r * 0.75), normal: sweep.head.tan.clone(), r: sweep.head.r };
     const s = sweep.surface(l.t, side * l.angle);
     return { point: s.point.addScaledVector(s.normal, -l.nodes[0].r * 0.4), normal: s.normal, r: s.r };
   };
@@ -296,10 +338,13 @@ export function buildCreatureBody(record, opts = {}) {
   // Body height: the tallest grounded leg sets it. With none, the belly rests on the ground.
   const drop = (rig) => -rig.l.nodes.at(-1).y * Math.cos(rig.l.splay);
   const grounded = limbRigs.filter((r) => r.grounded);
+  // The body never sinks into the ground: if it hangs lower than the legs reach, the legs stretch.
+  const clear = -sweep.bounds.bottom;
   let lift;
-  if (grounded.length) lift = Math.max(...grounded.map((r) => drop(r) + 0.04 - r.at.point.y));
-  else lift = Math.max(...record.spine.map((n) => n.r * 0.9 - n.y));
+  if (grounded.length) lift = Math.max(clear + 0.03, ...grounded.map((r) => drop(r) + 0.04 - r.at.point.y));
+  else lift = clear;
   body.position.y = lift;
+  const limbMeshes = [];
   const walkers = [],
     reachers = [],
     swayers = [],
@@ -312,6 +357,7 @@ export function buildCreatureBody(record, opts = {}) {
       nodes = nodes.map((n) => ({ ...n, y: n.y * k }));
     }
     const chain = buildChain(nodes, skin, disposables, { side: rig.side, paired: rig.side !== 0, u0: rig.l.t });
+    chain.root.traverse((m) => m.isMesh && ((m.userData.limbIndex = rig.index), limbMeshes.push(m)));
     chain.root.position.copy(rig.at.point);
     chain.root.rotation.x = -rig.side * rig.l.splay;
     if (rig.l.end) {
@@ -516,8 +562,8 @@ export function buildCreatureBody(record, opts = {}) {
     if (def.slot !== "mouth" && t <= 0.03 && Math.abs(angle) < 0.7) return { point: sweep.tail.p.clone().addScaledVector(sweep.tail.tan, -sweep.tail.r * 0.8), out: sweep.tail.tan.clone().negate(), tip: true };
     const s = sweep.surface(t, angle);
     const out = s.normal.clone();
-    if (def.slot === "eye" || def.slot === "mouth") out.addScaledVector(s.tan, def.slot === "eye" ? 0.8 : 1.2);
-    if (t > 0.88) out.addScaledVector(sweep.head.tan, (t - 0.88) * 6);
+    if (def.slot === "eye" || def.slot === "mouth") out.addScaledVector(facingOf(s.tan), def.slot === "eye" ? 0.8 : 1.2);
+    if (t > 0.88) out.addScaledVector(def.slot === "eye" || def.slot === "mouth" ? facingOf(sweep.head.tan) : sweep.head.tan, (t - 0.88) * 6);
     if (t < 0.12) out.addScaledVector(sweep.tail.tan, -(0.12 - t) * 6);
     return { point: s.point, out: out.normalize(), tip: false };
   };
@@ -572,6 +618,42 @@ export function buildCreatureBody(record, opts = {}) {
   // Eyes judge directions from the head.
   const gazeFrom = new THREE.Vector3(sweep.head.p.x, sweep.head.p.y, 0);
 
+  /**
+   * Strange is fine, nonsense isn't: a limb whose joints sink deep inside the body (rather than growing
+   * out of it) is flagged, so the editor can show it in red. Indexes into record.limbs.
+   */
+  function findProblems() {
+    const bad = new Set();
+    const q = new THREE.Vector3();
+    for (const rig of limbRigs) {
+      const c = Math.cos(-rig.side * rig.splay),
+        sn = Math.sin(-rig.side * rig.splay);
+      const pts = [];
+      rig.nodes.forEach((n, i) => {
+        if (i === 0) return;
+        const a = rig.nodes[i - 1];
+        pts.push([(a.x + n.x) / 2, (a.y + n.y) / 2], [n.x, n.y]);
+      });
+      // Skip the stretch right by the shoulder or hip, which always sits in the skin.
+      const reach0 = (rig.nodes[0].r || 0.1) * 2.2 + rig.at.r * 0.5;
+      for (const [x, y] of pts) {
+        if (Math.hypot(x, y) < reach0) continue;
+        q.set(rig.at.point.x + x, rig.at.point.y + y * c, rig.at.point.z + y * sn);
+        const near = sweep.nearest(q);
+        const d = q.clone().sub(near.centre);
+        // Across the body (u, z) and, past either end of the spine, along it into the rounded cap (a).
+        const u = d.dot(near.up) / (near.r * 0.9),
+          z = d.z / (near.r * near.w),
+          a = d.dot(near.tan) / (near.r * 0.9);
+        if (u * u + z * z + a * a < 0.55) {
+          bad.add(rig.index);
+          break;
+        }
+      }
+    }
+    return [...bad];
+  }
+
   /* Rig */
   const anim = { t: 0, turn: 0, phase: 0, ability: null, abilityT: 0, hit: 0, dead: -1, lod: 1, crouch: 0, crouchTarget: 0, air: null, airK: 0 };
   // Sneaking turns the creature see-through; parts get their own translucent copy of the shared material.
@@ -583,7 +665,7 @@ export function buildCreatureBody(record, opts = {}) {
     root,
     body,
     length,
-    height: lift + sweep.maxR,
+    height: lift + sweep.bounds.top,
     radius: Math.max(sweep.maxR, length / 2),
     /** Mouth position in the creature's local frame, for eating and biting. */
     mouthLocal: mouth,
@@ -591,8 +673,12 @@ export function buildCreatureBody(record, opts = {}) {
     /** For the editor: the torso and part meshes to hit-test, and the surface lookup (body-local). */
     torso,
     partMeshes,
+    limbMeshes,
+    /** Limbs that pass through the body (indexes into record.limbs): shown in red in the editor. */
+    problems: findProblems(),
     surface: sweep.surface,
-    extent: { minX: sweep.minX, maxX: sweep.maxX, lift },
+    nearest: sweep.nearest,
+    extent: { minX: sweep.bounds.minX, maxX: sweep.bounds.maxX, top: sweep.bounds.top, lift },
     /** @param {number} dt @param {number} [speed] metres/second @param {number} [turn] turn rate, rad/second (leans into turns) */
     update(dt, speed = 0, turn = 0) {
       anim.t += dt;

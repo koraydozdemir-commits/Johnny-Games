@@ -558,6 +558,14 @@ function devActions() {
     const d = creatureStage.debug;
     list.push(
       { group: "Creature", label: "🧠 Fill the brain bar", run: () => d.gainXp(99999) },
+      {
+        group: "Creature",
+        label: "🔓 Unlock every part",
+        run: () => {
+          CREATURE_PARTS.forEach((p) => d.P.unlocked.add(p.id));
+          d.P.dna = Math.max(d.P.dna, 999);
+        },
+      },
       { group: "Creature", label: "🔥 Stick throw → Tribe", run: () => d.playStickThrow() },
       { group: "Creature", label: "⚠ Rival at the nest", run: () => d.startEncounter("rival") },
       { group: "Creature", label: "😢 Lost youngster", run: () => d.startEncounter("stray") },

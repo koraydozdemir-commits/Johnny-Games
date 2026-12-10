@@ -23,7 +23,7 @@ export const CREATURE_VERSION = 1;
 export const CREATURE_SAVE_KEY = "johnny-spore-creature-stage";
 /** Parts a creature can carry at a brain level: a growing budget (8 at first, the full 14 by brain 4). */
 export const partsLimit = (brain) => Math.min(14, 6 + 2 * Math.max(1, brain || 1));
-export const LIMITS = { minNodes: 3, maxNodes: 8, minR: 0.18, maxR: 0.95, maxLimbs: LIMB.maxLimbs, maxLimbNodes: LIMB.maxNodes, maxParts: 14 };
+export const LIMITS = { minNodes: 3, maxNodes: 8, minR: 0.12, maxR: 0.95, maxLimbs: LIMB.maxLimbs, maxLimbNodes: LIMB.maxNodes, maxParts: 14, minX: -3, maxX: 3, minY: -1, maxY: 4, minW: 0.5, maxW: 1.8, minGap: 0.22, maxBend: 2.3, minScale: 0.4, maxScale: 2.5 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
 /** Blend two 0xRRGGBB colours. */
@@ -73,6 +73,39 @@ export function creatureFromCell(cell, name) {
   });
 }
 
+/**
+ * The spine is a free curve in side view, tail first and head last: it may run forward, climb up into
+ * an upright torso, rise into a neck and bend forward again. Vertebrae keep a little gap between
+ * them and no joint may fold back on itself, so the body can never cross through itself.
+ * Each vertebra has a girth r (its height) and an optional width w (side to side, as a share of r).
+ */
+export function repairSpine(raw) {
+  let src = (Array.isArray(raw) ? raw : []).filter((n) => n && Number.isFinite(n.x));
+  const out = [];
+  for (const n of src.slice(0, LIMITS.maxNodes)) {
+    const v = { x: clamp(n.x, LIMITS.minX, LIMITS.maxX), y: clamp(num(n.y, 0), LIMITS.minY, LIMITS.maxY), r: clamp(num(n.r, 0.4), LIMITS.minR, LIMITS.maxR) };
+    const w = num(n.w, 1);
+    if (Math.abs(w - 1) > 1e-3) v.w = +clamp(w, LIMITS.minW, LIMITS.maxW).toFixed(3);
+    const a = out.at(-1),
+      b = out.at(-2);
+    if (a && Math.hypot(v.x - a.x, v.y - a.y) < LIMITS.minGap) continue;
+    if (a && b && bendAt(b, a, v) > LIMITS.maxBend) continue;
+    out.push(v);
+  }
+  while (out.length < LIMITS.minNodes) {
+    const a = out.at(-1);
+    out.push({ x: a ? Math.min(LIMITS.maxX, a.x + 0.6) : -0.6, y: a ? a.y : 0, r: 0.45 });
+    if (out.length >= 2 && Math.hypot(out.at(-1).x - out.at(-2).x, out.at(-1).y - out.at(-2).y) < LIMITS.minGap) out.at(-1).y += 0.6;
+  }
+  return out;
+}
+/** How sharply the spine turns at vertebra a (between b before and c after), in radians: 0 straight on. */
+export function bendAt(b, a, c) {
+  const u = Math.atan2(a.y - b.y, a.x - b.x),
+    v = Math.atan2(c.y - a.y, c.x - a.x);
+  return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u)));
+}
+
 /** Clamp and repair a record so the builder can always draw it. */
 export function validateCreature(raw) {
   const r = JSON.parse(JSON.stringify(raw || {}));
@@ -83,9 +116,7 @@ export function validateCreature(raw) {
   const base = num(c.base, 0x3be0d8) & 0xffffff;
   r.colors = { base, belly: num(c.belly, defaultBelly(base)) & 0xffffff, pattern: num(c.pattern, 0x9df6ee) & 0xffffff, accent: num(c.accent, 0xffedbc) & 0xffffff };
   r.pattern = r.pattern || "speckle";
-  r.spine = (Array.isArray(r.spine) ? r.spine : []).filter((n) => Number.isFinite(n?.x)).sort((a, b) => a.x - b.x);
-  while (r.spine.length < LIMITS.minNodes) r.spine.push({ x: (r.spine.at(-1)?.x ?? -1) + 1, y: 0, r: 0.45 });
-  r.spine = r.spine.slice(0, LIMITS.maxNodes).map((n) => ({ x: clamp(n.x, -3, 3), y: clamp(n.y || 0, -1, 1.5), r: clamp(n.r || 0.4, LIMITS.minR, LIMITS.maxR) }));
+  r.spine = repairSpine(r.spine);
   // Older records kept legs (one foot for all) and arms (a hand each) apart: both become limbs.
   const oldParts = Array.isArray(r.parts) ? r.parts : [];
   const legacyArms = oldParts
@@ -131,7 +162,7 @@ export function validateCreature(raw) {
       id: modernPartId(p.id),
       t: clamp(num(p.t, 0.5), 0, 1),
       angle: clamp(num(p.angle, 0), -Math.PI, Math.PI),
-      scale: clamp(num(p.scale, 1), 0.6, 1.6),
+      scale: clamp(num(p.scale, 1), LIMITS.minScale, LIMITS.maxScale),
       roll: clamp(num(p.roll, 0), -Math.PI, Math.PI),
       ...(p.solo === true ? { solo: true } : {}),
     }));
