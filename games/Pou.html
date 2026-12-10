@@ -40,7 +40,7 @@ body{position:fixed;inset:0;touch-action:pan-x pan-y}
 'use strict';
 var error=document.getElementById('pou-loader-error');
 var failed=false;
-var timeout=setTimeout(showError,25000);
+var timeout=setTimeout(showError,45000);
 function showError(){if(failed)return;failed=true;error.classList.add('show');}
 function loadScript(url,onload,onerror){
   var s=document.createElement('script');
@@ -63,16 +63,36 @@ window._azerionIntegration={
 };
 window.libs=[];
 window.azDefaultLanguage=undefined;
-var gameName=window.gameName="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/pou.min.js";
-function startGame(){
-  loadScript(gameName+"?v="+encodeURIComponent(window.version||Date.now()),function(){
-    clearTimeout(timeout);
-    error.classList.remove('show');
-  },showError);
+var CDN="https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/";
+var ALT="https://fastly.jsdelivr.net/gh/greeniYT/clever@gh-pages/";
+var host=CDN;
+var gameName=window.gameName=CDN+"pou.min.js";
+// Johnny Games fix: Pou only starts once its 3 fonts load, and the font loader gives up
+// after 3 seconds. On slow or filtered wifi that meant a black screen forever.
+// We download the game, let it start even if the fonts are slow, and give them longer.
+function patch(code){
+  return code.replace('custom:{families:n.Fonts.list,urls:e},active:function(){return t.showPreloader()}}',
+    'custom:{families:n.Fonts.list,urls:e},timeout:15000,active:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())},inactive:function(){t.__jgGo||(t.__jgGo=1,t.showPreloader())}}');
 }
-loadScript("https://cdn.jsdelivr.net/gh/greeniYT/clever@gh-pages/version.js?v="+Date.now(),startGame,function(){
-  // Retry the same pinned game files through jsDelivr's alternate edge hostname.
-  loadScript("https://fastly.jsdelivr.net/gh/greeniYT/clever@gh-pages/version.js?v="+Date.now(),startGame,showError);
+function ok(){clearTimeout(timeout);failed=false;error.classList.remove('show');}
+function startGame(){
+  var url=host+"pou.min.js?v="+encodeURIComponent(window.version||"tc-90");
+  window.gameName=host+"pou.min.js";
+  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text();}).then(function(code){
+    var s=document.createElement('script');
+    s.src=URL.createObjectURL(new Blob([patch(code)],{type:'text/javascript'}));
+    s.onload=ok;s.onerror=showError;document.body.appendChild(s);
+  }).catch(function(){
+    if(host===CDN){useAlt();return startGame();} // try the other jsDelivr address
+    loadScript(url,ok,showError);
+  });
+}
+// Some networks block cdn.jsdelivr.net but not fastly.jsdelivr.net: switch everything over,
+// including the <base> the game loads its pictures and sounds from.
+function useAlt(){host=ALT;var b=document.querySelector('base');if(b)b.href=ALT;}
+loadScript(CDN+"version.js?v="+Date.now(),startGame,function(){
+  useAlt();
+  loadScript(ALT+"version.js?v="+Date.now(),startGame,function(){window.version="tc-90";startGame();});
 });
 })();
 </script>

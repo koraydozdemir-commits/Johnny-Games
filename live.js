@@ -119,7 +119,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var JB = '<svg class="jbx" role="img" aria-label="Johnny Bucks"><use href="#jg-bucks"/></svg>';
   window.JGL = { toast: toast, confetti: confetti, JB: JB, state: S, save: function () { save(); pill(); },
-    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, openShop: function (t) { openModal(t || 'shop'); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
+    spend: function (n) { if (S.coins < n) return false; S.coins -= n; save(); pill(); return true; }, earn: function (n, why) { coins(n, why); }, openShop: function (t) { openModal(t || 'shop'); }, counts: function () { return lastCounts; }, theme: function () { var c = (root.className.match(/\bjgt-([a-z0-9]+)/) || [])[1]; return c || 'classic'; } };
   // ---------- coins + achievements ----------
   var ACH = [
     ['first', '🎮', 'First Launch', 'Play your first game'],
@@ -191,7 +191,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var got = Object.keys(S.ach).length, streak = (S.last === today() || S.last === yesterday()) ? S.streak : 0, eq = equipped();
     var html = '<div class="box"><button class="x" aria-label="Close">×</button><h2>Your Johnny Games</h2>' +
       '<div class="stats"><div><b>' + JB + ' ' + S.coins.toLocaleString() + '</b>Johnny Bucks</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
-      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button><button data-tab="avatar">🧍 Avatar</button>' +
+      '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button>' + (window.JGRewards ? '<button data-tab="rewards" class="' + (tab === 'rewards' ? 'on' : '') + '">🎯 Rewards</button>' : '') + '<button data-tab="avatar">🧍 Avatar</button>' +
       (isAdmin() ? '<button data-tab="admin" class="' + (tab === 'admin' ? 'on' : '') + '">🛡️ Admin</button>' : '') + '</div>';
     if (tab === 'shop') {
       var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
@@ -211,6 +211,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
           return '<div class="item' + (on ? ' on' : '') + '"><div class="sw" style="background:' + t[4] + '"></div><div class="tx"><b>' + t[1] + '</b><small>' + t[3] + '</small>' + (gi ? '<small class="gift">🎁 ' + (own || (t[0] === 'surv' && S.survivor) ? 'Unlocked' : 'Free') + ' avatar item: <b>' + gi.name + '</b></small>' : '') + '</div><div class="acts">' + btn +
             (on || t[0] === 'classic' ? '' : '<button class="pv" data-act="preview" data-id="' + t[0] + '">Preview</button>') + '</div></div>';
         }).join('') + '</div>';
+    } else if (tab === 'rewards' && window.JGRewards) {
+      html += JGRewards.html();
     } else if (tab === 'admin' && isAdmin()) {
       var tev = !!CFG.themesEvents;
       html += '<div class="adm">' +
@@ -263,7 +265,25 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       doc.body.appendChild(fx);
     }
     shell();
-    if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
+    if (id === 'galaxy') galaxyBg();
+  }
+  // Today's photo; if it won't load, fall back to the previous day's, then the day before, and so on.
+  var galDay = -1;
+  function galaxyBg() {
+    var day = Math.floor(Date.now() / 864e5);
+    if (galDay === day) return; galDay = day;
+    var lastGood = ''; try { lastGood = localStorage.getItem('jg_gal_last') || ''; } catch (e) {}
+    if (lastGood) root.style.setProperty('--jgt-gal', 'url("' + lastGood + '")'); // show something right away
+    (function tryDay(back) {
+      if (back >= GAL.length) return; // none loaded: keep the last good one / the CSS default
+      var url = GAL[(day - back) % GAL.length], img = new Image();
+      img.onload = function () {
+        root.style.setProperty('--jgt-gal', 'url("' + url + '")');
+        try { localStorage.setItem('jg_gal_last', url); } catch (e) {}
+      };
+      img.onerror = function () { tryDay(back + 1); };
+      img.src = url;
+    })(0);
   }
   var previewT = 0;
   function shopAction(id, act) {
