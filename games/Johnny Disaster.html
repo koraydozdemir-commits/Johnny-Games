@@ -588,9 +588,13 @@ function building(cx, cz, w, d, floors, o = {}) {
     const ps = [];
     ps.push(P(cx, y, cz, w, 0.4, d - 2 * SW, slab));
     // low strip
-    if (hole === 0) ps.push(P((xmin + 0.4 + run + xmax) / 2, y, zmin + SW / 2, xmax - (xmin + 0.4 + run), 0.4, SW, slab));
+    // a stair hole keeps a thin rim of floor under the outside walls, so there's no slit in the wall above it
+    const hl = 0.4 + run;
+    if (hole === 0) ps.push(P((xmin + hl + xmax) / 2, y, zmin + SW / 2, xmax - (xmin + hl), 0.4, SW, slab),
+      P(xmin + hl / 2, y, zmin + T / 2, hl, 0.4, T, slab), P(xmin + T / 2, y, zmin + (SW + T) / 2, T, 0.4, SW - T, slab));
     else ps.push(P(cx, y, zmin + SW / 2, w, 0.4, SW, slab));
-    if (hole === 1) ps.push(P((xmin + xmax - 0.4 - run) / 2, y, zmax - SW / 2, (xmax - 0.4 - run) - xmin, 0.4, SW, slab));
+    if (hole === 1) ps.push(P((xmin + xmax - hl) / 2, y, zmax - SW / 2, (xmax - hl) - xmin, 0.4, SW, slab),
+      P(xmax - hl / 2, y, zmax - T / 2, hl, 0.4, T, slab), P(xmax - T / 2, y, zmax - (SW + T) / 2, T, 0.4, SW - T, slab));
     else ps.push(P(cx, y, zmax - SW / 2, w, 0.4, SW, slab));
     out.slabs.push(...ps); out.all.push(...ps);
     return ps;
@@ -736,7 +740,7 @@ function buildFire() {
   if (front) signPart(-2, FLOOR + 1, 3.7, 9, 1.3, 0.25, signTex([['FIRE STATION 7', 80]], '#ffffff', '#c42b22'), { on: [front], solid: false });
   // hose tower at the back corner, tall enough to see the whole island
   const tw = building(11.5, -6, 7, 7, 6, { wall: 'redbrick', slab: 'concrete', stairs: true, np: 1, doors: ['+z'], parapetMat: 'white' });
-  P(11.5, tw.top + 0.7, -6, 1.2, 1.2, 1.2, 'red', { on: tw.roof });
+  P(11.5, tw.top, -6, 1.2, 1.2, 1.2, 'red', { on: tw.roof });
   // fire trucks in front of the doors
   const truck = (x, z) => {
     const b = P(x, 0.5, z, 2.4, 1.6, 6, 'red', { hp: 160 }); P(x, 2.1, z - 2, 2.2, 1.2, 1.8, 'red', { on: [b] });
