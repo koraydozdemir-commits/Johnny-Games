@@ -1269,7 +1269,7 @@ function updateMe(dt) {
   if (me.pos.y <= g) {
     me.pos.y = g; if (me.vel.y < 0) me.vel.y = 0;
     // fall damage, like the real game (a lot less with the balloon)
-    if (!me.onGround && !me.swim && fallV > 24) { hurt(me, (fallV - 24) * 4.5 * (me.gear === 'balloon' ? 0.35 : 1), 15); if (!me.alive) return; }
+    if (!me.onGround && !me.swim && fallV > 26) { hurt(me, (fallV - 26) * 3.6 * (me.gear === 'balloon' ? 0.35 : 1), 15); if (!me.alive) return; }
     me.onGround = true;
   }
   else me.onGround = me.pos.y - g < 0.05;
@@ -2192,14 +2192,20 @@ function updateRemotes(dt) {
 function hazards(dt) {
   const me = G.me; if (!me || !me.alive || !me.island) return;
   if (nearFire(me.pos.x, me.pos.y, me.pos.z)) hurt(me, 28 * dt, 6);
+  if ((me.debrisT || 0) > clock) return;
   for (const d of MAP.debris) {
     if (d.sleep || d.hitT > clock) continue;
-    const v2 = d.v.lengthSq(); if (v2 < 49) continue;
+    // only count how fast the piece moves compared with you, so riding a falling floor down doesn't hurt
+    const rx = d.v.x - me.vel.x, ry = d.v.y - me.vel.y, rz = d.v.z - me.vel.z, v2 = rx * rx + ry * ry + rz * rz;
+    if (v2 < 64) continue;
     const m = d.m.position, r = Math.max(d.p.w, d.p.h, d.p.d) / 2 + 0.4;
+    // pieces under your feet (the floor you're standing on) never count as hitting you
+    if (m.y + d.hh < me.pos.y + 0.35) continue;
     if (Math.abs(m.x - me.pos.x) < r && Math.abs(m.z - me.pos.z) < r && m.y > me.pos.y - 0.3 && m.y - r < me.pos.y + PH_H) {
       const vol = d.p.w * d.p.h * d.p.d;
-      d.hitT = clock + 0.6; hurt(me, Math.min(100, Math.sqrt(v2) * clamp(vol, 0.3, 6) * 2.2), 5);
-      if (!me.alive) return;
+      // one hit can hurt a lot but never kills from full health on its own
+      d.hitT = clock + 0.8; me.debrisT = clock + 0.5; hurt(me, Math.min(40, Math.sqrt(v2) * clamp(vol, 0.3, 6) * 1.4), 5);
+      return;
     }
   }
 }
