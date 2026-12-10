@@ -312,3 +312,153 @@ html.jgt-aero .jgl-hot{background:linear-gradient(180deg,#bdf27a,#4bbf1c)!import
 html.jgt-aero .site-footer{color:#0b4f80!important}
 html.jgt-rbxx .jgx-avslot{display:grid;place-items:center;width:100%;height:100%}
 html.jgt-rbxx .jgx-avslot canvas{width:100%!important;height:100%!important}
+
+/* ===================================================================
+   Johnny Lounge (#chat) and DMs (#jgf-m) dressed as each theme's own messages
+   =================================================================== */
+
+/* ---- Xbox 360: silver message panel, orange gamertag bar, green highlight, A/B hints ---- */
+html.jgt-x360 #chat{border-radius:0;border:0;background:linear-gradient(90deg,#e9ebec 0 100%);color:#2e3236;font-family:"Segoe UI",Tahoma,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+html.jgt-x360 #chathead{background:#111;color:#fff;border:0;padding:10px 14px}
+html.jgt-x360 #chathead .chat-title{font:400 18px "Segoe UI",Tahoma,sans-serif;letter-spacing:0;text-transform:none}
+html.jgt-x360 #chathead .chat-title:first-letter{text-transform:uppercase}
+html.jgt-x360 #adminBtn,html.jgt-x360 #chatclose{border-radius:2px;border:0;background:#3c4044;color:#fff}
+html.jgt-x360 #cnote,html.jgt-x360 #cstatus{background:#d5d9dc;color:#4a4f54;border-color:#c3c8cc}
+html.jgt-x360 #cmsgs{background:linear-gradient(180deg,#9aa3aa,#7d868d);padding:12px}
+html.jgt-x360 #cmsgs .msg{border:0;border-radius:0;background:#eef0f1;color:#2e3236;padding:0 0 8px;overflow:hidden}
+html.jgt-x360 #cmsgs .msg-head{margin:0 0 6px;padding:5px 10px;background:#f7931e}
+html.jgt-x360 #cmsgs b{color:#fff;font:400 16px "Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 #cmsgs .stamp{color:#fff3e0}
+html.jgt-x360 #cmsgs .msg-body{padding:0 10px;font:400 15px "Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 #cform{background:#e9ebec;border-color:#c3c8cc}
+html.jgt-x360 #cin{border-radius:2px!important;background:#fff!important;color:#2e3236!important;border:1px solid #b9bec3!important}
+html.jgt-x360 #cform button{border-radius:2px!important;border:0!important;background:linear-gradient(#9fe04a,#5fa323)!important;color:#fff!important}
+html.jgt-x360 #jgf-m{background:rgba(0,0,0,.82);color:#2e3236;font-family:"Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 .jgf-box{border-radius:0;border:0;background:#e9ebec;box-shadow:0 30px 80px #000}
+html.jgt-x360 .jgf-side{background:linear-gradient(180deg,#f4f5f6,#dfe2e4);border-color:#c3c8cc}
+html.jgt-x360 .jgf-top h2{font:400 26px "Segoe UI",Tahoma,sans-serif;text-transform:lowercase}
+html.jgt-x360 .jgf-tabs button{border-radius:0;border:0;color:#6b7176}
+html.jgt-x360 .jgf-tabs button.on{background:none;color:#2e3236!important;box-shadow:inset 0 -3px 0 #5fa323}
+html.jgt-x360 .jgf-row{border-radius:0}
+html.jgt-x360 button.jgf-row:hover,html.jgt-x360 .jgf-menu button:hover{background:linear-gradient(#6fd12e,#3f9e12);color:#fff}
+html.jgt-x360 .jgf-chat{background:linear-gradient(180deg,#9aa3aa,#7d868d)}
+html.jgt-x360 .jgf-chead{background:#f7931e;color:#fff;border:0}
+html.jgt-x360 .jgf-chead .jgf-head{border-radius:0;border:2px solid #fff}
+html.jgt-x360 .jgf-b span{border-radius:0!important;background:#eef0f1!important;color:#2e3236!important;font-family:"Segoe UI",Tahoma,sans-serif}
+html.jgt-x360 .jgf-b.me span{background:#d6f5b8!important}
+html.jgt-x360 .jgf-b small,html.jgt-x360 .jgf-day{color:#fff;opacity:.8}
+html.jgt-x360 .jgf-send{background:#e9ebec;border:0}
+html.jgt-x360 #jgf-in{border-radius:2px;background:#fff;color:#2e3236;border-color:#b9bec3}
+html.jgt-x360 .jgf-send button,html.jgt-x360 .jgf-addrow button,html.jgt-x360 .jgf-yes{border-radius:2px!important;background:linear-gradient(#9fe04a,#5fa323)!important}
+html.jgt-x360 .jgf-safe{background:#e9ebec;margin:0;padding:4px 14px 10px;color:#4a4f54}
+html.jgt-x360 .jgf-menu{border-radius:0;background:#eef0f1;border-color:#c3c8cc}
+html.jgt-x360 .jgf-x,html.jgt-x360 .jgf-more,html.jgt-x360 .jgf-back{background:#3c4044;color:#fff}
+
+/* ---- Roblox (2016 + Xbox): little chat window, blue title bar, grey/blue bubbles ---- */
+html.jgt-rbx16 #chat,html.jgt-rbxx #chat{border-radius:3px;border:1px solid #b8b8b8;background:#ececec;color:#191919;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+html.jgt-rbx16 #chathead,html.jgt-rbxx #chathead{background:#00a2ff;color:#fff;border:0;padding:8px 10px}
+html.jgt-rbx16 #chathead .chat-title,html.jgt-rbxx #chathead .chat-title{font:600 17px "Source Sans 3",Arial,sans-serif;letter-spacing:0}
+html.jgt-rbx16 #chathead .live-dot,html.jgt-rbxx #chathead .live-dot{background:#fff;box-shadow:none}
+html.jgt-rbx16 #adminBtn,html.jgt-rbx16 #chatclose,html.jgt-rbxx #adminBtn,html.jgt-rbxx #chatclose{border:0;border-radius:3px;background:transparent;color:#fff}
+html.jgt-rbx16 #cnote,html.jgt-rbx16 #cstatus,html.jgt-rbxx #cnote,html.jgt-rbxx #cstatus{background:#fff;color:#757575;border-color:#d8d8d8}
+html.jgt-rbx16 #cmsgs,html.jgt-rbxx #cmsgs{background:#ececec}
+html.jgt-rbx16 #cmsgs .msg,html.jgt-rbxx #cmsgs .msg{width:fit-content;max-width:88%;border:0;border-radius:4px;background:#fff;color:#191919;box-shadow:0 1px 2px rgba(0,0,0,.15);margin-bottom:8px}
+html.jgt-rbx16 #cmsgs b,html.jgt-rbxx #cmsgs b{color:#00a2ff}
+html.jgt-rbx16 #cmsgs .stamp,html.jgt-rbxx #cmsgs .stamp{color:#999}
+html.jgt-rbx16 #cform,html.jgt-rbxx #cform{background:#fff;border-color:#d8d8d8}
+html.jgt-rbx16 #cin,html.jgt-rbxx #cin{border:0!important;border-radius:0!important;background:#fff!important;color:#191919!important}
+html.jgt-rbx16 #cform button,html.jgt-rbxx #cform button{border-radius:3px!important;border:0!important;background:#00a2ff!important;color:#fff!important}
+html.jgt-rbx16 #jgf-m,html.jgt-rbxx #jgf-m{color:#191919;font-family:"Source Sans 3","Source Sans Pro",Arial,sans-serif}
+html.jgt-rbx16 .jgf-box,html.jgt-rbxx .jgf-box{border-radius:3px;border:1px solid #b8b8b8;background:#fff}
+html.jgt-rbx16 .jgf-side,html.jgt-rbxx .jgf-side{background:#f2f2f2;border-color:#d8d8d8}
+html.jgt-rbx16 .jgf-tabs button,html.jgt-rbxx .jgf-tabs button{border-radius:3px;border-color:#b8b8b8}
+html.jgt-rbx16 .jgf-tabs button.on,html.jgt-rbxx .jgf-tabs button.on{background:#00a2ff;color:#fff!important;border-color:#00a2ff}
+html.jgt-rbx16 .jgf-row,html.jgt-rbxx .jgf-row{border-radius:3px}
+html.jgt-rbx16 button.jgf-row:hover,html.jgt-rbxx button.jgf-row:hover,html.jgt-rbx16 .jgf-menu button:hover,html.jgt-rbxx .jgf-menu button:hover{background:#e3e3e3}
+html.jgt-rbx16 .jgf-head,html.jgt-rbxx .jgf-head{background:#d8d8d8}
+html.jgt-rbx16 .jgf-chead,html.jgt-rbxx .jgf-chead{background:#00a2ff;color:#fff;border:0;padding:8px 12px}
+html.jgt-rbx16 .jgf-chat,html.jgt-rbxx .jgf-chat{background:#ececec}
+html.jgt-rbx16 .jgf-b span,html.jgt-rbxx .jgf-b span{border-radius:4px!important;background:#fff!important;color:#191919!important;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+html.jgt-rbx16 .jgf-b.me span,html.jgt-rbxx .jgf-b.me span{background:#b5e0ff!important}
+html.jgt-rbx16 .jgf-send,html.jgt-rbxx .jgf-send{background:#fff;border-color:#d8d8d8}
+html.jgt-rbx16 #jgf-in,html.jgt-rbxx #jgf-in,html.jgt-rbx16 #jgf-add,html.jgt-rbxx #jgf-add{border-radius:3px;background:#fff;color:#191919;border-color:#b8b8b8}
+html.jgt-rbx16 .jgf-send button,html.jgt-rbxx .jgf-send button,html.jgt-rbx16 .jgf-addrow button,html.jgt-rbxx .jgf-addrow button{border-radius:3px!important;background:#00a2ff!important}
+html.jgt-rbx16 .jgf-yes,html.jgt-rbxx .jgf-yes{border-radius:3px;background:#02b757}
+html.jgt-rbx16 .jgf-safe,html.jgt-rbxx .jgf-safe{margin:0;padding:4px 14px 10px;background:#fff}
+html.jgt-rbx16 .jgf-menu,html.jgt-rbxx .jgf-menu{border-radius:3px;background:#fff;border-color:#b8b8b8}
+html.jgt-rbx16 .jgf-x,html.jgt-rbxx .jgf-x,html.jgt-rbx16 .jgf-more,html.jgt-rbxx .jgf-more,html.jgt-rbx16 .jgf-back,html.jgt-rbxx .jgf-back{background:rgba(0,0,0,.08)}
+html.jgt-rbx16 .jgf-chead .jgf-more,html.jgt-rbxx .jgf-chead .jgf-more,html.jgt-rbx16 .jgf-chead .jgf-back,html.jgt-rbxx .jgf-chead .jgf-back{background:transparent;color:#fff}
+
+/* ---- PS4: full-width blue messages screen, thin white type, outlined bubbles ---- */
+html.jgt-ps4 #chat{border-radius:2px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(160deg,#0a3a9c,#003087 55%,#0b52c4);color:#fff;font-family:"Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 #chathead{border-color:rgba(255,255,255,.3)}
+html.jgt-ps4 #chathead .chat-title{font:300 20px "Source Sans 3","Segoe UI",sans-serif;letter-spacing:0}
+html.jgt-ps4 #adminBtn,html.jgt-ps4 #chatclose{border-radius:2px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff}
+html.jgt-ps4 #cnote,html.jgt-ps4 #cstatus{background:rgba(0,0,0,.15);color:rgba(255,255,255,.7);border-color:rgba(255,255,255,.15);text-align:center}
+html.jgt-ps4 #cmsgs .msg{width:fit-content;max-width:85%;border:0;border-radius:3px;background:rgba(255,255,255,.88);color:#0b2a6f;padding:6px 10px}
+html.jgt-ps4 #cmsgs b{color:#003087}html.jgt-ps4 #cmsgs .stamp{color:#5a6e95}
+html.jgt-ps4 #cform{border-color:rgba(255,255,255,.2)}
+html.jgt-ps4 #cin{border-radius:2px!important;border:2px solid #fff!important;background:rgba(0,20,80,.55)!important;color:#fff!important}
+html.jgt-ps4 #cform button{border-radius:2px!important;border:1px solid rgba(255,255,255,.5)!important;background:rgba(255,255,255,.1)!important;color:#fff!important}
+html.jgt-ps4 #jgf-m{background:rgba(0,16,60,.7);font-family:"Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 .jgf-box{border-radius:2px;border:0;background:linear-gradient(160deg,#0a3a9c,#003087 55%,#0b52c4);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+html.jgt-ps4 .jgf-side{border-color:rgba(255,255,255,.18)}
+html.jgt-ps4 .jgf-top h2{font-weight:300;font-size:26px}
+html.jgt-ps4 .jgf-tabs button{border-radius:2px;border:1px solid rgba(255,255,255,.3);font-weight:400!important}
+html.jgt-ps4 .jgf-tabs button.on{background:rgba(255,255,255,.18);color:#fff!important;border-color:#fff}
+html.jgt-ps4 .jgf-row{border-radius:2px}html.jgt-ps4 button.jgf-row:hover{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px #fff}
+html.jgt-ps4 .jgf-chead{border-color:rgba(255,255,255,.18)}
+html.jgt-ps4 .jgf-day{opacity:.75;border-bottom:1px solid rgba(255,255,255,.3);padding:0 60px 4px}
+html.jgt-ps4 .jgf-b span{border-radius:3px!important;background:rgba(255,255,255,.88)!important;color:#0b2a6f!important}
+html.jgt-ps4 .jgf-b.me span{background:#fff!important}
+html.jgt-ps4 .jgf-b small{opacity:.75}
+html.jgt-ps4 #jgf-in,html.jgt-ps4 #jgf-add{border-radius:2px;border:2px solid #fff;background:rgba(0,20,80,.55)}
+html.jgt-ps4 .jgf-send button,html.jgt-ps4 .jgf-addrow button{border-radius:2px!important;border:1px solid rgba(255,255,255,.5)!important;background:rgba(255,255,255,.1)!important;width:auto!important;padding:0 18px!important}
+html.jgt-ps4 .jgf-send button:after{content:" Send";font-size:15px}
+html.jgt-ps4 .jgf-menu{border-radius:2px;background:#0a3a9c;border-color:rgba(255,255,255,.3)}
+html.jgt-ps4 .jgf-x,html.jgt-ps4 .jgf-more,html.jgt-ps4 .jgf-back{border-radius:2px;background:rgba(255,255,255,.1)}
+
+/* ---- Frutiger Aero: glass messenger window with jelly bubbles ---- */
+html.jgt-aero #chat,html.jgt-aero .jgf-box{border-radius:12px;border:1px solid rgba(255,255,255,.95);background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(215,238,255,.7));color:#0d2c4a;font-family:"Segoe UI",Frutiger,"Myriad Pro",Arial,sans-serif;box-shadow:0 0 0 1px rgba(30,90,150,.45),0 24px 60px rgba(0,40,90,.45);backdrop-filter:blur(18px) saturate(1.4)}
+html.jgt-aero #jgf-m{background:rgba(20,80,140,.25);color:#0d2c4a;font-family:"Segoe UI",Frutiger,Arial,sans-serif}
+html.jgt-aero #chathead,html.jgt-aero .jgf-chead,html.jgt-aero .jgf-top{background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(190,225,250,.75) 50%,rgba(160,210,245,.75) 51%,rgba(200,235,255,.85));border-bottom:1px solid rgba(80,140,200,.4)}
+html.jgt-aero #chathead .chat-title{font:400 16px "Segoe UI",Arial,sans-serif;color:#0d2c4a}
+html.jgt-aero #adminBtn,html.jgt-aero .jgf-tabs button,html.jgt-aero .jgf-more,html.jgt-aero .jgf-back{border:1px solid rgba(30,110,180,.45);background:linear-gradient(180deg,#fff,#d6efff 50%,#b5e0ff 51%,#e1f4ff);color:#0d3c66}
+html.jgt-aero #chatclose,html.jgt-aero .jgf-x{border-radius:5px;border:1px solid #7a1a0a;background:linear-gradient(180deg,#f3a091,#d8452f 50%,#b8250f 51%,#e2633f);color:#fff}
+html.jgt-aero .jgf-tabs button.on{background:linear-gradient(180deg,#bff1ff,#3fb4f0 50%,#1592d8 51%,#62d0ff);color:#fff!important}
+html.jgt-aero #cnote,html.jgt-aero #cstatus{background:rgba(255,255,255,.5);color:#3b6a90;border-color:rgba(80,140,200,.25)}
+html.jgt-aero .jgf-side{border-color:rgba(80,140,200,.3)}
+html.jgt-aero button.jgf-row:hover,html.jgt-aero .jgf-menu button:hover{background:linear-gradient(180deg,rgba(220,245,255,.9),rgba(170,220,250,.7))}
+html.jgt-aero #cmsgs .msg,html.jgt-aero .jgf-b span{border:1px solid rgba(255,255,255,.95)!important;border-radius:16px!important;background:linear-gradient(180deg,#fff,#e2f3ff)!important;color:#0d2c4a!important;box-shadow:0 2px 6px rgba(0,60,120,.18),inset 0 1px 0 #fff}
+html.jgt-aero .jgf-b.me span{background:linear-gradient(180deg,#e9ffd9,#bdf09c)!important}
+html.jgt-aero #cmsgs b{color:#0b6aa8}
+html.jgt-aero #cform,html.jgt-aero .jgf-send{border-color:rgba(80,140,200,.3)}
+html.jgt-aero #cin,html.jgt-aero #jgf-in,html.jgt-aero #jgf-add{border-radius:999px!important;border:1px solid rgba(30,110,180,.45)!important;background:#fff!important;color:#0d2c4a!important}
+html.jgt-aero #cform button,html.jgt-aero .jgf-send button,html.jgt-aero .jgf-addrow button,html.jgt-aero .jgf-yes{border-radius:999px!important;border:1px solid #2a7a10!important;background:linear-gradient(180deg,#d8ffb8,#6bd23a 50%,#3fae18 51%,#8ee85c)!important;color:#fff!important}
+html.jgt-aero .jgf-menu{border-radius:10px;background:rgba(255,255,255,.95);border-color:rgba(80,140,200,.4)}
+html.jgt-aero .jgf-head{background:linear-gradient(180deg,#bfe8ff,#7ccfff);box-shadow:0 0 0 2px #fff}
+
+/* ---- Galaxy ---- */
+html.jgt-galaxy #chat,html.jgt-galaxy .jgf-box{background:radial-gradient(ellipse at 85% 0%,rgba(160,60,255,.25),transparent 55%),#07041a;border-color:rgba(160,140,255,.3)}
+html.jgt-galaxy #cmsgs .msg,html.jgt-galaxy .jgf-b.them span{background:rgba(124,92,255,.14)!important;border-color:rgba(160,140,255,.25)}
+html.jgt-galaxy .jgf-b.me span,html.jgt-galaxy #cform button,html.jgt-galaxy .jgf-send button,html.jgt-galaxy .jgf-tabs button.on{background:linear-gradient(135deg,#ff4fd8,#7c5cff)!important;color:#fff!important;border-color:transparent}
+html.jgt-galaxy #cmsgs b{color:#ff9cf0}
+
+/* ---- Retro Bowl: pixel scoreboard ---- */
+html.jgt-retro #chat,html.jgt-retro .jgf-box{border-radius:0;border:3px solid #fff;background:#14213d;box-shadow:6px 6px 0 #000;font-family:"Press Start 2P",monospace}
+html.jgt-retro #jgf-m{font-family:"Press Start 2P",monospace}
+html.jgt-retro #chathead,html.jgt-retro .jgf-chead{background:#fca311;color:#14213d;border:0}
+html.jgt-retro #chathead .chat-title,html.jgt-retro .jgf-top h2{font:12px "Press Start 2P",monospace}
+html.jgt-retro #cmsgs,html.jgt-retro .jgf-msgs{font-size:11px}
+html.jgt-retro #cmsgs .msg,html.jgt-retro .jgf-b span{border-radius:0!important;border:2px solid #33415c!important;background:#1d2d50!important;font-size:10px!important;line-height:1.6!important}
+html.jgt-retro .jgf-b.me span{background:#2f7d32!important;border-color:#fff!important}
+html.jgt-retro #cmsgs b{color:#fca311;font-size:10px}
+html.jgt-retro #cin,html.jgt-retro #jgf-in,html.jgt-retro #jgf-add,html.jgt-retro #cform button,html.jgt-retro .jgf-send button,html.jgt-retro .jgf-tabs button,html.jgt-retro .jgf-x,html.jgt-retro .jgf-more{border-radius:0!important;font-family:"Press Start 2P",monospace!important;font-size:9px!important}
+html.jgt-retro #cform button,html.jgt-retro .jgf-send button,html.jgt-retro .jgf-tabs button.on{background:#fca311!important;color:#14213d!important}
+
+/* ---- Doomsday Survivor ---- */
+html.jgt-surv #chat,html.jgt-surv .jgf-box{border-radius:2px;border:1px solid #6b4a2a;background:#1a120c;font-family:"Special Elite",monospace}
+html.jgt-surv #chathead,html.jgt-surv .jgf-chead{border-top:6px solid transparent;border-image:repeating-linear-gradient(45deg,#f5c000 0 10px,#111 10px 20px) 6 0 0}
+html.jgt-surv #cmsgs .msg,html.jgt-surv .jgf-b.them span{border-radius:2px!important;background:#2a1d12!important;border-color:#4a3420}
+html.jgt-surv .jgf-b.me span,html.jgt-surv #cform button,html.jgt-surv .jgf-send button,html.jgt-surv .jgf-tabs button.on{border-radius:2px!important;background:#ff9a3c!important;color:#1a120c!important}
+html.jgt-surv #cmsgs b{color:#ff9a3c}

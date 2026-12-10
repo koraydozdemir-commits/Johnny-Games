@@ -435,3 +435,14 @@ html.jgt-surv #jgav-m .it.on{border-color:#f5c000;background:#3a2612}
 html.jgt-surv #jgav-m .buybar{background:#120c08}
 .jgs-avpage>*{min-width:0}
 @media(max-width:760px){.jgs-avpage{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== Games tab: the game grid lives here, not under the home screen ===== */
+.jgs-gtitle{margin:6px 0 4px;font:inherit;font-size:clamp(26px,3.4vw,40px);font-weight:300}
+html.jgt-rbxx #jgs .jgs-gtitle{font:300 34px "Source Sans 3",Arial,sans-serif}
+html.jgt-x360 #jgs .jgs-gtitle{color:#3c4044;font:300 44px "Segoe UI",Tahoma,sans-serif;text-transform:lowercase}
+html.jgt-aero #jgs.jgs-p-games .ae-task[data-go=games]{background:linear-gradient(180deg,rgba(160,230,255,.7),rgba(60,160,235,.5) 50%,rgba(10,100,190,.6) 51%,rgba(110,200,255,.6));box-shadow:inset 0 0 8px rgba(0,40,90,.5),0 0 10px rgba(120,220,255,.6)}
+html.jgt-aero.jgs-games main{position:relative;z-index:2;margin-top:12px;margin-bottom:70px;padding:14px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(215,238,255,.38));border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(30,90,150,.35),0 20px 50px rgba(0,40,90,.35),inset 0 1px 0 #fff;backdrop-filter:blur(14px)}
+html.jgs-on #jg-doom{display:none!important}
+#jgs.jgs-p-games{min-height:0!important;height:auto!important}
+#jgs.jgs-ps4.jgs-p-games .ps-hints,#jgs.jgs-x360.jgs-p-games .xb-hints{padding-top:4px;padding-bottom:14px}
+html.jgt-aero.jgs-games .bar{margin-top:14px}
