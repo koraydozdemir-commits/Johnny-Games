@@ -57,6 +57,7 @@
 #jgl-modal .tabs button.on{background:#ffffff1c;color:#fff;border-color:#ffd25a88}
 #jgl-modal .shop{display:grid;gap:9px}
 #jgl-modal .item{display:flex;align-items:center;gap:12px;padding:10px;border-radius:13px;background:#ffffff08;border:1px solid #ffffff14}
+#jgl-modal .item.event{margin:0 0 9px;border-color:#ff3b2b66;background:#ff2a1a12}
 #jgl-modal .item.on{border-color:#43e97b88;background:#43e97b10}
 #jgl-modal .sw{flex:none;width:58px;height:58px;border-radius:11px;border:1px solid #ffffff30}
 #jgl-modal .tx{flex:1;min-width:0}
@@ -168,6 +169,12 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       '<div class="stats"><div><b>🪙 ' + S.coins.toLocaleString() + '</b>coins</div><div><b>🔥 ' + streak + '</b>day streak</div><div><b>' + got + '/' + ACH.length + '</b>achievements</div></div>' +
       '<div class="tabs"><button data-tab="shop" class="' + (tab === 'shop' ? 'on' : '') + '">🛒 Theme shop</button><button data-tab="ach" class="' + (tab === 'ach' ? 'on' : '') + '">🏆 Achievements</button></div>';
     if (tab === 'shop') {
+      var evOff = false; try { evOff = localStorage.getItem('jg_event_off') === '1'; } catch (e) {}
+      if (Date.now() < Date.UTC(2026, 11, 11, 0, 0, 0) || eventOn()) {
+        html += '<div class="item event"><div class="sw" style="background:radial-gradient(circle,#ff2a1a,#2a0000)"></div><div class="tx"><b>☢️ Doomsday event theme</b><small>' +
+          (eventOn() ? 'On right now. Turn it off to use your own theme.' : 'Switched off for you.') + '</small></div><div class="acts">' +
+          (eventOn() ? '<button data-act="eventoff" data-id="x">Turn off</button>' : '<button data-act="eventon" data-id="x">Turn on</button>') + '</div></div>';
+      }
       html += (eventOn() ? '<p class="sub">☢️ Doomsday is overriding all themes right now. Anything you buy will show once it ends.</p>' : '<p class="sub">Earn coins by playing. Themes are saved in this browser.</p>') +
         '<div class="shop">' + THEMES.map(function (t) {
           var own = S.owned[t[0]], on = eq === t[0], btn;
@@ -202,6 +209,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   var previewT = 0;
   function shopAction(id, act) {
+    if (act === 'eventoff' || act === 'eventon') {
+      try {
+        if (act === 'eventoff') localStorage.setItem('jg_event_off', '1'); else localStorage.removeItem('jg_event_off');
+        sessionStorage.removeItem('jg_doompreview'); sessionStorage.removeItem('jgh_intro');
+      } catch (e) {}
+      var u = new URL(location.href); u.searchParams.delete('doompreview'); location.replace(u.toString());
+      return;
+    }
     var t = THEMES.filter(function (x) { return x[0] === id; })[0]; if (!t) return;
     if (act === 'buy') {
       if (S.coins < t[2]) { toast('🪙', 'Not enough coins', 'You need ' + (t[2] - S.coins) + ' more. Play games to earn them!'); return; }
