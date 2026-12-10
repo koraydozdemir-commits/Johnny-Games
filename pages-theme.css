@@ -95,3 +95,18 @@ html.jgt-rbx16 .game,html.jgt-aero .game{color:#191919!important}
 html.jgt-x360 .game{color:#fff!important}
 html.jgt-ps4 .game,html.jgt-rbxx .game{color:#fff!important}
 .rows li.empty{display:block!important}
+
+/* ---------- The Backrooms ---------- */
+html.jgt-backrooms{--txt:#2b2410;--dim:#5c5230;--text:#2b2410;--muted:#5c5230;color-scheme:light}
+html.jgt-backrooms body{background:radial-gradient(ellipse 60% 22% at 50% -4%,rgba(255,251,224,.85),transparent 70%),radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(40,32,8,.5) 100%),repeating-linear-gradient(90deg,transparent 0 21px,rgba(120,100,30,.18) 21px 23px,transparent 23px 46px),linear-gradient(180deg,#d6c370,#c4ae58 50%,#b39d47) fixed!important;color:#2b2410;font-family:"Courier New",ui-monospace,monospace}
+html.jgt-backrooms header h1{font-family:Arial,sans-serif!important;font-weight:400!important;letter-spacing:0!important;color:#2b2410;text-shadow:1px 0 rgba(255,0,0,.25),-1px 0 rgba(0,140,255,.25)}
+html.jgt-backrooms header a{color:#5c4410!important}
+html.jgt-backrooms .intro,html.jgt-backrooms .board p,html.jgt-backrooms .privacy,html.jgt-backrooms .status{color:#5c5230!important}
+html.jgt-backrooms .board,html.jgt-backrooms .card{border-radius:0!important;border:1px solid #a89f7c!important;background:#e4dec6!important;color:#2b2410;box-shadow:0 14px 30px rgba(60,48,10,.35)!important}
+html.jgt-backrooms .board:before{display:none}
+html.jgt-backrooms .board:nth-child(2){transform:rotate(.6deg) translateY(6px);opacity:.92}
+html.jgt-backrooms .rows li{border-radius:0!important;border:1px solid #c9c1a0!important;background:#f3efdd!important}
+html.jgt-backrooms .game{color:#2b2410!important}html.jgt-backrooms .count{color:#5c4410!important}
+html.jgt-backrooms input,html.jgt-backrooms select{background:#fff!important;color:#2b2410!important;border:1px solid #8a8468!important;border-radius:0!important}
+html.jgt-backrooms .btn{border-radius:0;border:1px solid #8a8468;background:#ede8d4;color:#2b2410}
+html.jgt-backrooms .btn.primary{border-color:#2b2410;background:#2b2410;color:#fffbe0}

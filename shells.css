@@ -446,3 +446,21 @@ html.jgs-on #jg-doom{display:none!important}
 #jgs.jgs-p-games{min-height:0!important;height:auto!important}
 #jgs.jgs-ps4.jgs-p-games .ps-hints,#jgs.jgs-x360.jgs-p-games .xb-hints{padding-top:4px;padding-bottom:14px}
 html.jgt-aero.jgs-games .bar{margin-top:14px}
+
+/* The Backrooms: avatar editor */
+html.jgt-backrooms #jgav-m{background:rgba(194,173,85,.96);color:#2b2410;font-family:"Courier New",ui-monospace,monospace}
+html.jgt-backrooms #jgav-m h2{font:400 26px Arial,sans-serif;color:#2b2410}
+html.jgt-backrooms #jgav-m .stage{background:radial-gradient(ellipse 70% 25% at 50% 0%,rgba(255,251,224,.9),transparent 70%),linear-gradient(180deg,#d6c370 70%,#8a7d45 78%,#7a6e3c);border-right:1px solid #8a8468}
+html.jgt-backrooms #jgav-m .hint{color:#5c5230}
+html.jgt-backrooms #jgav-m .x{color:#2b2410}
+html.jgt-backrooms #jgav-m .cats button{border-radius:0;border-color:#8a8468;background:#ede8d4;color:#3b3318;font-family:"Courier New",monospace}
+html.jgt-backrooms #jgav-m .cats button.on{background:#2b2410;color:#fffbe0}
+html.jgt-backrooms #jgav-m .it{border-radius:0;border:1px solid #a89f7c;background:#e4dec6;color:#2b2410;font-family:"Courier New",monospace}
+html.jgt-backrooms #jgav-m .it small{color:#5c5230}html.jgt-backrooms #jgav-m .it small.lock{color:#8a4a00}html.jgt-backrooms #jgav-m .it small.gift,html.jgt-backrooms #jgav-m .it small.own,html.jgt-backrooms #jgav-m .it small.free{color:#2f6b1a}
+html.jgt-backrooms #jgav-m .it:nth-child(8n+5) .th{filter:url(#jgbr-warp)}
+html.jgt-backrooms #jgav-m .it:hover{border-color:#2b2410;box-shadow:0 0 22px rgba(255,251,224,.9)}
+html.jgt-backrooms #jgav-m .it.on{border:2px solid #2b2410;background:#fffbe0}
+html.jgt-backrooms #jgav-m .bal{color:#2b2410}
+html.jgt-backrooms #jgav-m .buybar{background:#d8d1b5;border-color:#8a8468}
+html.jgt-backrooms #jgav-m .buybar button{border-radius:0;border:1px solid #2b2410;background:#2b2410;color:#fffbe0}
+html.jgt-backrooms #jgav-m .buybar .ghost{background:#ede8d4;color:#2b2410}

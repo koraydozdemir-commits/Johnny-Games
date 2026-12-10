@@ -462,3 +462,85 @@ html.jgt-surv #chathead,html.jgt-surv .jgf-chead{border-top:6px solid transparen
 html.jgt-surv #cmsgs .msg,html.jgt-surv .jgf-b.them span{border-radius:2px!important;background:#2a1d12!important;border-color:#4a3420}
 html.jgt-surv .jgf-b.me span,html.jgt-surv #cform button,html.jgt-surv .jgf-send button,html.jgt-surv .jgf-tabs button.on{border-radius:2px!important;background:#ff9a3c!important;color:#1a120c!important}
 html.jgt-surv #cmsgs b{color:#ff9a3c}
+
+/* ===================================================================
+   The Backrooms (Level 0): mono-yellow wallpaper, fluorescent hum,
+   found-footage overlay, and a few things that are not quite right
+   =================================================================== */
+html.jgt-backrooms body{background:#c2ad55!important;color:#2b2410!important}
+html.jgt-backrooms body:before{
+ background:
+  radial-gradient(ellipse 60% 22% at 50% -4%,rgba(255,251,224,.85),transparent 70%),
+  radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(40,32,8,.55) 100%),
+  linear-gradient(180deg,transparent 78%,rgba(120,104,50,.6) 86%,#8a7d45 92%,#7a6e3c 100%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 2px,transparent 2px 46px),
+  repeating-linear-gradient(90deg,transparent 0 21px,rgba(120,100,30,.18) 21px 23px,transparent 23px 46px),
+  repeating-linear-gradient(0deg,transparent 0 21px,rgba(120,100,30,.1) 21px 23px,transparent 23px 46px),
+  linear-gradient(180deg,#d6c370,#c4ae58 50%,#b39d47)!important;
+ background-size:100% 100%,100% 100%,100% 100%,46px 46px,46px 46px,46px 46px,100% 100%!important;
+ filter:none!important;opacity:1!important;animation:jgbrHum 9s steps(1) infinite}
+@keyframes jgbrHum{0%,100%{filter:brightness(1)}61%{filter:brightness(.82)}61.6%{filter:brightness(1.04)}62.2%{filter:brightness(.88)}63%{filter:brightness(1)}88%{filter:brightness(.95)}}
+html.jgt-backrooms body:after{content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;opacity:.16;mix-blend-mode:multiply;
+ background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"),repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px)}
+#jgbr-fx{display:none}
+html.jgt-backrooms #jgbr-fx{display:block;position:fixed;inset:0;z-index:9991;pointer-events:none;font:700 15px/1 "Courier New",ui-monospace,monospace;color:#fffbe0;text-shadow:0 0 4px rgba(0,0,0,.6),1px 0 rgba(255,0,0,.5),-1px 0 rgba(0,160,255,.5)}
+html.jgt-backrooms #jgbr-fx span{position:absolute;opacity:.85}
+html.jgt-backrooms #jgbr-fx .rec{top:14px;left:16px;color:#ff3b2f;animation:jgbrRec 1.6s steps(1) infinite}
+html.jgt-backrooms #jgbr-fx .cam{top:14px;right:16px}
+html.jgt-backrooms #jgbr-fx .ts{bottom:16px;left:16px}
+@keyframes jgbrRec{50%{opacity:0}}
+@media (max-width:700px){html.jgt-backrooms #jgbr-fx{font-size:11px}html.jgt-backrooms #jgbr-fx .cam{top:auto;bottom:16px;right:90px}}
+@media (prefers-reduced-motion:reduce){html.jgt-backrooms body:before,html.jgt-backrooms #jgbr-fx .rec{animation:none}}
+
+/* bars, tabs and buttons: drop-ceiling panels and beige office plastic */
+html.jgt-backrooms .console-rail,html.jgt-backrooms .bar,html.jgt-backrooms .tb{background:linear-gradient(180deg,#e7e2cf,#d3cdb4)!important;border:0!important;border-bottom:2px solid #9e9677!important;box-shadow:0 6px 18px rgba(60,48,10,.35)!important;backdrop-filter:none!important;border-radius:0!important}
+html.jgt-backrooms .bar{border:1px solid #a89f7c!important}
+html.jgt-backrooms .brand-mark{background:#fffbe0!important;color:#2b2410!important;border:1px solid #8a8468!important;border-radius:0!important;box-shadow:0 0 18px rgba(255,251,224,.9)!important;font-family:Arial,sans-serif!important}
+html.jgt-backrooms .brand-copy,html.jgt-backrooms #allTitle,html.jgt-backrooms .hero h1{font-family:Arial,Helvetica,sans-serif!important;font-weight:400!important;letter-spacing:.01em!important}
+html.jgt-backrooms .tab,html.jgt-backrooms .rail-link,html.jgt-backrooms #jgl-pill,html.jgt-backrooms #jga-btn,html.jgt-backrooms #jgf-btn,html.jgt-backrooms #jg-tools button,html.jgt-backrooms #jg-tools select,html.jgt-backrooms #jg-tools .jg-popular,html.jgt-backrooms #jg-feedback summary,html.jgt-backrooms .search-shell{background:#ede8d4!important;border:1px solid #a89f7c!important;border-radius:0!important;color:#3b3318!important;font-family:"Courier New",ui-monospace,monospace!important;box-shadow:none!important}
+html.jgt-backrooms .tab.on,html.jgt-backrooms .tab:hover,html.jgt-backrooms .rail-link:hover,html.jgt-backrooms #jg-tools button:hover{background:#fffbe0!important;color:#2b2410!important;border-color:#6b6248!important}
+html.jgt-backrooms .hero{border-radius:0!important;border:1px solid #9e9677!important;box-shadow:0 20px 50px rgba(60,48,10,.45)!important;filter:sepia(.5) saturate(.8) contrast(.92) blur(.3px)}
+html.jgt-backrooms .hero h1{color:#fffbe0!important;text-shadow:2px 0 rgba(255,0,0,.35),-2px 0 rgba(0,160,255,.35),0 3px 12px rgba(0,0,0,.5)!important;filter:url(#jgbr-warp)}
+html.jgt-backrooms .hero-kicker{color:#fffbe0!important;font-family:"Courier New",monospace!important;letter-spacing:.3em!important}
+html.jgt-backrooms #jg-feature,html.jgt-backrooms .hero-action{background:#ede8d4!important;color:#2b2410!important;border:1px solid #6b6248!important;border-radius:0!important;box-shadow:none!important}
+html.jgt-backrooms #allTitle{color:#3b3318!important;text-shadow:1px 0 rgba(255,0,0,.25),-1px 0 rgba(0,140,255,.25)!important;filter:url(#jgbr-warp)}
+html.jgt-backrooms .section-subtitle,html.jgt-backrooms #jgl-stat,html.jgt-backrooms .count{color:#5c5230!important;font-family:"Courier New",monospace}
+html.jgt-backrooms .site-footer{color:#5c5230!important;font-family:"Courier New",monospace}
+html.jgt-backrooms .jgl-hot{background:#fffbe0!important;color:#2b2410!important}
+
+/* the game cards: most are fine. Some are not. */
+html.jgt-backrooms .card{background:#e4dec6!important;border:1px solid #a89f7c!important;border-radius:0!important;box-shadow:0 12px 26px rgba(60,48,10,.35)!important;transition:transform .5s,filter .5s,opacity .5s}
+html.jgt-backrooms #grid .card img{filter:sepia(.4) saturate(.75) contrast(.95)!important;transition:filter .5s!important}
+html.jgt-backrooms #grid .card p{background:#ede8d4!important;color:#3b3318!important;font-family:"Courier New",monospace!important;font-weight:700!important}
+html.jgt-backrooms #grid .card:nth-child(7n+3){transform:perspective(600px) rotateY(9deg) rotate(-1.4deg)!important}
+html.jgt-backrooms #grid .card:nth-child(11n+5) img{filter:url(#jgbr-smear) sepia(.5) saturate(.6)!important}
+html.jgt-backrooms #grid .card:nth-child(13n+8){opacity:.62!important;filter:blur(.7px) drop-shadow(10px 0 0 rgba(194,173,85,.55))!important}
+html.jgt-backrooms #grid .card:nth-child(9n+6){transform:scaleY(1.07) skewX(-3deg) translateY(8px)!important}
+html.jgt-backrooms #grid .card:nth-child(17n+12) p{filter:url(#jgbr-warp)!important}
+html.jgt-backrooms #grid .card:nth-child(19n+15){filter:grayscale(1) contrast(1.1) brightness(1.08)!important}
+html.jgt-backrooms #grid .card:hover,html.jgt-backrooms #grid.grid>.card.is-selected{transform:none!important;filter:none!important;opacity:1!important;border-color:#2b2410!important;box-shadow:0 0 0 1px #2b2410,0 0 40px rgba(255,251,224,.9),0 20px 40px rgba(60,48,10,.4)!important}
+html.jgt-backrooms #grid .card:hover img,html.jgt-backrooms #grid .card:hover p{filter:none!important}
+@media (prefers-reduced-motion:reduce){html.jgt-backrooms .card{transition:none}}
+
+/* Lounge + DMs: an old office intercom */
+html.jgt-backrooms #chat,html.jgt-backrooms .jgf-box{border-radius:0;border:1px solid #8a8468;background:#e4dec6;color:#2b2410;font-family:"Courier New",ui-monospace,monospace;box-shadow:0 24px 60px rgba(40,32,8,.5)}
+html.jgt-backrooms #jgf-m{background:rgba(150,130,60,.55);color:#2b2410;font-family:"Courier New",monospace}
+html.jgt-backrooms #chathead,html.jgt-backrooms .jgf-chead,html.jgt-backrooms .jgf-top{background:#fffbe0;border-color:#a89f7c;box-shadow:0 0 22px rgba(255,251,224,.8)}
+html.jgt-backrooms #chathead .live-dot{background:#ff3b2f;box-shadow:none}
+html.jgt-backrooms #adminBtn,html.jgt-backrooms #chatclose,html.jgt-backrooms .jgf-x,html.jgt-backrooms .jgf-more,html.jgt-backrooms .jgf-back,html.jgt-backrooms .jgf-tabs button{border-radius:0;border:1px solid #8a8468;background:#ede8d4;color:#2b2410}
+html.jgt-backrooms .jgf-tabs button.on{background:#2b2410;color:#fffbe0!important}
+html.jgt-backrooms #cnote,html.jgt-backrooms #cstatus{background:#d8d1b5;color:#5c5230;border-color:#a89f7c}
+html.jgt-backrooms .jgf-side{border-color:#a89f7c}
+html.jgt-backrooms button.jgf-row:hover,html.jgt-backrooms .jgf-menu button:hover{background:#fffbe0}
+html.jgt-backrooms #cmsgs .msg,html.jgt-backrooms .jgf-b span{border-radius:0!important;border:1px solid #a89f7c!important;background:#f3efdd!important;color:#2b2410!important}
+html.jgt-backrooms .jgf-b.me span{background:#fffbe0!important}
+html.jgt-backrooms #cmsgs b{color:#7a5c10}html.jgt-backrooms #cmsgs .stamp{color:#8a8060}
+html.jgt-backrooms #cmsgs .msg:nth-child(5n+3){filter:blur(.5px);opacity:.75}
+html.jgt-backrooms #cin,html.jgt-backrooms #jgf-in,html.jgt-backrooms #jgf-add{border-radius:0!important;border:1px solid #8a8468!important;background:#fff!important;color:#2b2410!important}
+html.jgt-backrooms #cform button,html.jgt-backrooms .jgf-send button,html.jgt-backrooms .jgf-addrow button,html.jgt-backrooms .jgf-yes{border-radius:0!important;border:1px solid #2b2410!important;background:#2b2410!important;color:#fffbe0!important}
+html.jgt-backrooms .jgf-menu{border-radius:0;background:#f3efdd;border-color:#8a8468}
+html.jgt-backrooms .jgf-head{background:#d8d1b5}
+html.jgt-backrooms #jgbr-fx .cam{top:auto;right:auto;bottom:36px;left:16px}
+@media (max-width:700px){html.jgt-backrooms #jgbr-fx .cam{bottom:32px;right:auto}}
+html.jgt-backrooms #jgl-pill *,html.jgt-backrooms .brand-copy *{color:#3b3318!important}
+html.jgt-backrooms #cbtn{background:#fffbe0!important;color:#2b2410!important;border:1px solid #8a8468!important;border-radius:0!important;box-shadow:0 0 24px rgba(255,251,224,.9)!important;font-family:"Courier New",monospace!important}

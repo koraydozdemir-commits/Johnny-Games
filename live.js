@@ -241,6 +241,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     ['rbx16', 'Roblox 2016', 600, 'The 2016 Roblox site: blue top bar and classic game tiles with Playing counts and vote bars.', 'linear-gradient(180deg,#0074bd 0 26%,#e3e3e3 26%),#e3e3e3'],
     ['rbxx', 'Roblox Xbox', 600, 'The Roblox Xbox One app: slate-blue wall with glowing light bars, big blue tabs and picture-only game tiles.', 'linear-gradient(90deg,transparent 55%,#7cc3ff 57%,transparent 59%),linear-gradient(160deg,#243444,#121b24)'],
     ['aero', 'Frutiger Aero', 500, 'Glossy glass, aqua buttons, bubbles, blue sky and green hills. Pure 2008.', 'radial-gradient(circle at 30% 30%,#fff 0 6%,transparent 7%),radial-gradient(ellipse at 50% 120%,#5cc93a 0 40%,transparent 41%),linear-gradient(180deg,#2aa4f4,#c8ecff)'],
+    ['backrooms', 'The Backrooms', 700, 'Mono-yellow wallpaper, buzzing fluorescent lights and a few things that are not quite right. Level 0.', 'repeating-linear-gradient(90deg,#c9b458 0 6px,#bba64c 6px 12px),#c9b458'],
     ['surv', 'Doomsday Survivor', 0, 'Wasteland sky, falling ash and hazard stripes. Only for players who were here on Doomsday.', 'linear-gradient(180deg,#2a1d12,#7a3b12 80%),#2a1d12']
   ];
   S.owned = S.owned || { classic: 1 }; S.claimed = S.claimed || {};
@@ -251,6 +252,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     if (id && id !== 'classic' && !eventOn()) { root.classList.add('jgt-' + id); doc.body && doc.body.classList.remove('jg-light'); }
     var kick = doc.querySelector('.hero-kicker');
     if (kick) { if (!kick.dataset.jgOrig) kick.dataset.jgOrig = kick.textContent; kick.textContent = id === 'surv' && root.classList.contains('jgt-surv') ? '☢ SURVIVOR · DOOMSDAY 10.12.2026 ☢' : kick.dataset.jgOrig; }
+    var oldFx = doc.getElementById('jgbr-fx'); if (oldFx && !root.classList.contains('jgt-backrooms')) oldFx.remove();
+    if (root.classList.contains('jgt-backrooms') && !doc.getElementById('jgbr-fx') && doc.body) {
+      var fx = doc.createElement('div'); fx.id = 'jgbr-fx'; fx.setAttribute('aria-hidden', 'true');
+      fx.innerHTML = '<svg width="0" height="0" style="position:absolute"><filter id="jgbr-warp"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.03" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>' +
+        '<filter id="jgbr-smear"><feTurbulence type="fractalNoise" baseFrequency="0.002 0.09" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="14" xChannelSelector="R" yChannelSelector="G"/></filter></svg>' +
+        '<span class="rec">● REC</span><span class="cam">CAM 03 &nbsp;LEVEL 0</span><span class="ts">' + new Date().toLocaleDateString('en-GB') + ' &nbsp;03:33:07</span>';
+      doc.body.appendChild(fx);
+    }
     shell();
     if (id === 'galaxy') root.style.setProperty('--jgt-gal', 'url("' + GAL[Math.floor(Date.now() / 864e5) % GAL.length] + '")');
   }
