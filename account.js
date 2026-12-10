@@ -12,7 +12,25 @@
   var MAX = 4300000;
 
   function acct() { try { return JSON.parse(localStorage.getItem('jg_account') || 'null'); } catch (e) { return null; } }
-  function setAcct(a) { try { a ? localStorage.setItem('jg_account', JSON.stringify(a)) : localStorage.removeItem('jg_account'); } catch (e) {} }
+  function setAcct(a) { try { a ? localStorage.setItem('jg_account', JSON.stringify(a)) : localStorage.removeItem('jg_account'); } catch (e) {} setTimeout(adminCheck, 0); }
+  // ---------- admin accounts: some accounts (e.g. koray) are always admins while signed in, no password needed ----------
+  // The server decides who is an admin. When it says yes, admin tools use "jg:<session token>" in place of the password.
+  var adminTok = null;
+  function setAdmin(v, u) {
+    window.JG_ADMIN_PASSWORD = v; window.JG_ADMIN_ACCOUNT = v ? u : '';
+    try { doc.dispatchEvent(new CustomEvent('jg-admin', { detail: { on: !!v } })); } catch (e) {}
+  }
+  function adminCheck() {
+    var a = acct(), t = a && a.token || null;
+    if (t === adminTok) return; adminTok = t;
+    var fromAcct = String(window.JG_ADMIN_PASSWORD || '').indexOf('jg:') === 0;
+    if (!t) { if (fromAcct) setAdmin(''); return; }
+    api({ action: 'admin_check', admin: 'jg:' + t }).then(function (d) {
+      if (adminTok !== t) return;
+      if (d.ok) setAdmin('jg:' + t, a.u);
+      else if (String(window.JG_ADMIN_PASSWORD || '').indexOf('jg:') === 0) setAdmin('');
+    }).catch(function () { adminTok = null; });
+  }
   function api(body, token) {
     var h = { apikey: KEY, 'content-type': 'application/json' }; if (token) h.authorization = 'Bearer ' + token;
     return fetch(FN, { method: 'POST', headers: h, body: JSON.stringify(body), cache: 'no-store' }).then(function (r) {
@@ -308,5 +326,6 @@
       playtime: function () { var a = acct(); if (!a || !a.token) return Promise.resolve(null); return api({ action: 'my_playtime' }, a.token); } };
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
+  setTimeout(adminCheck, 0);
   if (document.body) checkBan(); else document.addEventListener('DOMContentLoaded', function () { checkBan(); });
 })();

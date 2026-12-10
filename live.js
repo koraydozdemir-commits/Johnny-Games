@@ -177,6 +177,8 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     var d = new Date(); if (d.getFullYear() === 2026 && d.getMonth() === 11 && d.getDate() === 10) award('doom');
   }
 
+  // when admin turns on or off (e.g. koray signs in), refresh the open panel so the Admin tab appears or goes
+  doc.addEventListener('jg-admin', function () { var m = doc.getElementById('jgl-modal'); if (m && m.classList.contains('open') && m.__tab) openModal(isAdmin() || m.__tab !== 'admin' ? m.__tab : 'shop'); });
   function openModal(tab) {
     tab = tab || 'shop';
     var m = doc.getElementById('jgl-modal');
@@ -226,7 +228,10 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     } else if (tab === 'admin' && isAdmin()) {
       var tev = !!CFG.themesEvents;
       html += '<div class="adm">' +
+        (window.JG_ADMIN_ACCOUNT ? '<p class="sub">🛡️ Signed in as <b>' + String(window.JG_ADMIN_ACCOUNT).replace(/[&<>"']/g, '') + '</b>, a permanent admin.</p>' : '') +
         '<section><h3>👥 Players</h3><div class="row"><button data-act="admplayers" data-id="x">Open the Players panel</button></div><small>See every account with its playtime, Johnny Bucks, streak, friends and reports, and ban or unban players.</small></section>' +
+        '<section><h3>🚩 Reports</h3><div class="row"><button data-act="admreports" data-id="x">View reports</button></div><small>Every report players have sent about each other, with the message that was reported. Mark them as dealt with when you\'re done.</small></section>' +
+        (window.JGAdsManager ? '<section><h3>📣 Ads</h3><div class="row"><button data-act="admads" data-id="x">Manage ads</button></div><small>Change or turn off the banner and popup ads on the home page.</small></section>' : '') +
         '<section><h3>' + JB + ' Give myself Johnny Bucks</h3><div class="row"><input id="jga-self" type="number" min="1" max="100000" value="1000"><button data-act="admself" data-id="x">Add to me</button></div></section>' +
         '<section><h3>🎁 Give coins to players</h3><div class="row"><input id="jga-to" placeholder="Player ID or ALL" maxlength="8" style="text-transform:uppercase"><input id="jga-amt" type="number" min="1" max="100000" value="500"></div>' +
         '<div class="row" style="margin-top:6px"><input id="jga-note" placeholder="Message (optional)" maxlength="60"><button data-act="admgive" data-id="x">Send gift</button></div>' +
@@ -240,7 +245,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
       html += '<ul>' + ACH.map(function (a) { var on = S.ach[a[0]], secret = !on && (a[0] === 'konami' || a[0] === 'logo'); return '<li class="' + (on ? '' : 'locked') + '"><span class="i">' + (secret ? '❓' : a[1]) + '</span><div><b>' + (secret ? 'Secret' : a[2]) + '</b><small>' + (secret ? 'Keep exploring…' : a[3] + ' · +100 ' + JB) + '</small></div></li>'; }).join('') + '</ul>';
     }
     m.innerHTML = html + '</div>';
-    m.classList.add('open');
+    m.__tab = tab; m.classList.add('open');
   }
 
   // ---------- theme shop ----------
@@ -353,7 +358,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   function adminSave(change) {
     var pw = window.JG_ADMIN_PASSWORD;
-    if (!pw) return Promise.reject(new Error('Sign in with the Admin button first.'));
+    if (!pw) return Promise.reject(new Error('Use Admin login in Settings first.'));
     return fetch(ADS, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('Could not reach the Johnny Games server.'); return r.json(); }).then(function (d) {
       d = d && typeof d === 'object' ? d : {}; d.jg = d.jg || {}; change(d.jg);
       return fetch(ADS, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pw }, body: JSON.stringify(d) });
@@ -395,9 +400,14 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
   }
   function admMsg(t, bad) { var m = doc.getElementById('jga-msg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
   function adminAction(act) {
-    if (!isAdmin()) return toast('🛡️', 'Admin only', 'Sign in with the Admin button first');
+    if (!isAdmin()) return toast('🛡️', 'Admin only', 'Use Admin login in Settings first');
     var val = function (id) { var e = doc.getElementById(id); return e ? e.value.trim() : ''; };
-    if (act === 'admplayers') { var mm = doc.getElementById('jgl-modal'); if (mm) mm.classList.remove('open'); if (window.JGAdminPanel) JGAdminPanel.open(); return; }
+    if (act === 'admplayers' || act === 'admreports') {
+      if (!window.JGAdminPanel) return admMsg('Open the Johnny Games home page to use this.', true);
+      var mm = doc.getElementById('jgl-modal'); if (mm) mm.classList.remove('open');
+      JGAdminPanel.open(act === 'admreports' ? 'reports' : 'players'); return;
+    }
+    if (act === 'admads') { var m2 = doc.getElementById('jgl-modal'); if (m2) m2.classList.remove('open'); if (window.JGAdsManager) JGAdsManager.open(); return; }
     if (act === 'admself') {
       var n = Math.floor(+val('jga-self'));
       if (!(n > 0 && n <= 100000)) return admMsg('Enter an amount from 1 to 100,000.', true);

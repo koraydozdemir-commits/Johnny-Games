@@ -1,10 +1,14 @@
-/* Johnny Games admin Players panel: every account, its playtime, Johnny Bucks and more, with ban/unban.
-   Only works after signing in with the Admin button (window.JG_ADMIN_PASSWORD); the server checks the password again. */
+/* Johnny Games admin panel.
+   Players: every account, its playtime, Johnny Bucks and more, with ban/unban.
+   Reports: everything players have reported, with the reported message; mark each as dealt with.
+   Works for admin accounts (e.g. koray, signed in) or after Admin login in Settings (window.JG_ADMIN_PASSWORD);
+   the server checks again on every request. */
 (function () {
   'use strict';
   var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
   var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
   var doc = document, root = null, users = [], q = '', sort = 'play', filter = 'all', busy = false, sel = null;
+  var view = 'players', reports = null, rq = '', rfilter = 'open', rbusy = false;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function call(body) {
@@ -40,6 +44,11 @@
     '#jgap button.b{background:#e5484d;border:0;color:#fff;border-radius:9px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer}#jgap button.b.ok{background:#2f9e5b}#jgap button.b.gray{background:#2a3150}#jgap button.b:disabled{opacity:.5}' +
     '#jgap .msg{padding:30px;text-align:center;opacity:.8}#jgap .det{padding:16px;overflow:auto;flex:1}#jgap .det h3{margin:0 0 4px;font-size:22px}#jgap .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}' +
     '#jgap .games li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #222a42}#jgap .games{list-style:none;padding:0;margin:0 0 14px}#jgap .banf{background:#1c2236;border-radius:12px;padding:12px;display:grid;gap:8px}#jgap .banf .r{display:flex;gap:8px;flex-wrap:wrap}#jgap .banf input{flex:1;min-width:140px}' +
+    '#jgap .vt{display:flex;gap:6px}#jgap .vt button{background:#1c2236;border:1px solid #2c3350;color:#cfd5f5;border-radius:10px;padding:8px 13px;font:inherit;font-weight:700;cursor:pointer}#jgap .vt button.on{background:#3b4a8a;border-color:#5568b8;color:#fff}' +
+    '#jgap .vt .n{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:99px;background:#e5484d;color:#fff;font-size:11px;line-height:18px;text-align:center}' +
+    '#jgap .rep{background:#1c2236;border:1px solid #2c3350;border-radius:12px;padding:12px 14px;margin:0 0 10px}#jgap .rep.done{opacity:.6}#jgap .rep .h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}' +
+    '#jgap .rep .h small{opacity:.7}#jgap .rep .who{cursor:pointer;color:#9fb4ff;text-decoration:underline;text-underline-offset:2px}#jgap .rep q{display:block;margin:8px 0 0;padding:8px 10px;border-left:3px solid #e5484d;background:#0e1220;border-radius:6px;white-space:pre-wrap;word-break:break-word;quotes:none}' +
+    '#jgap .rep .why{margin-top:6px;opacity:.9}#jgap .rep .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}#jgap .tag.ok{background:#173a26;color:#8ff0b4}#jgap .tag.adm{background:#22305e;color:#b9c8ff}' +
     '@media (max-width:720px){#jgap .box{width:100vw;height:100dvh;border-radius:0}#jgap .hide-s{display:none}#jgap td,#jgap th{padding:8px 4px;font-size:13px}}';
 
   function stats() {
@@ -49,7 +58,7 @@
       '<div class="stat"><b>' + today + '</b><small>Active today</small></div><div class="stat"><b>' + dur(secs) + '</b><small>Total playtime</small></div>' +
       '<div class="stat"><b>' + num(coins) + '</b><small>Johnny Bucks held</small></div><div class="stat"><b>' + banned + '</b><small>Banned</small></div>';
   }
-  var COLS = [['name', 'Player'], ['play', 'Playtime'], ['coins', 'Johnny Bucks'], ['seen', 'Last seen'], ['joined', 'Joined', 'hide-s'], ['friends', 'Friends', 'hide-s'], ['reports', 'Reports', 'hide-s']];
+  var COLS = [['name', 'Player'], ['play', 'Playtime'], ['coins', 'Johnny Bucks'], ['seen', 'Last seen'], ['joined', 'Joined', 'hide-s'], ['friends', 'Friends', 'hide-s'], ['reports', 'Open reports', 'hide-s']];
   function key(u, k) {
     return k === 'name' ? String(u.username).toLowerCase() : k === 'play' ? -(+u.play_seconds || 0) : k === 'coins' ? -(+u.coins || 0) :
       k === 'seen' ? -(Date.parse(u.last_seen || 0) || 0) : k === 'joined' ? -(Date.parse(u.created_at || 0) || 0) : k === 'friends' ? -(u.friends || 0) : -(u.reports || 0);
@@ -62,7 +71,7 @@
     if (!list.length) return '<div class="msg">No players match.</div>';
     return '<table><thead><tr>' + COLS.map(function (c) { return '<th data-sort="' + c[0] + '" class="' + (c[2] || '') + '">' + c[1] + (sort === c[0] ? ' ▾' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
       list.map(function (u) {
-        return '<tr class="u' + (u.ban ? ' ban' : '') + '" data-u="' + esc(u.username) + '"><td><span class="dot' + (u.online ? ' on' : '') + '"></span><b>' + esc(u.username) + '</b>' + (u.ban ? '<span class="tag">BANNED</span>' : '') +
+        return '<tr class="u' + (u.ban ? ' ban' : '') + '" data-u="' + esc(u.username) + '"><td><span class="dot' + (u.online ? ' on' : '') + '"></span><b>' + esc(u.username) + '</b>' + (u.admin ? '<span class="tag adm">ADMIN</span>' : '') + (u.ban ? '<span class="tag">BANNED</span>' : '') +
           (u.online && u.playing ? '<br><small style="opacity:.7">🎮 ' + esc(gname(u.playing)) + '</small>' : '') + '</td><td>' + dur(u.play_seconds) + '</td><td>' + num(u.coins) + '</td><td>' + (u.online ? 'Online' : ago(u.last_seen)) + '</td>' +
           '<td class="hide-s">' + day(u.created_at) + '</td><td class="hide-s">' + (u.friends || 0) + '</td><td class="hide-s">' + (u.reports ? '⚠️ ' + u.reports : 0) + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -71,16 +80,17 @@
     var games = (u.top_games || []).map(function (g) { return '<li><span>' + esc(gname(g.game)) + '</span><span>' + dur(g.seconds) + ' · ' + ago(g.last_played) + '</span></li>'; }).join('') || '<li><span style="opacity:.7">No recorded playtime yet</span></li>';
     var b = u.ban;
     return '<div class="det"><button class="b gray" data-back>← All players</button>' +
-      '<h3 style="margin-top:14px"><span class="dot' + (u.online ? ' on' : '') + '"></span>' + esc(u.username) + (b ? '<span class="tag">BANNED</span>' : '') + '</h3>' +
+      '<h3 style="margin-top:14px"><span class="dot' + (u.online ? ' on' : '') + '"></span>' + esc(u.username) + (u.admin ? '<span class="tag adm">PERMANENT ADMIN</span>' : '') + (b ? '<span class="tag">BANNED</span>' : '') + '</h3>' +
       '<small style="opacity:.75">' + (u.online ? (u.playing ? 'Playing ' + esc(gname(u.playing)) + ' now' : 'Online now') : 'Last seen ' + ago(u.last_seen)) + ' · joined ' + day(u.created_at) + '</small>' +
       '<div class="grid"><div class="stat"><b>' + dur(u.play_seconds) + '</b><small>Total playtime</small></div><div class="stat"><b>' + num(u.coins) + '</b><small>Johnny Bucks</small></div>' +
       '<div class="stat"><b>' + num(u.streak) + '</b><small>Day streak</small></div><div class="stat"><b>' + num(u.launches) + '</b><small>Game launches</small></div>' +
       '<div class="stat"><b>' + num(u.themes) + '</b><small>Themes owned</small></div><div class="stat"><b>' + num(u.achievements) + '</b><small>Achievements</small></div>' +
-      '<div class="stat"><b>' + (u.friends || 0) + '</b><small>Friends</small></div><div class="stat"><b>' + (u.reports || 0) + '</b><small>Times reported</small></div></div>' +
+      '<div class="stat"><b>' + (u.friends || 0) + '</b><small>Friends</small></div><div class="stat"><b>' + (u.reports || 0) + '</b><small>Open reports</small></div></div>' +
+      (u.reports ? '<div style="margin:-4px 0 12px"><button class="b gray" data-reports-of="' + esc(u.username) + '">🚩 See reports about ' + esc(u.username) + '</button></div>' : '') +
       '<small style="opacity:.6">Johnny Bucks and stats are from their last cloud save (' + ago(u.last_save) + ').</small>' +
       themeForm(u) +
       '<h4>Most played</h4><ul class="games">' + games + '</ul>' +
-      (b ? '<div class="banf"><b>Banned ' + (b.until ? 'until ' + new Date(b.until).toLocaleString() : 'permanently') + '</b><span>Reason: ' + esc(b.reason || 'none given') + '</span><small style="opacity:.7">Banned ' + ago(b.at) + '</small><div class="r"><button class="b ok" data-unban>Unban ' + esc(u.username) + '</button></div></div>'
+      (u.admin ? '<div class="banf"><b>🛡️ Permanent admin</b><small style="opacity:.75">This account is always an admin and can\'t be banned.</small></div>' : b ? '<div class="banf"><b>Banned ' + (b.until ? 'until ' + new Date(b.until).toLocaleString() : 'permanently') + '</b><span>Reason: ' + esc(b.reason || 'none given') + '</span><small style="opacity:.7">Banned ' + ago(b.at) + '</small><div class="r"><button class="b ok" data-unban>Unban ' + esc(u.username) + '</button></div></div>'
         : '<div class="banf"><b>Ban this player</b><div class="r"><input id="jgap-reason" maxlength="300" placeholder="Reason (they will see this)"></div>' +
           '<div class="r"><select id="jgap-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Permanent</option></select>' +
           '<button class="b" data-ban>Ban ' + esc(u.username) + '</button></div><small style="opacity:.7">They are signed out everywhere straight away and can\'t log in until the ban ends.</small></div>') +
@@ -94,8 +104,55 @@
       '<input id="jgap-tnote" maxlength="60" placeholder="Message (optional)"><button class="b ok" data-theme>Give to ' + esc(u.username) + '</button></div>' +
       '<small style="opacity:.7">Added to their account the next time they have Johnny Games open while logged in (within a minute if they\'re on now). Waits up to 90 days.</small><div id="jgap-tmsg"></div></div>';
   }
+  // ---------- Reports ----------
+  function openCount() { return reports ? reports.filter(function (r) { return !r.resolved_at; }).length : 0; }
+  function tabs() {
+    var n = openCount();
+    root.querySelector('.vt').innerHTML = '<button data-view="players" class="' + (view === 'players' ? 'on' : '') + '">👥 Players</button>' +
+      '<button data-view="reports" class="' + (view === 'reports' ? 'on' : '') + '">🚩 Reports' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>';
+  }
+  function repList() {
+    if (!reports) return '<div class="msg">Loading reports…</div>';
+    var list = reports.filter(function (r) {
+      if (rfilter === 'open' && r.resolved_at) return false;
+      if (rfilter === 'done' && !r.resolved_at) return false;
+      return !rq || r.target.toLowerCase().indexOf(rq) > -1 || r.reporter.toLowerCase().indexOf(rq) > -1;
+    });
+    if (!list.length) return '<div class="msg">' + (rfilter === 'open' && !rq ? '✅ No open reports. Nice.' : 'No reports match.') + '</div>';
+    return list.map(function (r) {
+      return '<div class="rep' + (r.resolved_at ? ' done' : '') + '"><div class="h"><b>⚠️ <span class="who" data-who="' + esc(r.target) + '">' + esc(r.target) + '</span></b>' +
+        '<small>reported by <span class="who" data-who="' + esc(r.reporter) + '">' + esc(r.reporter) + '</span> · ' + esc(r.where) + ' · ' + ago(r.at) + '</small>' +
+        (r.resolved_at ? '<span class="tag ok">Dealt with' + (r.resolved_by ? ' by ' + esc(r.resolved_by) : '') + ' · ' + ago(r.resolved_at) + '</span>' : '') + '</div>' +
+        (r.message ? '<q>' + esc(r.message) + '</q>' : '<div class="why" style="opacity:.6">No message attached.</div>') +
+        (r.reason && r.reason !== 'chat' ? '<div class="why">Reason: ' + esc(r.reason) + '</div>' : '') +
+        '<div class="acts"><button class="b gray" data-who="' + esc(r.target) + '">View ' + esc(r.target) + '</button>' +
+        (r.resolved_at ? '<button class="b gray" data-reopen="' + r.id + '">Reopen</button>' : '<button class="b ok" data-resolve="' + r.id + '">✓ Mark as dealt with</button>') + '</div></div>';
+    }).join('');
+  }
+  function renderReports(note) {
+    var body = root.querySelector('.body');
+    body.innerHTML = '<div class="tools" style="padding-top:12px"><input id="jgap-rq" placeholder="Search by player…" value="' + esc(rq) + '">' +
+      '<select id="jgap-rf"><option value="open">Open</option><option value="done">Dealt with</option><option value="all">All reports</option></select>' +
+      '<button class="b gray" data-rreload>↻ Refresh</button></div><div class="list">' + (note ? '<div class="msg">' + note + '</div>' : repList()) + '</div>';
+    body.querySelector('#jgap-rf').value = rfilter;
+  }
+  function loadReports() {
+    if (rbusy) return; rbusy = true; if (view === 'reports') renderReports('Loading reports…');
+    call({ action: 'admin_reports' }).then(function (d) {
+      rbusy = false;
+      if (d.reports) { reports = d.reports; tabs(); if (view === 'reports') renderReports(); }
+      else if (view === 'reports') renderReports(esc(d._status === 401 ? 'The server did not accept your admin sign-in. Sign in again.' : d.error || 'Could not load reports.'));
+    });
+  }
+  function showPlayer(name) {
+    view = 'players'; sel = name; tabs();
+    if (!users.length) { load(); return; }
+    render(); var det = root.querySelector('.det'); if (det) det.scrollTop = 0;
+  }
+
   function render(note) {
     if (!root) return;
+    if (view === 'reports') return renderReports(note);
     var u = sel && users.filter(function (x) { return x.username === sel; })[0];
     var body = root.querySelector('.body');
     if (u) { body.innerHTML = detail(u); return; }
@@ -109,13 +166,30 @@
     call({ action: 'admin_users' }).then(function (d) {
       busy = false;
       if (d.users) { users = d.users; render(); }
-      else render(esc(d._status === 401 ? 'The server did not accept the admin password. Sign in with the Admin button again.' : d.error || 'Could not load players.'));
+      else render(esc(d._status === 401 ? 'The server did not accept your admin sign-in. Sign in again.' : d.error || 'Could not load players.'));
     });
   }
   function setMsg(t, bad) { var m = doc.getElementById('jgap-msg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
   function onClick(e) {
     var t = e.target;
     if (t === root || t.closest('[data-close]')) return close();
+    var vb = t.closest('[data-view]'); if (vb) { view = vb.getAttribute('data-view'); if (view === 'players') sel = null; tabs(); render(); if (view === 'reports' && !reports) loadReports(); return; }
+    if (t.closest('[data-rreload]')) return loadReports();
+    var ro = t.closest('[data-reports-of]'); if (ro) { view = 'reports'; rq = ro.getAttribute('data-reports-of').toLowerCase(); rfilter = 'all'; tabs(); render(); if (!reports) loadReports(); return; }
+    var who = t.closest('[data-who]'); if (who) return showPlayer(who.getAttribute('data-who'));
+    var rs = t.closest('[data-resolve],[data-reopen]');
+    if (rs) {
+      var reopen = rs.hasAttribute('data-reopen'), id = +(rs.getAttribute(reopen ? 'data-reopen' : 'data-resolve'));
+      rs.disabled = true;
+      call({ action: 'admin_report_resolve', id: id, reopen: reopen }).then(function (d) {
+        if (!d.ok) { rs.disabled = false; alert(d.error || 'Could not update that report.'); return; }
+        (reports || []).forEach(function (r) { if (r.id === id) { r.resolved_at = reopen ? null : new Date().toISOString(); r.resolved_by = reopen ? null : (window.JG_ADMIN_ACCOUNT || 'admin'); } });
+        // keep the Players list's open-report counts in step
+        users.forEach(function (u) { u.reports = (reports || []).filter(function (r) { return r.target === u.username && !r.resolved_at; }).length; });
+        tabs(); render();
+      });
+      return;
+    }
     var th = t.closest('th[data-sort]'); if (th) { sort = th.getAttribute('data-sort'); return render(); }
     if (t.closest('[data-reload]')) return load();
     if (t.closest('[data-back]')) { sel = null; return render(); }
@@ -149,18 +223,20 @@
   }
   function close() { if (root) root.classList.remove('open'); doc.removeEventListener('keydown', esc_); }
   function esc_(e) { if (e.key === 'Escape') close(); }
-  function open() {
-    if (!window.JG_ADMIN_PASSWORD) { alert('Sign in with the Admin button first.'); return; }
+  function open(which) {
+    if (!window.JG_ADMIN_PASSWORD) { alert('Use Admin login in Settings first.'); return; }
     if (!root) {
       var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
       root = doc.createElement('div'); root.id = 'jgap';
-      root.innerHTML = '<div class="box" role="dialog" aria-label="Players"><header><h2>👥 Players</h2><button class="x" data-close aria-label="Close">✕</button></header><div class="body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div>';
+      root.innerHTML = '<div class="box" role="dialog" aria-label="Admin"><header><h2>🛡️ Admin</h2><div class="vt"></div><button class="x" data-close aria-label="Close">✕</button></header><div class="body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div>';
       doc.body.appendChild(root);
       root.addEventListener('click', onClick);
-      root.addEventListener('input', function (e) { if (e.target.id === 'jgap-q') { q = e.target.value.trim().toLowerCase(); var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
-      root.addEventListener('change', function (e) { if (e.target.id === 'jgap-f') { filter = e.target.value; var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
+      root.addEventListener('input', function (e) { if (e.target.id === 'jgap-rq') { rq = e.target.value.trim().toLowerCase(); var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-q') { q = e.target.value.trim().toLowerCase(); var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
+      root.addEventListener('change', function (e) { if (e.target.id === 'jgap-rf') { rfilter = e.target.value; var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-f') { filter = e.target.value; var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
     }
-    sel = null; root.classList.add('open'); doc.addEventListener('keydown', esc_); load();
+    view = which === 'reports' ? 'reports' : 'players'; sel = null; rq = ''; rfilter = 'open';
+    root.classList.add('open'); doc.addEventListener('keydown', esc_); tabs();
+    load(); loadReports();
   }
   window.JGAdminPanel = { open: open, _set: function (u) { users = u; render(); } };
 })();

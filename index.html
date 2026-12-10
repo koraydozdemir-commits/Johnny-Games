@@ -100,28 +100,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
 #jg-dialog h2{color:var(--txt);font-size:24px}
 #jg-dialog button,#jg-dialog select{min-height:42px;margin:4px;padding:0 12px;border:1px solid #ffffff24;border-radius:10px;background:#242236;color:#f4f2ff}
 #jg-dialog button:hover{border-color:#ae97ff}
-#cbtn{position:fixed;right:18px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;min-height:42px;padding:0 15px;border:1px solid #ffffff2a;border-radius:11px;background:rgba(20,18,32,.9);box-shadow:0 8px 26px #0008;color:#fff;font-size:12px;font-weight:750;backdrop-filter:blur(14px);transition:transform .18s,background .18s}
-#cbtn:hover{transform:translateY(-2px);background:#242039}
-#chat{position:fixed;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:60;width:min(410px,calc(100vw - 24px));height:min(540px,72vh);display:none;flex-direction:column;overflow:hidden;border:1px solid #ffffff2e;border-radius:17px;background:linear-gradient(165deg,#1b1a2b,#10111b);box-shadow:0 24px 80px #000b}
-#chat.on{display:flex}
-#chathead{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #2a2840}
-#chathead .chat-title{flex:1;font-weight:850;letter-spacing:.02em}
-#chathead .live-dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px #4ade8066}
-#adminBtn,#chatclose{min-height:32px;padding:0 9px;border:1px solid #393653;border-radius:9px;background:#222137;color:#ded7ff;font-size:11px;font-weight:750}
-#chatclose{width:32px;padding:0;color:#ddd}
-#cnote,#cstatus{padding:8px 12px;border-bottom:1px solid #29263e;color:#aaa7c2;font-size:11px}
-#cstatus{background:#7c5cff12}
-#cmsgs{flex:1;overflow-y:auto;padding:14px 12px;font-size:14px;scrollbar-width:thin;scrollbar-color:#4a426d transparent}
-#cmsgs .msg{position:relative;margin:0 0 10px;padding:10px 11px;border:1px solid #2b2940;border-radius:13px;background:#ffffff09;overflow-wrap:anywhere}
-#cmsgs .msg-head{display:flex;align-items:center;gap:7px;margin-bottom:4px;flex-wrap:wrap}
-#cmsgs b{color:#c1b1ff;font-size:13px}
-#cmsgs .stamp{margin-left:auto;color:#89869e;font-size:11px}
-#cmsgs .msg-body{line-height:1.45;white-space:pre-wrap}
-#cmsgs .del{padding:3px 7px;border:1px solid #6e3349;border-radius:7px;background:#321b29;color:#ff9db4;font-size:11px;cursor:pointer}
-#cform{display:flex;gap:8px;padding:10px;border-top:1px solid #2a2840;background:#0002}
-#cform input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid #ffffff22;border-radius:12px;background:#0f0f1c;color:var(--txt);font-size:16px}
-#cform button{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:linear-gradient(135deg,#8b5cf6,#5b4bdb);color:#fff;font-weight:800}
-#cform input:focus{outline:2px solid #7c5cff;outline-offset:1px}
 @media(min-width:761px) and (max-width:1080px){
  :root{--rail-h:66px}
  .console-rail{gap:12px;padding-inline:16px}
@@ -134,8 +112,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
  .count{display:none}
  #jg-tools{justify-content:center;flex-wrap:wrap;margin:0}
  #jg-tools button,#jg-tools select,#jg-tools .jg-popular,#jg-feedback summary{height:32px;padding-inline:8px;font-size:10px}
- #cbtn{right:16px;bottom:calc(82px + env(safe-area-inset-bottom))}
- #chat{bottom:calc(130px + env(safe-area-inset-bottom))}
 }
 @media(max-width:760px){
  :root{--rail-h:56px;--page-pad:10px}
@@ -177,8 +153,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
  #selectedGameInfo{min-height:44px;margin:0 7px}
  #selectedGameInfo strong{font-size:clamp(20px,6vw,26px)}
  #selectedGameInfo span{font-size:9px}
- #cbtn{right:10px;bottom:calc(88px + env(safe-area-inset-bottom));min-height:34px;padding:0 10px;font-size:10px}
- #chat{right:8px;bottom:calc(132px + env(safe-area-inset-bottom));width:calc(100vw - 16px);height:min(62vh,520px)}
 }
 @media(max-width:390px){
  .console-rail{gap:4px}
@@ -193,8 +167,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
  #grid.grid{height:clamp(230px,48vh,350px);padding-block:18px}
  #grid.grid>.card{height:clamp(190px,39vh,280px);min-height:190px}
  #grid.grid>.card.is-selected{transform:scale(1.1)}
- #cbtn{bottom:calc(88px + env(safe-area-inset-bottom))}
- #chat{bottom:calc(132px + env(safe-area-inset-bottom))}
 }
 @media(min-width:761px) and (max-height:700px){
  html,body{height:auto;overflow-y:auto}
@@ -255,13 +227,6 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
   #jg-feedback summary{width:auto;padding:0 12px;font-size:10px}
   #jg-feedback summary:after{font-size:9px}
   #jg-feedback[open] a{position:fixed;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));width:min(260px,calc(100vw - 24px))}
-  #cbtn{right:12px;bottom:calc(115px + env(safe-area-inset-bottom));min-height:42px;padding:0 13px;font-size:11px}
-  #chat{right:8px;left:8px;bottom:calc(166px + env(safe-area-inset-bottom));width:auto;height:min(58svh,500px);max-height:calc(100svh - 190px);border-radius:16px}
-  #chathead{padding:10px}
-  #adminBtn,#chatclose{min-height:38px}
-  #cmsgs{font-size:14px}
-  #cform{padding:9px}
-  #cform input,#cform button{min-height:46px}
   #jg-modal{padding:10px}
   #jg-dialog{max-height:calc(100svh - 20px);padding:18px}
 }
@@ -278,12 +243,10 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inh
   .console-main main{position:relative;top:auto;left:auto;transform:none;padding:112px 0 10px}
   #grid.grid{height:300px;min-height:280px}
   #grid.grid>.card{height:250px;min-height:230px}
-  #cbtn{bottom:calc(115px + env(safe-area-inset-bottom))}
-  #chat{bottom:calc(166px + env(safe-area-inset-bottom))}
 }
 @media(hover:none) and (pointer:coarse){
   #grid .card:hover{transform:inherit}
-  button,.tab,#jg-tools button,#jg-tools select,#cbtn{touch-action:manipulation}
+  button,.tab,#jg-tools button,#jg-tools select{touch-action:manipulation}
 }
 
 
@@ -484,13 +447,6 @@ body:before{
 .site-footer nav{display:flex;gap:16px;flex-wrap:wrap}
 .site-footer a{color:#b7afcf;text-decoration:none}
 .site-footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
-#cbtn{
- right:22px;bottom:22px;min-height:46px;padding:0 17px;border:1px solid rgba(201,186,255,.32);
- border-radius:14px;background:rgba(22,20,40,.9);box-shadow:0 10px 30px rgba(0,0,0,.4);
- color:#fff;font-size:12px;font-weight:800;backdrop-filter:blur(18px);
-}
-#cbtn:hover{background:#292342}
-#chat{right:18px;bottom:78px;border-color:rgba(191,174,255,.24);box-shadow:0 28px 90px rgba(0,0,0,.65)}
 #jg-modal{z-index:120}
 #jg-dialog{border-color:rgba(191,174,255,.22);box-shadow:0 28px 90px rgba(0,0,0,.68)}
 #jg-dialog h2{letter-spacing:-.035em}
@@ -566,8 +522,6 @@ body:before{
  #jg-play-selected{width:min(100%,230px);min-width:0;min-height:46px;font-size:12px}
  .site-footer{flex-direction:column;align-items:flex-start;gap:10px;margin-top:8px;padding-top:18px;font-size:10px}
  .site-footer nav{gap:13px}
- #cbtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:42px;padding:0 13px;border-radius:13px;font-size:11px}
- #chat{left:8px;right:8px;bottom:calc(66px + env(safe-area-inset-bottom));width:auto;height:min(65svh,520px);max-height:calc(100svh - 90px)}
  #jg-modal{padding:10px}
  #jg-dialog{max-height:calc(100svh - 20px);padding:18px}
 }
@@ -610,7 +564,6 @@ body.jg-light #grid .card .fav{background:rgba(255,255,255,.9);color:#5c5078;bor
 body.jg-light #grid .card .jg-badge{background:rgba(255,255,255,.9);color:#4b3b8b;border-color:rgba(45,35,85,.16)}
 body.jg-light #jg-tools .jg-popular{background:#fff;color:#37304f;border-color:#d8d0f3}
 body.jg-light #jg-feedback summary{background:#eee9ff;color:#45377c;border-color:#cfc3ff}
-body.jg-light #cbtn{background:rgba(255,255,255,.92);color:#302849;border-color:#d5ccef}
 
 
 /* Sponsored placements */
@@ -766,9 +719,6 @@ body.jg-gridview #selectedGameInfo{display:none}
 </div>
 <footer class="site-footer"><div><strong>JOHNNY GAMES</strong><p>Press play. Stay awhile.</p><small id="jg-stats" aria-live="polite">Your local play stats will appear here.</small></div><nav aria-label="Footer links"><a href="analytics.html">Popular games</a><a href="https://forms.gle/5QXE8RFMUHAxRxx16" target="_blank" rel="noopener noreferrer">Send feedback</a><a href="https://johnny-games-proxy.onrender.com/" target="_blank" rel="noopener noreferrer">Games browser</a></nav></footer>
 </div>
-<button id="cbtn">&#128172; Chat</button>
-<div id="chat" role="dialog" aria-label="Johnny Games community chat"><div id="chathead"><span class="chat-title"><span class="live-dot"></span>JOHNNY LOUNGE</span><button id="adminBtn" type="button">Admin login</button><button id="chatclose" type="button" aria-label="Close chat">×</button></div><div id="cnote">Keep it friendly. Messages automatically expire after 6 hours.</div><div id="cstatus" role="status">Connecting to chat…</div><div id="cmsgs" aria-live="polite"></div>
-<form id="cform"><input id="cin" maxlength="200" placeholder="Send a message…" autocomplete="off" aria-label="Chat message"><button type="submit">Send</button></form></div>
 <script>
 (function(){
 'use strict';
@@ -859,56 +809,8 @@ function loadGames(){
 loadGames();
 document.getElementById('rnd').addEventListener('click',function(){
  var g=S.games.filter(function(x){return!x.ext});if(g.length){var pick=g[Math.random()*g.length|0];if(pick.ext&&window.trackPlay)window.trackPlay(pick.name);location.href=pick.href}});
-// ---- Johnny Lounge chat ----
-var BAD=/\b(fuck|shit|bitch|cunt|nigg\w*|fag\w*|retard\w*|rape|slut|whore)\b/gi,last=0,timer=0,adminMode=false,pollBusy=false;
-var cb=$('cbtn'),ch=$('chat'),cm=$('cmsgs'),status=$('cstatus'),adminBtn=$('adminBtn');
-var SIX_HOURS=6*60*60*1000,ADMIN_API='https://johnny-games-proxy.onrender.com/api',adminPassword='';
-function setStatus(t){status.textContent=t}
-function timeLabel(t){var now=Date.now(),diff=Math.max(0,now-t);if(diff<60000)return 'just now';if(diff<3600000)return Math.floor(diff/60000)+'m ago';if(diff<86400000)return Math.floor(diff/3600000)+'h ago';return new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
-function removeMessage(key){return fetch(ADMIN_API+'/chat/'+encodeURIComponent(key),{method:'DELETE',headers:{'Authorization':'Bearer '+adminPassword}}).then(function(r){if(!r.ok)throw new Error('delete denied')})}
-function keyTime(k){var chars='-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz',t=0;if(!k||k.length<8)return 0;for(var i=0;i<8;i++){var n=chars.indexOf(k.charAt(i));if(n<0)return 0;t=t*64+n}return t}
-function poll(){
- if(pollBusy)return;pollBusy=true;
- fetch(ADMIN_API+'/chat',{cache:'no-store'}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(d){throw new Error(d.error||('Chat service returned HTTP '+r.status))});return r.json()}).then(function(d){
-  if(!d){cm.innerHTML='';setStatus('No messages yet — start the conversation!');return}
-  var keys=Object.keys(d).sort(),now=Date.now(),a=[];
-  keys.forEach(function(k){var m=d[k];if(!m||!m.n||!m.m)return;var ts=Number(m.t)||keyTime(k);
-   if(ts&&now-ts>SIX_HOURS)return;a.push({key:k,m:m,ts:ts});
-  });
-  cm.innerHTML='';
-  a.forEach(function(item){
-   var m=item.m,e=document.createElement('div');e.className='msg';
-   var head=document.createElement('div');head.className='msg-head';
-   var b=document.createElement('b');b.textContent=String(m.n).slice(0,12);head.appendChild(b);
-   var stamp=document.createElement('span');stamp.className='stamp';stamp.textContent=item.ts?timeLabel(item.ts):'older message';head.appendChild(stamp);
-   if(adminMode){var del=document.createElement('button');del.className='del';del.type='button';del.textContent='Delete';del.setAttribute('aria-label','Delete message from '+String(m.n).slice(0,12));del.onclick=function(){if(!confirm('Delete this message?'))return;del.disabled=true;removeMessage(item.key).then(poll).catch(function(){setStatus('Delete failed. Check the proxy admin credentials and try again.');del.disabled=false})};head.appendChild(del)}
-   var body=document.createElement('div');body.className='msg-body';body.textContent=String(m.m).slice(0,200).replace(BAD,'***');
-   e.appendChild(head);e.appendChild(body);cm.appendChild(e);
-  });
-  setStatus((adminMode?'ADMIN MODE · ':'')+a.length+' recent message'+(a.length===1?'':'s')+' · messages expire after 6 hours');
-  if(cm.scrollHeight-cm.scrollTop-cm.clientHeight<100)cm.scrollTop=cm.scrollHeight;
- }).catch(function(error){setStatus(error&&error.message?error.message:'Chat could not connect. Check the proxy service and try again.')}).finally(function(){pollBusy=false})
-}
-function openChat(){ch.classList.add('on');cb.setAttribute('aria-expanded','true');poll();clearInterval(timer);timer=setInterval(poll,5000);setTimeout(function(){$('cin').focus()},50)}
-function closeChat(){ch.classList.remove('on');cb.setAttribute('aria-expanded','false');clearInterval(timer);timer=0}
-cb.setAttribute('aria-expanded','false');cb.onclick=function(){if(ch.classList.contains('on'))closeChat();else openChat()};
-$('chatclose').onclick=closeChat;
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ch.classList.contains('on'))closeChat();if(e.key==='/'&&!/input|textarea/i.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$('q').focus()}});
-adminBtn.onclick=function(){
- if(adminMode){adminMode=false;adminPassword='';window.JG_ADMIN_PASSWORD='';adminBtn.textContent='Admin login';poll();return}
- var code=prompt('Enter the Johnny Games admin password:');if(code===null)return;
- fetch(ADMIN_API+'/admin/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:code})})
-  .then(function(r){if(!r.ok)throw new Error(r.status===503?'Admin password is not configured on the proxy.':'Incorrect admin password.');adminPassword=code;window.JG_ADMIN_PASSWORD=code;adminMode=true;adminBtn.textContent='Admin: ON';poll();alert('Admin mode enabled for this page.')})
-  .catch(function(e){alert(e.message||'Admin login could not be verified.')});
-};
-$('cform').addEventListener('submit',function(e){
- e.preventDefault();var t=$('cin').value.trim();if(!t||Date.now()-last<1800)return;
- var n=store.get('jg_name','');
- if(!n){n=(prompt('Choose a chat name (max 12 characters)')||'').trim().slice(0,12).replace(BAD,'***');if(!n)return;store.set('jg_name',n)}
- if(!/[a-z0-9]/i.test(n)){alert('Please choose a chat name with at least one letter or number.');return}
- last=Date.now();$('cin').value='';
- fetch(ADMIN_API+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:n,m:t.slice(0,200)})}).then(function(r){if(!r.ok)throw new Error('send failed');poll()}).catch(function(){setStatus('Message could not be sent. Please try again.');$('cin').value=t});
-});
+// "/" jumps to the search box
+document.addEventListener('keydown',function(e){if(e.key==='/'&&!/input|textarea/i.test(document.activeElement.tagName)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$('q').focus()}});
 
 })();
 </script>
@@ -975,8 +877,28 @@ document.getElementById('jg-feature').addEventListener('click',function(){
 });
 document.addEventListener('click',function(e){if(e.target.closest('#jg-dialog [data-rate]')){var n=body.querySelector('h2').textContent;state.ratings[n]=Number(e.target.closest('[data-rate]').dataset.rate);save();show(n,'<p>Thanks! Your rating is saved on this device.</p><p>'+('★'.repeat(state.ratings[n]))+'</p>')}});
 document.addEventListener('click',function(e){var a=e.target.closest('#grid .card a');if(!a||!window.jgCarouselPlay)return;window.jgCarouselPlay=false;var n=a.querySelector('p')?.textContent;if(n){if(a.target)trackPlay(n);state.plays[n]=(state.plays[n]||0)+1;var d=new Date().toDateString();if(state.day!==d){state.today=0;state.day=d}state.today++;var h=JSON.parse(localStorage.getItem('jg_recent')||'[]');h=[n].concat(h.filter(function(x){return x!==n})).slice(0,30);localStorage.setItem('jg_recent',JSON.stringify(h));save();setTimeout(apply,0)}},true);
+// ---- Admin login (used to live in the Johnny Lounge chat). Admin accounts like koray are admins automatically. ----
+var ADMIN_VERIFY='https://johnny-games-proxy.onrender.com/api/admin/verify';
+function renderAdminBox(){
+ var box=document.getElementById('jg-admin-box');if(!box)return;
+ var pw=window.JG_ADMIN_PASSWORD||'',acct=window.JG_ADMIN_ACCOUNT||'';
+ if(pw&&acct)box.innerHTML='<small>🛡️ You\'re an admin because you\'re signed in as <b>'+acct.replace(/[&<>"']/g,'')+'</b>. Admin tools are in the 🛡️ Admin tab of Your Johnny Games.</small>';
+ else if(pw)box.innerHTML='<button id="jg-admin-out" type="button">🛡️ Admin: ON · Turn off</button>';
+ else box.innerHTML='<button id="jg-admin-in" type="button">🛡️ Admin login</button>';
+}
+document.addEventListener('jg-admin',renderAdminBox);
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(t.id==='jg-admin-out'){window.JG_ADMIN_PASSWORD='';window.JG_ADMIN_ACCOUNT='';document.dispatchEvent(new CustomEvent('jg-admin',{detail:{on:false}}));return}
+ if(t.id!=='jg-admin-in')return;
+ var code=prompt('Enter the Johnny Games admin password:');if(code===null)return;
+ t.disabled=true;t.textContent='Checking…';
+ fetch(ADMIN_VERIFY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:code})})
+  .then(function(r){if(!r.ok)throw new Error(r.status===503?'Admin password is not configured on the server.':'Incorrect admin password.');window.JG_ADMIN_PASSWORD=code;window.JG_ADMIN_ACCOUNT='';document.dispatchEvent(new CustomEvent('jg-admin',{detail:{on:true}}));alert('Admin mode is on for this page. Admin tools are in the 🛡️ Admin tab of Your Johnny Games.')})
+  .catch(function(err){alert(err.message||'Admin login could not be verified.');renderAdminBox()});
+});
 document.getElementById('jg-settings').addEventListener('click',function(){
- show('Settings & saved data','<p>Appearance</p><button id="jg-theme" type="button">Toggle light/dark theme</button><p>Manage your local profile and progress</p><button id="jg-export" type="button">Export saved data</button><label><p>Import saved data (JSON)</p><input id="jg-import" type="file" accept="application/json"></label><p><button id="jg-reset" type="button">Reset local Johnny Games data</button></p><small>Your settings and progress stay in this browser unless you export them.</small>');
+ show('Settings & saved data','<p>Appearance</p><button id="jg-theme" type="button">Toggle light/dark theme</button><p>Manage your local profile and progress</p><button id="jg-export" type="button">Export saved data</button><label><p>Import saved data (JSON)</p><input id="jg-import" type="file" accept="application/json"></label><p><button id="jg-reset" type="button">Reset local Johnny Games data</button></p><small>Your settings and progress stay in this browser unless you export them.</small><p>Admin</p><div id="jg-admin-box"></div>');renderAdminBox();
 });
 document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('#jg-theme')){document.body.classList.toggle('jg-light');try{localStorage.setItem('jg_theme',document.body.classList.contains('jg-light')?'light':'dark')}catch(err){}}
 if(e.target.id==='jg-export'){var data={extra:state,favorites:JSON.parse(localStorage.getItem('jg_favs')||'[]'),recent:JSON.parse(localStorage.getItem('jg_recent')||'[]'),name:localStorage.getItem('jg_name')};var u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));var a=document.createElement('a');a.href=u;a.download='johnny-games-save.json';a.click();URL.revokeObjectURL(u)}
@@ -1049,16 +971,10 @@ fetch('https://johnny-games-proxy.onrender.com/api/ads',{cache:'no-store'}).then
 function resizeImage(file,maxW,maxH,quality){return new Promise(function(resolve,reject){if(!file)return resolve('');var reader=new FileReader();reader.onerror=reject;reader.onload=function(){var im=new Image();im.onerror=reject;im.onload=function(){var scale=Math.min(1,maxW/im.width,maxH/im.height),w=Math.round(im.width*scale),h=Math.round(im.height*scale),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(im,0,0,w,h);resolve(canvas.toDataURL('image/jpeg',quality))};im.src=reader.result};reader.readAsDataURL(file)})}
 function readExisting(){return fetch('https://johnny-games-proxy.onrender.com/api/ads',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Could not load ad settings.');return r.json()}).then(function(v){return v||{}})}
 function write(data){var password=window.JG_ADMIN_PASSWORD||'';if(!password)return Promise.reject(new Error('Sign in as admin before saving ads.'));return fetch('https://johnny-games-proxy.onrender.com/api/ads',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+password},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw new Error(r.status===401?'Admin session expired. Sign in again.':'The proxy rejected the save.');return null})}
-function adminAuth(){if(!window.JG_ADMIN_PASSWORD){alert('Please sign in through the chat admin button first.');return}openManager()}
 function openManager(){
  readExisting().then(function(d){document.getElementById('jg-banner-url').value=d.banner&&d.banner.url||'';document.getElementById('jg-popup-url').value=d.popup&&d.popup.url||'';admin.classList.add('on')}).catch(function(){admin.classList.add('on')});
 }
-var adminBtn=document.getElementById('adminBtn');
-if(adminBtn){
- var manage=document.createElement('button');manage.type='button';manage.textContent='Manage ads';manage.style.display='none';manage.style.cssText+='border:1px solid #ffffff35;border-radius:7px;background:#242b3d;color:white;padding:6px 9px;cursor:pointer;font-size:12px';manage.onclick=openManager;adminBtn.parentNode.insertBefore(manage,adminBtn.nextSibling);
- new MutationObserver(function(){manage.style.display=adminBtn.textContent.indexOf('Admin: ON')!==-1?'inline-block':'none'}).observe(adminBtn,{childList:true,characterData:true,subtree:true});
- manage.addEventListener('click',function(e){e.stopPropagation()});
-}
+window.JGAdsManager={open:openManager}; // opened from the Admin tab in Your Johnny Games
 document.getElementById('jg-ad-save').onclick=async function(){
  var status=document.getElementById('jg-ad-status'),btn=this;btn.disabled=true;status.textContent='Preparing images…';
  try{var d=await readExisting(),bf=document.getElementById('jg-banner-file').files[0],pf=document.getElementById('jg-popup-file').files[0];

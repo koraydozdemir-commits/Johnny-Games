@@ -217,11 +217,35 @@ function passwordMatches(password) {
   try { expected = Buffer.from(adminPasswordHash, "hex"); } catch { return false; }
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
-function requireAdmin(request, response, next) {
+// Admin accounts (e.g. "koray") send "jg:<account session token>" instead of the admin password.
+// The Johnny Games accounts server decides whether that account is an admin; answers are cached briefly.
+const ACCOUNTS_API = "https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts";
+const ACCOUNTS_KEY = "sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV";
+const accountAdminCache = new Map();
+async function accountIsAdmin(value) {
+  if (typeof value !== "string" || !/^jg:[0-9a-f]{64}$/.test(value)) return false;
+  const key = createHash("sha256").update(value, "utf8").digest("hex");
+  const hit = accountAdminCache.get(key);
+  if (hit && hit.until > Date.now()) return hit.ok;
+  let ok = false;
+  try {
+    const r = await fetch(ACCOUNTS_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: ACCOUNTS_KEY },
+      body: JSON.stringify({ action: "admin_check", admin: value }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    ok = r.ok;
+  } catch { return false; }
+  if (accountAdminCache.size > 500) accountAdminCache.clear();
+  accountAdminCache.set(key, { ok, until: Date.now() + (ok ? 10 : 1) * 60_000 });
+  return ok;
+}
+async function requireAdmin(request, response, next) {
   const header = request.get("Authorization") || "";
   const password = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!passwordMatches(password)) return response.sendStatus(401);
-  next();
+  if (passwordMatches(password) || await accountIsAdmin(password)) return next();
+  response.sendStatus(401);
 }
 app.options("/api/admin/verify", apiCors, (_, response) => response.sendStatus(204));
 app.post("/api/admin/verify", apiCors, (request, response) => {
@@ -229,54 +253,8 @@ app.post("/api/admin/verify", apiCors, (request, response) => {
   if (!passwordMatches(request.body && request.body.password)) return response.sendStatus(401);
   response.sendStatus(204);
 });
-const chatRateWindows = new Map();
-function limitChat(request, response, next) {
-  const now = Date.now();
-  const key = request.ip || "unknown";
-  let window = chatRateWindows.get(key);
-  if (!window || now - window.start >= 60_000) {
-    window = { start: now, count: 0 };
-    chatRateWindows.set(key, window);
-  }
-  window.count += 1;
-  if (window.count > 20) return response.status(429).json({ error: "Chat rate limit reached. Try again shortly." });
-  next();
-}
-app.options("/api/chat", apiCors, (_, response) => response.sendStatus(204));
-app.get("/api/chat", apiCors, async (_, response) => {
-  if (!adminDb) return response.status(503).json({ error: firebaseStatus === "missing" ? "Chat is offline: the Firebase service-account secret is missing from the proxy environment." : "Chat is offline: the Firebase service-account secret is invalid. Check the proxy logs for the safe initialization error." });
-  try {
-    const snapshot = await adminDb.ref("chat").orderByKey().limitToLast(100).get();
-    response.json(snapshot.exists() ? snapshot.val() : {});
-  } catch {
-    response.status(503).json({ error: "Chat messages could not be loaded." });
-  }
-});
-app.post("/api/chat", apiCors, limitChat, async (request, response) => {
-  if (!adminDb) return response.status(503).json({ error: firebaseStatus === "missing" ? "Chat is offline: the Firebase service-account secret is missing from the proxy environment." : "Chat is offline: the Firebase service-account secret is invalid. Check the proxy logs for the safe initialization error." });
-  const body = request.body || {};
-  const name = typeof body.n === "string" ? body.n.trim().slice(0, 12) : "";
-  const message = typeof body.m === "string" ? body.m.trim().slice(0, 200) : "";
-  if (!name || !/[a-z0-9]/i.test(name) || !message) return response.status(400).json({ error: "Invalid chat message." });
-  try {
-    await adminDb.ref("chat").push().set({ n: name, m: message, t: Date.now() });
-    response.sendStatus(204);
-  } catch {
-    response.status(503).json({ error: "Chat message could not be sent." });
-  }
-});
-app.options("/api/chat/:key", apiCors, (_, response) => response.sendStatus(204));
-app.delete("/api/chat/:key", apiCors, requireAdmin, async (request, response) => {
-  if (!adminDb) return response.status(503).json({ error: firebaseStatus === "missing" ? "Chat is offline: the Firebase service-account secret is missing from the proxy environment." : "Chat is offline: the Firebase service-account secret is invalid. Check the proxy logs for the safe initialization error." });
-  const key = request.params.key;
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(key)) return response.sendStatus(400);
-  try {
-    await adminDb.ref("chat").child(key).remove();
-    response.sendStatus(204);
-  } catch {
-    response.status(503).json({ error: "The chat message could not be deleted." });
-  }
-});
+// Johnny Lounge chat was removed from the site, so its /api/chat routes are gone.
+// The expiry sweep below still clears out any old messages left in Firebase.
 app.options("/api/ads", apiCors, (_, response) => response.sendStatus(204));
 app.get("/api/ads", apiCors, async (_, response) => {
   if (!adminDb) return response.status(503).json({ error: firebaseStatus === "missing" ? "Chat is offline: the Firebase service-account secret is missing from the proxy environment." : "Chat is offline: the Firebase service-account secret is invalid. Check the proxy logs for the safe initialization error." });

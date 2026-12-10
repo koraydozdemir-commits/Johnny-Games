@@ -58,7 +58,10 @@ body{background:radial-gradient(ellipse at 50% -30%,rgba(102,78,210,.2),transpar
  .tb{flex-basis:54px;gap:6px;padding-inline:7px}
  .tb a,.tb button{min-width:40px;height:40px;padding:0 10px;border-radius:11px}
  .tb .t{font-size:12px}
+ .tb .pt{font-size:11px;padding:0 8px}
 }
+.tb .pt{flex:0 0 auto;display:none;align-items:center;height:30px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.08);font-size:12.5px;font-weight:700;white-space:nowrap;opacity:.9}
+.tb .pt.on{display:inline-flex}
 
 </style>
 </head>
@@ -66,6 +69,7 @@ body{background:radial-gradient(ellipse at 50% -30%,rgba(102,78,210,.2),transpar
 <div class="tb" id="tb">
  <a href="index.html" aria-label="Back to all games">&larr; Home</a>
  <span class="t" id="title"></span>
+ <span class="pt" id="ptime" title="Your playtime on this game"></span>
  <button id="fav" aria-label="Favorite">&#9825;</button>
  <button id="reload" aria-label="Reload game">&#8635;</button>
  <button id="full" aria-label="Fullscreen">&#9974;</button>
@@ -106,6 +110,30 @@ function load(){
 }
 load();
 sendAnalytics({type:'play',game:name,visitor:visitor});
+
+// Your playtime on this game (from your account; counts up while you play)
+(function(){
+ var el=$('ptime'),base=0,since=0,shown=false,timer=0;
+ function fmt(t){t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/60);return h?h+'h '+m+'m':m?m+'m':'<1m'}
+ function draw(){if(!shown)return;var live=since&&!document.hidden?(Date.now()-since)/1000:0;el.textContent='⏱ '+fmt(base+live);}
+ function bank(){if(since){if(!document.hidden)base+=(Date.now()-since)/1000;since=Date.now();}}
+ function fetchPt(){
+  var A=window.JGAccount;
+  if(!A||!A.playtime){return}
+  A.playtime().then(function(d){
+   if(!d||!d.games){shown=false;el.classList.remove('on');return}
+   var g=null;for(var i=0;i<d.games.length;i++)if(d.games[i].game===name){g=d.games[i];break}
+   base=g?g.seconds:0;since=Date.now();shown=true;
+   el.title='Your playtime on '+name+(g?'':' (just started)');el.classList.add('on');draw();
+  }).catch(function(){});
+ }
+ document.addEventListener('visibilitychange',function(){if(document.hidden)bank();else if(since)since=Date.now();draw()});
+ document.addEventListener('jg-account',function(){setTimeout(fetchPt,300)});
+ window.addEventListener('load',function(){setTimeout(fetchPt,500)});
+ setInterval(draw,15000);
+ // re-sync with the server every few minutes so it matches what was saved
+ setInterval(function(){if(!document.hidden)fetchPt()},180000);
+})();
 
 // Recently played
 var rec=store.get('jg_recent',[]).filter(function(n){return n!==name});

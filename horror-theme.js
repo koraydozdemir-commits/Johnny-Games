@@ -68,7 +68,7 @@ html.jg-horror #jg-doom .doom-sep{color:#555!important;text-shadow:none!importan
 #jgh-ticker span{display:inline-block;padding-left:100%;animation:jgHTick 70s linear infinite}
 @keyframes jgHTick{to{transform:translateX(-100%)}}
 html.jg-horror-home .bar{bottom:calc(34px + env(safe-area-inset-bottom))!important}
-html.jg-horror-home #cbtn{bottom:40px!important}
+
 #jgh-whisper{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:9007;pointer-events:none;color:#e8ebe6;font:700 clamp(16px,2.4vw,26px) "Courier New",monospace;letter-spacing:.12em;opacity:0;transition:opacity 2.5s;text-align:center;text-shadow:-2px 0 rgba(255,0,40,.6),2px 0 rgba(0,255,230,.5),0 0 20px #000}
 #jgh-whisper.on{opacity:1}
 #jgh-black{position:fixed;inset:0;z-index:9100;background:#000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;color:#e8ebe6;font:700 clamp(18px,3.4vw,40px) "Courier New",monospace;letter-spacing:.12em;text-align:center;padding:24px;cursor:pointer}

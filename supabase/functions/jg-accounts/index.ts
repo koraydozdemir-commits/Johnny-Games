@@ -68,8 +68,8 @@ async function accountFromToken(req: Request) {
   const { data } = await db.from("jg_sessions").select("account_id").eq("token_hash", th).maybeSingle();
   if (!data) return null;
   db.from("jg_sessions").update({ last_used: new Date().toISOString() }).eq("token_hash", th).then(() => {});
-  const { data: acc } = await db.from("jg_accounts").select("banned_at,ban_until,ban_reason").eq("id", data.account_id).maybeSingle();
-  const ban = activeBan(acc as BanRow);
+  const { data: acc } = await db.from("jg_accounts").select("username,banned_at,ban_until,ban_reason").eq("id", data.account_id).maybeSingle();
+  const ban = acc && ADMIN_USERS.has(acc.username) ? null : activeBan(acc as BanRow);
   if (ban) { await db.from("jg_sessions").delete().eq("account_id", data.account_id); return { id: data.account_id as string, th, ban }; }
   return { id: data.account_id as string, th, ban: null };
 }
@@ -86,8 +86,20 @@ function activeBan(r: BanRow | null | undefined) {
 const ADMIN_HASH = Deno.env.get("ADMIN_PASSWORD_SHA256") || "f4461a76b7768559644883b2eaa2edf610780d3864ed8e1d418c02d76a1279b6";
 const ADMIN_VERIFY = "https://johnny-games-proxy.onrender.com/api/admin/verify";
 const adminOk = new Map<string, number>(); // sha(password) -> verified until
+// These accounts are always admins (no password needed while signed in) and can't be banned.
+const ADMIN_USERS = new Set(["koray"]);
+// An admin account sends "jg:<its session token>" where the admin password would go.
+async function adminAccount(pw: string) {
+  const token = pw.slice(3);
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const { data } = await db.from("jg_sessions").select("account_id").eq("token_hash", await sha(token)).maybeSingle();
+  if (!data) return null;
+  const { data: acc } = await db.from("jg_accounts").select("username").eq("id", data.account_id).maybeSingle();
+  return acc && ADMIN_USERS.has(acc.username) ? (acc.username as string) : null;
+}
 async function isAdmin(pw: unknown, ip: string) {
   if (typeof pw !== "string" || pw.length < 8 || pw.length > 256) return false;
+  if (pw.startsWith("jg:")) return !!(await adminAccount(pw));
   const h = await sha(pw);
   if (sameText(h, ADMIN_HASH) || (adminOk.get(h) || 0) > Date.now()) return true;
   if (limited("adm:" + ip, 20)) return false;
@@ -247,7 +259,7 @@ Deno.serve(async (req) => {
     // a banned device asks whether its ban is still on (so an unban or an expired ban frees it)
     if (action === "ban_check") {
       const u = String(body.username || "").trim().toLowerCase();
-      if (!/^[a-z0-9_]{3,20}$/.test(u)) return reply({ banned: false });
+      if (!/^[a-z0-9_]{3,20}$/.test(u) || ADMIN_USERS.has(u)) return reply({ banned: false });
       const { data } = await db.from("jg_accounts").select("banned_at,ban_until,ban_reason").eq("username", u).maybeSingle();
       return reply(activeBan(data as BanRow) || { banned: false });
     }
@@ -274,14 +286,44 @@ Deno.serve(async (req) => {
       const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at,banned_at,ban_until,ban_reason").eq("username", username).maybeSingle();
       const check = await hashPassword(password, acc?.salt || "00".repeat(16));
       if (!acc || !sameText(check, acc.pass_hash)) return reply({ error: "Wrong username or password." }, 401);
-      const ban = activeBan(acc as BanRow);
+      const ban = ADMIN_USERS.has(username) ? null : activeBan(acc as BanRow);
       if (ban) return reply(ban, 403);
       return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at, created_at: acc.created_at });
     }
 
     // ---------- admin (uses the admin password, not a player session) ----------
     if (typeof action === "string" && action.startsWith("admin_")) {
-      if (!(await isAdmin(body.admin, ip))) return reply({ error: "Admin password needed. Sign in with the Admin button again." }, 401);
+      if (!(await isAdmin(body.admin, ip))) return reply({ error: "Admin password needed. Use Admin login in Settings again." }, 401);
+      // a signed-in account asks whether it is an admin (body.admin = "jg:<token>")
+      if (action === "admin_check") return reply({ ok: true });
+      if (action === "admin_reports") {
+        const { data: rp, error } = await db.from("jg_reports")
+          .select("id,reporter,target,message_id,group_message_id,message_body,reason,created_at,resolved_at,resolved_by")
+          .order("id", { ascending: false }).limit(500);
+        if (error) throw error;
+        const ids = [...new Set((rp || []).flatMap((r) => [r.reporter, r.target]))];
+        const names: Record<string, string> = {};
+        if (ids.length) {
+          const { data: accs } = await db.from("jg_accounts").select("id,username").in("id", ids);
+          (accs || []).forEach((a) => (names[a.id] = a.username));
+        }
+        return reply({
+          reports: (rp || []).map((r) => ({
+            id: r.id, reporter: names[r.reporter] || "deleted account", target: names[r.target] || "deleted account",
+            where: r.group_message_id ? "group chat" : r.message_id ? "direct message" : "profile",
+            message: r.message_body, reason: r.reason || "", at: r.created_at, resolved_at: r.resolved_at, resolved_by: r.resolved_by,
+          })),
+        });
+      }
+      if (action === "admin_report_resolve") {
+        const id = Number(body.id);
+        if (!Number.isSafeInteger(id) || id <= 0) return reply({ error: "Bad report." }, 400);
+        const who = String(body.admin).startsWith("jg:") ? await adminAccount(String(body.admin)) : "admin";
+        const open = body.reopen === true;
+        const { error } = await db.from("jg_reports").update(open ? { resolved_at: null, resolved_by: null } : { resolved_at: new Date().toISOString(), resolved_by: who }).eq("id", id);
+        if (error) throw error;
+        return reply({ ok: true });
+      }
       if (action === "admin_users") {
         const { data, error } = await db.from("jg_accounts")
           .select("id,username,created_at,updated_at,last_seen,playing,play_seconds,banned_at,ban_until,ban_reason,live:save->>jg_live_v1")
@@ -294,7 +336,7 @@ Deno.serve(async (req) => {
           const [{ data: pt }, { data: fr }, { data: rp }] = await Promise.all([
             db.from("jg_playtime").select("account_id,game,seconds,last_played").in("account_id", ids).order("seconds", { ascending: false }).limit(20000),
             db.from("jg_friends").select("requester,addressee").eq("status", "accepted").limit(20000),
-            db.from("jg_reports").select("target").limit(20000),
+            db.from("jg_reports").select("target").is("resolved_at", null).limit(20000),
           ]);
           (pt || []).forEach((r) => { (top[r.account_id] ||= []).length < 5 && top[r.account_id].push({ game: r.game, seconds: Number(r.seconds), last_played: r.last_played }); });
           (fr || []).forEach((r) => { friends[r.requester] = (friends[r.requester] || 0) + 1; friends[r.addressee] = (friends[r.addressee] || 0) + 1; });
@@ -308,13 +350,14 @@ Deno.serve(async (req) => {
             playing: a.last_seen && now - new Date(a.last_seen).getTime() < ONLINE_MS ? a.playing || null : null,
             play_seconds: Number(a.play_seconds) || 0, top_games: top[a.id] || [],
             friends: friends[a.id] || 0, reports: reports[a.id] || 0,
-            ban: activeBan(a), ...liveStats(a.live),
+            ban: ADMIN_USERS.has(a.username) ? null : activeBan(a), admin: ADMIN_USERS.has(a.username), ...liveStats(a.live),
           })),
         });
       }
       if (action === "admin_ban" || action === "admin_unban") {
         const them = await userByName(body.username);
         if (!them) return reply({ error: "No player with that username." }, 404);
+        if (action === "admin_ban" && ADMIN_USERS.has(them.username)) return reply({ error: them.username + " is a permanent admin and can't be banned." }, 403);
         if (action === "admin_unban") {
           await db.from("jg_accounts").update({ banned_at: null, ban_until: null, ban_reason: null }).eq("id", them.id);
           return reply({ ok: true });
