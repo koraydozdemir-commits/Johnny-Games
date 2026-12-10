@@ -79,16 +79,9 @@
   // ---------- shared pages ----------
   function avatarPage(o) {
     o = o || {};
-    var list = window.JGAvatar ? JGAvatar.outfits() : [];
-    var h = '<div class="jgs-avpage"><div class="jgs-avleft"><h3 class="jgs-uname">' + e(uname()) + '</h3><div class="jgs-avstage"><div class="jgs-av3"></div></div>' +
-      '<button class="jgs-editbtn" data-go="editor"><span class="jgs-y">' + (o.y || 'Y') + '</span> Avatar Editor</button></div>' +
-      '<div class="jgs-coll"><h3>' + (o.title || 'My Collection') + '</h3><div class="jgs-outfits">';
-    h += list.map(function (x, i) {
-      return '<div class="jgs-outfit" role="button" tabindex="0" data-outfit="' + i + '"><span class="jgs-osnap" data-osnap="' + i + '"></span><span class="jgs-oname">' + e(x.name) + '</span><button class="jgs-odel" data-odel="' + i + '" aria-label="Delete outfit">×</button></div>';
-    }).join('');
-    if (list.length < 12) h += '<button class="jgs-outfit jgs-onew" data-go="saveoutfit">' + ic('plus') + '<span class="jgs-oname">Save this look</span></button>';
-    h += '</div><p class="jgs-tip">Save looks you like as outfits, then switch between them in one click.</p></div></div>';
-    return h;
+    return '<div class="jgs-avpage"><div class="jgs-avleft"><h3 class="jgs-uname">' + e(uname()) + '</h3><div class="jgs-avstage"><div class="jgs-av3" data-edstage></div></div>' +
+      '<p class="jgs-tip">Drag to spin. Every theme you own comes with a free item.</p></div>' +
+      '<div class="jgs-coll"><h3>' + (o.title || 'Avatar Editor') + '</h3><div class="jgs-ed" data-edpanel></div></div></div>';
   }
   function friendsPage() {
     if (!window.JGFriends || !JGFriends.signedIn()) return '<div class="jgs-fpage"><div class="jgs-empty">' + ic('smile') + '<b>Make an account to add friends</b><span>See who\'s online, what they\'re playing, and chat.</span><button class="jgs-cta" data-go="account">Sign up</button></div></div>';
@@ -147,7 +140,7 @@
         var n = b[0] === 'messages' ? c.unread : b[0] === 'friends' ? c.requests : 0;
         return '<button data-go="' + b[0] + '" class="' + (page === b[0] ? 'on' : '') + '" data-label="' + b[2] + '" aria-label="' + b[2] + '">' + ic(b[1]) + (n ? '<b class="ps-n">' + n + '</b>' : '') + '<span>' + b[2] + '</span></button>';
       }).join('') + '</nav><span class="ps-clock"></span></div>';
-    if (page === 'avatar') return h + '<div class="ps-page"><h2>Avatar</h2>' + avatarPage({ y: '△', title: 'Outfits' }) + '</div>' + psHints(true);
+    if (page === 'avatar') return h + '<div class="ps-page"><h2>Avatar</h2>' + avatarPage({ title: 'Customise' }) + '</div>' + psHints(true);
     if (page === 'friends') return h + '<div class="ps-page"><h2>Friends</h2>' + friendsPage() + '</div>' + psHints(true);
     if (page === 'bucks') return h + '<div class="ps-page"><h2>Johnny Store</h2>' + bucksPage() + '</div>' + psHints(true);
     var d = lists(), r = d.recent, I = d.I;
@@ -179,7 +172,7 @@
     var h = '<div class="xb-top"><nav class="xb-piv">' + XB_PIV.map(function (p) { return '<button data-go="' + (p[0] === 'social' ? 'friends' : p[0]) + '" class="' + ((page === p[0] || (p[0] === 'social' && page === 'friends')) ? 'on' : '') + '">' + p[1] + '</button>'; }).join('') + '</nav>' +
       '<button class="xb-gt" data-go="account"><span><b>' + e(uname()) + '</b><small>' + (acct() ? 'Online' : 'Sign in') + '</small></span><span class="xb-pic" data-mehead></span></button></div>';
     var body;
-    if (page === 'avatar') body = '<div class="xb-page">' + avatarPage({ title: 'my outfits' }) + '</div>';
+    if (page === 'avatar') body = '<div class="xb-page">' + avatarPage({ title: 'customize' }) + '</div>';
     else if (page === 'friends') body = '<div class="xb-page">' + friendsPage() + '</div>';
     else if (page === 'bucks') body = '<div class="xb-page">' + bucksPage() + '</div>';
     else if (page === 'settings') body = '<div class="xb-page"><div class="xb-set">' +
@@ -212,7 +205,7 @@
       R16_SIDE.map(function (s) { var n = s[0] === 'messages' ? c.unread : s[0] === 'friends' ? c.requests : 0; return '<button data-go="' + s[0] + '" class="' + (page === s[0] ? 'on' : '') + '">' + ic(s[1]) + s[2] + (n ? '<b class="jgs-badge">' + n + '</b>' : '') + '</button>'; }).join('') +
       '<button class="r16-upg" data-go="bucks">Get Johnny Bucks</button></aside>';
     var body;
-    if (page === 'avatar') body = '<h1 class="r16-h1">Avatar</h1>' + avatarPage({ title: 'Outfits' });
+    if (page === 'avatar') body = '<h1 class="r16-h1">Avatar</h1>' + avatarPage({ title: 'Customize' });
     else if (page === 'friends') body = '<h1 class="r16-h1">My Friends</h1>' + friendsPage();
     else if (page === 'bucks') body = '<h1 class="r16-h1">Johnny Bucks</h1>' + bucksPage();
     else {
@@ -257,7 +250,9 @@
   }
   function after() {
     if (!window.JGAvatar) { tick(); return; }
-    var av = host.querySelector('.jgx-avslot,.jgs-av3'); if (av) JGAvatar.mount(av);
+    var pn = host.querySelector('[data-edpanel]');
+    if (pn && JGAvatar.embed) JGAvatar.embed(pn, host.querySelector('[data-edstage]'));
+    else { var av = host.querySelector('.jgx-avslot,.jgs-av3'); if (av) JGAvatar.mount(av); }
     host.querySelectorAll('[data-mehead]').forEach(function (el) {
       el.innerHTML = JGAvatar.draw({ head: true, cls: 'jgs-head' });
       if (JGAvatar.headshot) JGAvatar.headshot().then(function (u) { if (u && el.isConnected) el.innerHTML = '<img src="' + u + '" alt="">'; });
@@ -376,6 +371,10 @@
     };
     hook(); refresh();
   }
-  window.JGShell = { refresh: function () { clearTimeout(t0); t0 = setTimeout(refresh, 30); }, go: go };
+  window.JGShell = {
+    refresh: function () { clearTimeout(t0); t0 = setTimeout(refresh, 30); }, go: go,
+    // themes with their own Avatar page open the editor there instead of in a pop-up
+    avatar: function () { if (!cur || cur === 'aero' || !host || !host.isConnected) return false; go('avatar'); return true; }
+  };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
 })();

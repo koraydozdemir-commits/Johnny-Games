@@ -319,3 +319,119 @@ html.jgt-aero #chat{bottom:120px!important}
 html.jgt-rbx16.jgs-on .console-main{width:calc(100% - 176px)}
 @media(max-width:860px){html.jgt-rbx16.jgs-on .console-main{width:100%}}
 @media(max-width:760px){html.jgt-aero .console-rail{margin:0}.ps-cap{display:none}.ps-start{height:38px;padding:0 14px;font-size:15px}}
+
+/* ===== avatar editor inside each theme ===== */
+#jgs .jgs-ed{color:inherit;font:inherit}
+#jgs .jgs-ed .top{justify-content:flex-start}
+#jgs .jgs-ed .bal{font-size:15px}
+#jgs .jgs-ed .items{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+#jgs .jgs-ed .it{font-family:inherit}
+#jgs .jgs-ed .cats button{font-family:inherit}
+#jgs .jgs-avleft .jgs-tip{margin:8px 0 0}
+@media(max-width:760px){#jgs .jgs-ed .items{grid-template-columns:repeat(3,minmax(0,1fr))}#jgs .jgs-ed .it .jgav,#jgs .jgs-ed .th,#jgs .jgs-ed .th img{width:100%;max-width:96px;height:auto;aspect-ratio:1}}
+
+/* Roblox Xbox: square slate tiles, white focus frame, big text tabs */
+html.jgt-rbxx #jgs .jgs-ed .cats{gap:22px;border-bottom:2px solid rgba(255,255,255,.15);margin-bottom:12px;padding-bottom:0}
+html.jgt-rbxx #jgs .jgs-ed .cats button{height:40px;padding:0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:rgba(255,255,255,.7);font:400 19px "Source Sans 3",Arial,sans-serif}
+html.jgt-rbxx #jgs .jgs-ed .cats button.on{color:#fff;border-bottom-color:#00a2ff;background:none}
+html.jgt-rbxx #jgs .jgs-ed .it{border-radius:0;border:4px solid transparent;background:#2c5d86;font:400 15px "Source Sans 3",Arial,sans-serif}
+html.jgt-rbxx #jgs .jgs-ed .it:hover,html.jgt-rbxx #jgs .jgs-ed .it:focus{border-color:#fff;outline:0}
+html.jgt-rbxx #jgs .jgs-ed .it.on{border-color:#00a2ff;background:#2f6c9c}
+html.jgt-rbxx #jgs .jgs-ed .buybar{border-radius:0;background:#1d3f5c;border:0}
+html.jgt-rbxx #jgs .jgs-ed .buybar button{border-radius:0;border:0;background:#00a2ff;color:#fff}
+html.jgt-rbxx #jgs .jgs-ed .buybar .ghost{background:rgba(255,255,255,.12)}
+
+/* PS4: frosted blue cards, thin type, white glow when selected */
+html.jgt-ps4 #jgs .jgs-ed .cats{gap:4px}
+html.jgt-ps4 #jgs .jgs-ed .cats button{height:34px;border:0;border-radius:3px;background:transparent;color:rgba(255,255,255,.75);font:300 16px "Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 #jgs .jgs-ed .cats button.on{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 -2px 0 #fff}
+html.jgt-ps4 #jgs .jgs-ed .it{border-radius:4px;border:2px solid transparent;background:rgba(10,60,150,.5);font:300 14px "Source Sans 3","Segoe UI",sans-serif}
+html.jgt-ps4 #jgs .jgs-ed .it:hover{border-color:#fff;box-shadow:0 0 18px rgba(120,190,255,.6)}
+html.jgt-ps4 #jgs .jgs-ed .it.on{border-color:#fff;background:rgba(40,120,230,.55)}
+html.jgt-ps4 #jgs .jgs-ed .buybar{background:rgba(0,20,70,.75);border:1px solid rgba(255,255,255,.2)}
+html.jgt-ps4 #jgs .jgs-ed .buybar button{border-radius:3px;border:0;background:#fff;color:#0b2a6f;font-weight:600}
+html.jgt-ps4 #jgs .jgs-ed .buybar .ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+
+/* Xbox 360: green blades, silver panel, lowercase pivots */
+html.jgt-x360 #jgs .jgs-ed{color:#3c4044}
+html.jgt-x360 #jgs .jgs-ed .cats{gap:18px}
+html.jgt-x360 #jgs .jgs-ed .cats button{height:34px;padding:0;border:0;background:none;color:#8a9096;font:300 20px "Segoe UI",Tahoma,sans-serif;text-transform:lowercase}
+html.jgt-x360 #jgs .jgs-ed .cats button.on{color:#3c4044;background:none}
+html.jgt-x360 #jgs .jgs-ed .it{border-radius:2px;border:3px solid transparent;background:#8cc63e;color:#fff;font:400 13px "Segoe UI",Tahoma,sans-serif;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+html.jgt-x360 #jgs .jgs-ed .it:hover{border-color:#fff;box-shadow:0 0 0 2px #5a9a1e,0 4px 12px rgba(0,0,0,.25)}
+html.jgt-x360 #jgs .jgs-ed .it.on{background:#5fa323;border-color:#fff}
+html.jgt-x360 #jgs .jgs-ed .it small,html.jgt-x360 #jgs .jgs-ed .it small.free,html.jgt-x360 #jgs .jgs-ed .it small.own,html.jgt-x360 #jgs .jgs-ed .it small.gift{color:#f2ffe6}
+html.jgt-x360 #jgs .jgs-ed .it small.lock{color:#fff36b}
+html.jgt-x360 #jgs .jgs-ed .buybar{background:linear-gradient(#fdfdfd,#d9dde0);color:#3c4044;border:1px solid #b9bec3}
+html.jgt-x360 #jgs .jgs-ed .buybar button{border-radius:2px;border:0;background:linear-gradient(#9fe04a,#5fa323);color:#fff}
+html.jgt-x360 #jgs .jgs-ed .buybar .ghost{background:#e6e8ea;color:#3c4044;border:1px solid #b9bec3}
+
+/* Roblox 2016: white catalog, grey item cards, blue selection, green buy */
+html.jgt-rbx16 #jgs .jgs-ed{color:#191919}
+html.jgt-rbx16 #jgs .jgs-ed .cats{gap:0;border-bottom:1px solid #d8d8d8;margin-bottom:10px;padding-bottom:0}
+html.jgt-rbx16 #jgs .jgs-ed .cats button{height:38px;padding:0 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:#757575;font:600 14px "Source Sans 3",Arial,sans-serif}
+html.jgt-rbx16 #jgs .jgs-ed .cats button.on{color:#191919;border-bottom-color:#00a2ff;background:none}
+html.jgt-rbx16 #jgs .jgs-ed .it{border-radius:3px;border:1px solid #d8d8d8;background:#f2f2f2;color:#191919;font:600 13px "Source Sans 3",Arial,sans-serif}
+html.jgt-rbx16 #jgs .jgs-ed .it:hover{box-shadow:0 3px 10px rgba(0,0,0,.25)}
+html.jgt-rbx16 #jgs .jgs-ed .it.on{border:2px solid #00a2ff;background:#e8f5ff}
+html.jgt-rbx16 #jgs .jgs-ed .it small{color:#757575}html.jgt-rbx16 #jgs .jgs-ed .it small.free,html.jgt-rbx16 #jgs .jgs-ed .it small.own{color:#02b757}html.jgt-rbx16 #jgs .jgs-ed .it small.lock{color:#d86f00}html.jgt-rbx16 #jgs .jgs-ed .it small.gift{color:#0074bd}
+html.jgt-rbx16 #jgs .jgs-ed .of .del{background:#757575}
+html.jgt-rbx16 #jgs .jgs-ed .buybar{background:#f2f2f2;border:1px solid #d8d8d8;border-radius:3px;color:#191919}
+html.jgt-rbx16 #jgs .jgs-ed .buybar button{border-radius:3px;border:0;background:#02b757;color:#fff}
+html.jgt-rbx16 #jgs .jgs-ed .buybar .ghost{background:#fff;color:#191919;border:1px solid #b8b8b8}
+
+/* ===== the pop-up editor, dressed for themes without their own Avatar page ===== */
+/* Frutiger Aero: a glossy glass window floating over the hills */
+html.jgt-aero #jgav-m{background:rgba(20,80,140,.25);backdrop-filter:blur(3px)}
+html.jgt-aero #jgav-m.open{inset:max(3vh,16px) max(4vw,16px);border-radius:12px;overflow:hidden;color:#0d2c4a;font-family:"Segoe UI",Frutiger,"Myriad Pro",Arial,sans-serif;background:linear-gradient(180deg,rgba(255,255,255,.78),rgba(220,240,255,.62));border:1px solid rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(30,90,150,.45),0 24px 60px rgba(0,40,90,.45),inset 0 1px 0 #fff;backdrop-filter:blur(18px) saturate(1.4)}
+html.jgt-aero #jgav-m .stage{background:radial-gradient(ellipse at 50% 85%,rgba(120,220,90,.6),transparent 55%),linear-gradient(180deg,#7ccfff,#d8f2ff 70%);border-right:1px solid rgba(255,255,255,.9)}
+html.jgt-aero #jgav-m .hint{color:#1c5a8a}
+html.jgt-aero #jgav-m .top{margin:-20px -20px 12px;padding:8px 12px 8px 20px;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(190,225,250,.7) 50%,rgba(160,210,245,.7) 51%,rgba(200,235,255,.8));border-bottom:1px solid rgba(80,140,200,.4)}
+html.jgt-aero #jgav-m h2{font:400 20px "Segoe UI",Arial,sans-serif;color:#0d2c4a}
+html.jgt-aero #jgav-m .x{width:42px;height:24px;border-radius:5px;font-size:18px;line-height:1;background:linear-gradient(180deg,#f3a091,#d8452f 50%,#b8250f 51%,#e2633f);border:1px solid #7a1a0a;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+html.jgt-aero #jgav-m .cats button{border:1px solid rgba(30,110,180,.45);background:linear-gradient(180deg,#fff,#d6efff 50%,#b5e0ff 51%,#e1f4ff);color:#0d3c66;box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(0,60,120,.2)}
+html.jgt-aero #jgav-m .cats button.on{background:linear-gradient(180deg,#bff1ff,#3fb4f0 50%,#1592d8 51%,#62d0ff);color:#fff;text-shadow:0 1px 1px rgba(0,50,100,.5);border-color:#0b6aa8}
+html.jgt-aero #jgav-m .it{border-radius:12px;border:1px solid rgba(255,255,255,.95);background:linear-gradient(180deg,rgba(255,255,255,.85),rgba(215,238,255,.6));color:#0d2c4a;box-shadow:0 2px 8px rgba(0,60,120,.18),inset 0 1px 0 #fff;transition:transform .15s}
+html.jgt-aero #jgav-m .it:hover{transform:translateY(-2px) scale(1.03);border-color:#7fd0ff}
+html.jgt-aero #jgav-m .it.on{border:2px solid #2fae2f;background:linear-gradient(180deg,#f0ffe8,#c9f3b5)}
+html.jgt-aero #jgav-m .it small{color:#3b6a90}html.jgt-aero #jgav-m .it small.free,html.jgt-aero #jgav-m .it small.own{color:#1f8a1f}html.jgt-aero #jgav-m .it small.lock{color:#b06a00}html.jgt-aero #jgav-m .it small.gift{color:#0b6aa8}
+html.jgt-aero #jgav-m .buybar{background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(200,230,250,.85));border-top:1px solid rgba(80,140,200,.4)}
+html.jgt-aero #jgav-m .buybar button{border-radius:999px;border:1px solid #2a7a10;background:linear-gradient(180deg,#d8ffb8,#6bd23a 50%,#3fae18 51%,#8ee85c);color:#fff;text-shadow:0 1px 1px rgba(0,60,0,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+html.jgt-aero #jgav-m .buybar .ghost{border-color:rgba(30,110,180,.5);background:linear-gradient(180deg,#fff,#dff2ff);color:#0d3c66;text-shadow:none}
+
+/* Galaxy: deep space with a nebula glow */
+html.jgt-galaxy #jgav-m{background:radial-gradient(ellipse at 80% 10%,rgba(160,60,255,.28),transparent 50%),radial-gradient(ellipse at 10% 90%,rgba(40,120,255,.22),transparent 50%),#05031af2}
+html.jgt-galaxy #jgav-m .stage{background:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 40% 70%,#fff,transparent),radial-gradient(1px 1px at 85% 60%,#fff,transparent),radial-gradient(ellipse at 50% 60%,#3a1f7a,#07041a 70%)}
+html.jgt-galaxy #jgav-m .cats button.on{background:linear-gradient(135deg,#ff4fd8,#7c5cff);color:#fff;border-color:transparent}
+html.jgt-galaxy #jgav-m .it{background:rgba(124,92,255,.08);border-color:rgba(160,140,255,.18)}
+html.jgt-galaxy #jgav-m .it:hover{border-color:#b9a6ff;box-shadow:0 0 16px rgba(160,120,255,.45)}
+html.jgt-galaxy #jgav-m .it.on{border-color:#ff7ae0;background:rgba(255,79,216,.12)}
+html.jgt-galaxy #jgav-m .buybar{background:#120a33}
+
+/* Retro Bowl: pixel font, turf stage, scoreboard navy */
+html.jgt-retro #jgav-m{background:#14213df5;font-family:"Press Start 2P",monospace}
+html.jgt-retro #jgav-m h2{font:16px "Press Start 2P",monospace;color:#fca311}
+html.jgt-retro #jgav-m .stage{background:repeating-linear-gradient(90deg,#3d9140 0 40px,#368638 40px 80px);border-right:6px solid #fff}
+html.jgt-retro #jgav-m .hint{color:#fff;font-size:9px}
+html.jgt-retro #jgav-m .cats button{border-radius:0;border:3px solid #fff;background:#14213d;color:#fff;font:9px "Press Start 2P",monospace;box-shadow:3px 3px 0 #000}
+html.jgt-retro #jgav-m .cats button.on{background:#fca311;color:#14213d}
+html.jgt-retro #jgav-m .it{border-radius:0;border:3px solid #33415c;background:#1d2d50;font:8px/1.5 "Press Start 2P",monospace}
+html.jgt-retro #jgav-m .it small{font-size:8px}
+html.jgt-retro #jgav-m .it:hover{border-color:#fff}
+html.jgt-retro #jgav-m .it.on{border-color:#fca311;background:#22365e}
+html.jgt-retro #jgav-m .buybar{background:#0d1730;border-top:3px solid #fff}
+html.jgt-retro #jgav-m .buybar button{border-radius:0;border:3px solid #fff;background:#fca311;color:#14213d;font:9px "Press Start 2P",monospace;box-shadow:3px 3px 0 #000}
+html.jgt-retro #jgav-m .buybar .ghost{background:#14213d;color:#fff}
+
+/* Doomsday Survivor: ash, rust and hazard stripes */
+html.jgt-surv #jgav-m{background:#1a120cf5;font-family:"Special Elite",monospace}
+html.jgt-surv #jgav-m h2{font:24px "Black Ops One",Impact,sans-serif;color:#ff9a3c;letter-spacing:1px}
+html.jgt-surv #jgav-m .stage{background:linear-gradient(180deg,#2a1d12,#7a3b12 85%);border-right:10px solid transparent;border-image:repeating-linear-gradient(45deg,#f5c000 0 14px,#111 14px 28px) 10}
+html.jgt-surv #jgav-m .cats button{border-radius:2px;border-color:#6b4a2a;background:#2a1d12;color:#e8d2b0;font-family:"Special Elite",monospace}
+html.jgt-surv #jgav-m .cats button.on{background:#ff9a3c;color:#1a120c}
+html.jgt-surv #jgav-m .it{border-radius:2px;border-color:#4a3420;background:#24180f;font-family:"Special Elite",monospace}
+html.jgt-surv #jgav-m .it:hover{border-color:#ff9a3c}
+html.jgt-surv #jgav-m .it.on{border-color:#f5c000;background:#3a2612}
+html.jgt-surv #jgav-m .buybar{background:#120c08}
+.jgs-avpage>*{min-width:0}
+@media(max-width:760px){.jgs-avpage{grid-template-columns:minmax(0,1fr)}}
