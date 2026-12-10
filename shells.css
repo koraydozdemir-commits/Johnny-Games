@@ -464,3 +464,84 @@ html.jgt-backrooms #jgav-m .bal{color:#2b2410}
 html.jgt-backrooms #jgav-m .buybar{background:#d8d1b5;border-color:#8a8468}
 html.jgt-backrooms #jgav-m .buybar button{border-radius:0;border:1px solid #2b2410;background:#2b2410;color:#fffbe0}
 html.jgt-backrooms #jgav-m .buybar .ghost{background:#ede8d4;color:#2b2410}
+
+/* ================= VICE CITY: GTA VI-style pause menu ================= */
+html.jgt-vice.jgs-on .console-rail{display:none!important}
+html.jgt-vice.jgs-on .console-app{padding-top:0}
+html.jgt-vice #jgs{width:min(1440px,calc(100% - 48px));margin:0 auto;padding:22px 0 10px;color:#fff;font-family:Inter,"Helvetica Neue",Arial,sans-serif;min-height:min(100vh,820px);display:flex;flex-direction:column}
+html.jgt-vice #jgs button,html.jgt-vice #jgs a{font:inherit;color:inherit}
+/* header: big brand left, stats right (time, cash, character) */
+html.jgt-vice .vc-top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
+html.jgt-vice .vc-brand{display:flex;flex-direction:column;line-height:.9;text-shadow:0 3px 18px rgba(40,10,60,.45)}
+html.jgt-vice .vc-brand b{font-size:clamp(30px,4.4vw,62px);font-weight:900;letter-spacing:-.045em}
+html.jgt-vice .vc-brand span{font-size:clamp(13px,1.2vw,17px);font-weight:800;letter-spacing:.32em;text-transform:uppercase;margin-top:8px;background:var(--vc-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+html.jgt-vice .vc-stats{display:flex;align-items:center;gap:18px;font-weight:800;font-size:17px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+html.jgt-vice .vc-cash{color:#7dffb0;letter-spacing:.02em}
+html.jgt-vice .vc-me{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border:0;border-radius:999px;background:rgba(10,8,16,.55);backdrop-filter:blur(10px);cursor:pointer}
+html.jgt-vice .vc-pic{width:38px;height:38px;border-radius:50%;overflow:hidden;background:#2a2433;display:grid;place-items:center;box-shadow:0 0 0 2px var(--vc-pink)}
+html.jgt-vice .vc-pic img,html.jgt-vice .vc-pic svg{width:100%;height:100%;object-fit:cover}
+/* tabs: a single translucent strip, active tab = solid white */
+html.jgt-vice .vc-tabs{display:flex;align-items:stretch;gap:2px;padding:4px;border-radius:14px;background:rgba(10,8,16,.6);backdrop-filter:blur(14px);overflow-x:auto;scrollbar-width:none}
+html.jgt-vice .vc-tabs::-webkit-scrollbar{display:none}
+html.jgt-vice .vc-tabs>button{flex:1;min-width:max-content;position:relative;padding:12px 18px;border:0;border-radius:10px;background:transparent;font-weight:800!important;font-size:14px!important;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.72)!important;cursor:pointer;transition:background .15s,color .15s}
+html.jgt-vice .vc-tabs>button:hover{background:rgba(255,255,255,.1);color:#fff!important}
+html.jgt-vice .vc-tabs>button.on{background:#fff;color:#0b0810!important}
+html.jgt-vice .vc-n{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:7px;padding:0 5px;border-radius:9px;background:var(--vc-pink);color:#1a0510;font-size:11px;letter-spacing:0;vertical-align:1px}
+html.jgt-vice .vc-k,html.jgt-vice .vc-hints kbd{display:inline-grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:8px;background:rgba(255,255,255,.14);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35);font:800 12px Inter,Arial,sans-serif;color:#fff}
+html.jgt-vice .vc-tabs>.vc-k{align-self:center;margin:0 6px;cursor:pointer;flex:none}
+/* home: menu list left, big preview right */
+html.jgt-vice .vc-home{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:18px;margin-top:18px;flex:1;min-height:420px}
+html.jgt-vice .vc-list{display:flex;flex-direction:column;gap:3px;padding:6px;border-radius:16px;background:rgba(10,8,16,.6);backdrop-filter:blur(14px);align-self:start}
+html.jgt-vice .vc-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border:0;border-radius:10px;background:transparent;text-align:left;text-decoration:none;font-weight:700;font-size:16px;cursor:pointer;transition:background .12s}
+html.jgt-vice .vc-item small{font-size:13px;font-weight:700;color:rgba(255,255,255,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
+html.jgt-vice .vc-item.sel{background:#fff;color:#0b0810!important;box-shadow:inset 5px 0 0 var(--vc-pink)}
+html.jgt-vice .vc-item.sel small{color:#c2366f}
+html.jgt-vice .vc-item:focus-visible{outline:2px solid var(--vc-pink);outline-offset:2px}
+html.jgt-vice .vc-prev{position:relative;border-radius:20px;overflow:hidden;background:rgba(10,8,16,.45);box-shadow:0 30px 70px rgba(20,8,40,.45)}
+html.jgt-vice .vc-pane{position:absolute;inset:0;display:none}
+html.jgt-vice .vc-pane.sel{display:block;animation:vcIn .25s ease both}
+@keyframes vcIn{from{opacity:0;transform:scale(1.02)}to{opacity:1;transform:none}}
+html.jgt-vice .vc-art{position:absolute;inset:0;display:grid;place-items:center;background:var(--vc-grad)}
+html.jgt-vice .vc-art>img{width:100%;height:100%;object-fit:cover}
+html.jgt-vice .vc-col4{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;background:#0b0810}
+html.jgt-vice .vc-col4 span{min-height:0}
+html.jgt-vice .vc-col4 span{overflow:hidden}html.jgt-vice .vc-col4 img{width:100%;height:100%;object-fit:cover}
+html.jgt-vice .vc-big{width:30%;height:30%;color:#fff;stroke-width:1.4;filter:drop-shadow(0 6px 20px rgba(0,0,0,.25))}
+html.jgt-vice .vc-cap{position:absolute;left:0;right:0;bottom:0;padding:70px 28px 24px;background:linear-gradient(180deg,transparent,rgba(8,6,14,.85))}
+html.jgt-vice .vc-cap h3{margin:0;font-size:clamp(26px,3.2vw,46px);font-weight:900;letter-spacing:-.04em;line-height:1}
+html.jgt-vice .vc-cap p{margin:8px 0 0;max-width:560px;font-size:16px;color:rgba(255,255,255,.82)}
+/* recently played strip */
+html.jgt-vice .vc-rec{margin-top:18px}
+html.jgt-vice .vc-rec h4{margin:0 0 10px;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+html.jgt-vice .vc-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+html.jgt-vice .vc-card{position:relative;display:block;aspect-ratio:16/10;border-radius:14px;overflow:hidden;text-decoration:none;background:#1b1622;box-shadow:0 12px 30px rgba(20,8,40,.4);transition:transform .15s,box-shadow .15s}
+html.jgt-vice .vc-card img{width:100%;height:100%;object-fit:cover}
+html.jgt-vice .vc-card b{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 9px;background:linear-gradient(180deg,transparent,rgba(8,6,14,.85));font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.jgt-vice .vc-card:hover{transform:translateY(-3px);box-shadow:0 0 0 3px #fff,0 18px 40px rgba(20,8,40,.5)}
+/* sub pages */
+html.jgt-vice .vc-page{margin-top:18px;padding:18px;border-radius:18px;background:rgba(10,8,16,.6);backdrop-filter:blur(14px)}
+html.jgt-vice .vc-h{margin:0 0 12px;font-size:clamp(26px,3vw,40px);font-weight:900;letter-spacing:-.04em}
+html.jgt-vice.jgs-games .vc-page{background:transparent;backdrop-filter:none;padding:0}
+html.jgt-vice #jgs .jgs-friend,html.jgt-vice #jgs .jgs-buck,html.jgt-vice #jgs .jgs-outfit{background:rgba(255,255,255,.07);border:0;border-radius:14px}
+html.jgt-vice #jgs .jgs-friend:hover,html.jgt-vice #jgs .jgs-buck:hover{box-shadow:0 0 0 3px #fff}
+html.jgt-vice #jgs .jgs-cta{border:0;border-radius:10px;background:#fff;color:#0b0810!important;font-weight:800}
+html.jgt-vice #jgs .jgs-cta.ghost{background:rgba(255,255,255,.12);color:#fff!important}
+html.jgt-vice #jgs .jgs-badge{background:var(--vc-pink);color:#1a0510}
+/* button prompts, bottom right */
+html.jgt-vice .vc-hints{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:18px;margin-top:16px;font-weight:700;font-size:13px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+html.jgt-vice .vc-hints span{display:inline-flex;align-items:center;gap:7px;cursor:default}
+html.jgt-vice .vc-hints span[data-go]{cursor:pointer}
+html.jgt-vice.jgs-games .vc-hints{display:none}
+@media (max-width:860px){
+ html.jgt-vice #jgs{width:calc(100% - 24px);padding-top:14px;min-height:0}
+ html.jgt-vice .vc-top{align-items:center}
+ html.jgt-vice .vc-stats{gap:10px;font-size:14px}
+ html.jgt-vice .vc-clock,html.jgt-vice .vc-me b{display:none}
+ html.jgt-vice .vc-me{padding:4px}
+ html.jgt-vice .vc-tabs>.vc-k,html.jgt-vice .vc-hints{display:none}
+ html.jgt-vice .vc-tabs>button{padding:10px 12px;font-size:12px!important;letter-spacing:.1em}
+ html.jgt-vice .vc-home{grid-template-columns:1fr;min-height:0;gap:12px}
+ html.jgt-vice .vc-prev{order:-1;aspect-ratio:16/10}
+ html.jgt-vice .vc-cap{padding:50px 16px 14px}html.jgt-vice .vc-cap p{font-size:14px}
+ html.jgt-vice .vc-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:42%;overflow-x:auto;scrollbar-width:none}
+}

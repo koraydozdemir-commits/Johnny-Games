@@ -1,11 +1,11 @@
 /* Console shells: each theme gets its own home screen and pages, modelled on the real thing.
    PS4 function screen, Xbox 360 Metro dashboard, Roblox Xbox One app, the 2016 Roblox website,
-   and a Windows Vista-style glass taskbar for Frutiger Aero. live.js tells us when the theme
+   a Windows Vista-style glass taskbar for Frutiger Aero, and a GTA VI-style pause menu for Vice City. live.js tells us when the theme
    changes (JGShell.refresh); the normal game library stays underneath as the "Games" page. */
 (function () {
   'use strict';
   var doc = document, root = doc.documentElement;
-  var SHELLS = { rbxx: 1, ps4: 1, x360: 1, rbx16: 1, aero: 1 };
+  var SHELLS = { rbxx: 1, ps4: 1, x360: 1, rbx16: 1, aero: 1, vice: 1 };
   var host = null, cur = null, page = 'home', t0 = 0, clockT = null, sel = 0;
 
   // ---------- helpers ----------
@@ -241,8 +241,55 @@
       '<div class="ae-tray"><button data-go="bucks">' + JB() + ' ' + coins().toLocaleString() + '</button><span class="ps-clock ae-clock"></span></div></div>';
   }
 
+
+  // ---------- Vice City: GTA VI-style pause menu ----------
+  var VC_TABS = [['home', 'Home'], ['games', 'Games'], ['friends', 'Snapmatic'], ['avatar', 'Character'], ['bucks', 'Store'], ['settings', 'Settings']];
+  function vcItems() {
+    var d = lists(), r = d.recent, I = d.I, c = window.JGFriends && JGFriends.counts ? JGFriends.counts() : {};
+    var fr = window.JGFriends ? JGFriends.online() : [];
+    var col = function (names) { return '<span class="vc-col4">' + names.slice(0, 4).map(function (n) { return '<span>' + img(I[n]) + '</span>'; }).join('') + '</span>'; };
+    var it = [];
+    if (r[0] && I[r[0]]) it.push({ name: 'Continue', tag: I[r[0]].name, g: I[r[0]], art: img(I[r[0]]), title: I[r[0]].name, desc: 'Pick up right where you left off.', act: 'Play' });
+    it.push({ name: 'Surprise Me', go: 'random', art: col(d.top.slice(4)), title: 'Surprise Me', desc: 'Load a random game from the library. No take-backs.', act: 'Roll' });
+    it.push({ name: 'All Games', tag: d.names.length + '', go: 'games', art: col(d.top), title: 'All Games', desc: d.names.length + ' games in the library. Search, sort and pick one.', act: 'Browse' });
+    it.push({ name: 'Favorites', tag: d.favs.length ? d.favs.length + '' : '', go: 'fav', art: d.favs.length ? col(d.favs) : ic('heart', 'vc-big'), title: 'Favorites', desc: d.favs.length ? 'The games you starred.' : 'Tap the heart on any game to add it here.', act: 'Open' });
+    it.push({ name: 'Snapmatic', tag: c.unread ? c.unread + ' new' : (fr.length ? fr.length + ' online' : ''), go: 'messages', art: ic('mail', 'vc-big'), title: 'Snapmatic', desc: c.unread ? 'You have ' + c.unread + ' unread message' + (c.unread > 1 ? 's' : '') + '.' : 'Message your friends and crews.', act: 'Open' });
+    it.push({ name: 'Popular Now', go: 'popular', art: ic('chart', 'vc-big'), title: 'Popular Now', desc: 'What everyone on Johnny Games is playing right now.', act: 'Open' });
+    it.push({ name: 'Theme Shop', go: 'shop', art: ic('brush', 'vc-big'), title: 'Theme Shop', desc: 'Spend Johnny Bucks on new looks for the site.', act: 'Shop' });
+    it.push({ name: 'Achievements', go: 'ach', art: ic('trophy', 'vc-big'), title: 'Achievements', desc: '+100 Johnny Bucks for every one you unlock.', act: 'View' });
+    return { it: it, d: d };
+  }
+  function vice() {
+    var c = window.JGFriends && JGFriends.counts ? JGFriends.counts() : {};
+    var h = '<header class="vc-top"><div class="vc-brand"><b>Johnny Games</b><span>Vice City</span></div>' +
+      '<div class="vc-stats"><span class="ps-clock vc-clock"></span><span class="vc-cash">' + JB() + ' ' + coins().toLocaleString() + '</span>' +
+      '<button class="vc-me" data-go="account"><span class="vc-pic" data-mehead></span><b>' + e(uname()) + '</b></button></div></header>' +
+      '<nav class="vc-tabs"><kbd class="vc-k" data-go="vcprev">Q</kbd>' + VC_TABS.map(function (t) {
+        var n = t[0] === 'friends' ? (c.unread || 0) + (c.requests || 0) : 0;
+        return '<button data-go="' + t[0] + '" class="' + (page === t[0] ? 'on' : '') + '">' + t[1] + (n ? '<b class="vc-n">' + n + '</b>' : '') + '</button>';
+      }).join('') + '<kbd class="vc-k" data-go="vcnext">E</kbd></nav>';
+    var body;
+    if (page === 'games') body = '<div class="vc-page"><h2 class="vc-h">Games</h2></div>';
+    else if (page === 'avatar') body = '<div class="vc-page">' + avatarPage({ title: 'Character' }) + '</div>';
+    else if (page === 'friends') body = '<div class="vc-page"><h2 class="vc-h">Snapmatic</h2>' + friendsPage() + '</div>';
+    else if (page === 'bucks') body = '<div class="vc-page"><h2 class="vc-h">Store</h2>' + bucksPage() + '</div>';
+    else {
+      var v = vcItems(), it = v.it, d = v.d;
+      if (sel >= it.length) sel = 0;
+      body = '<div class="vc-home"><div class="vc-list" role="menu">' + it.map(function (x, i) {
+        var tag = x.g ? 'a' : 'button', at = x.g ? href(x.g) : ' data-go="' + x.go + '"';
+        return '<' + tag + ' role="menuitem" class="vc-item' + (i === sel ? ' sel' : '') + '" data-i="' + i + '"' + at + '><span>' + e(x.name) + '</span>' + (x.tag ? '<small>' + e(x.tag) + '</small>' : '') + '</' + tag + '>';
+      }).join('') + '</div><div class="vc-prev">' + it.map(function (x, i) {
+        return '<div class="vc-pane' + (i === sel ? ' sel' : '') + '" data-p="' + i + '"><div class="vc-art">' + x.art + '</div><div class="vc-cap"><h3>' + e(x.title) + '</h3><p>' + e(x.desc) + '</p></div></div>';
+      }).join('') + '</div></div>';
+      var rec = d.recent.slice(0, 5);
+      if (rec.length) body += '<section class="vc-rec"><h4>Recently played</h4><div class="vc-row">' + rec.map(function (n) { var g = d.I[n]; return g ? '<a class="vc-card"' + href(g) + '>' + img(g) + '<b>' + e(g.name) + '</b></a>' : ''; }).join('') + '</div></section>';
+    }
+    return h + body + '<footer class="vc-hints"><span><kbd>Enter</kbd> Select</span>' + (page !== 'home' ? '<span data-go="home"><kbd>Esc</kbd> Back</span>' : '') + '<span><kbd>Q</kbd><kbd>E</kbd> Tabs</span><span data-go="shop"><kbd>T</kbd> Themes</span></footer>';
+  }
+
   // ---------- render ----------
-  var BUILD = { rbxx: rbxx, ps4: ps4, x360: x360, rbx16: rbx16, aero: aero };
+  var BUILD = { rbxx: rbxx, ps4: ps4, x360: x360, rbx16: rbx16, aero: aero, vice: vice };
   function render() {
     var t = cur; if (!t || !host) return;
     if (t !== 'aero' && !Object.keys(info()).length) { clearTimeout(t0); t0 = setTimeout(render, 500); return; }
@@ -285,6 +332,10 @@
   function go(x, el) {
     if (cur === 'aero') x = { avatar: 'editor', friends: 'friendsopen', bucks: 'shop' }[x] || x;
     var pages = { home: 1, avatar: 1, friends: 1, bucks: 1, settings: cur === 'x360' };
+    if (x === 'vcprev' || x === 'vcnext') {
+      var ord = VC_TABS.map(function (t) { return t[0]; }).filter(function (t) { return t !== 'settings'; });
+      var ci = Math.max(0, ord.indexOf(page)); x = ord[(ci + (x === 'vcnext' ? 1 : ord.length - 1)) % ord.length];
+    }
     if (x === 'start') { page = page === 'start' ? 'home' : 'start'; return render(); }
     if (cur === 'aero' && page === 'start') { page = 'home'; render(); }
     if (pages[x]) { page = x; render(); if (window.JGFriends && x === 'friends') JGFriends.refresh(); return scrollTo({ top: 0, behavior: 'smooth' }); }
@@ -311,6 +362,11 @@
     if (x === 'account') { if (window.JGAccount) JGAccount.open(); return; }
     if (x === 'r16side') { root.classList.toggle('r16-open'); return; }
   }
+  function vcSel(i) {
+    sel = i;
+    host.querySelectorAll('.vc-item').forEach(function (x) { x.classList.toggle('sel', +x.dataset.i === i); });
+    host.querySelectorAll('.vc-pane').forEach(function (x) { x.classList.toggle('sel', +x.dataset.p === i); });
+  }
   function onClick(ev) {
     var del = ev.target.closest('[data-odel]');
     if (del) { ev.preventDefault(); ev.stopPropagation(); JGAvatar.deleteOutfit(+del.dataset.odel); return render(); }
@@ -333,6 +389,16 @@
       tiles.forEach(function (x, i) { x.classList.toggle('sel', i === sel); });
       tiles[sel].focus({ preventScroll: true }); tiles[sel].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); ev.preventDefault(); return;
     }
+    if (cur === 'vice') {
+      var lk = k.length === 1 ? k.toLowerCase() : k;
+      if (lk === 'q' || lk === 'e') { go(lk === 'e' ? 'vcnext' : 'vcprev'); ev.preventDefault(); return; }
+      if (lk === 't') { go('shop'); ev.preventDefault(); return; }
+      if (page === 'home' && (k === 'ArrowUp' || k === 'ArrowDown')) {
+        var its = host.querySelectorAll('.vc-item'); if (!its.length) return;
+        vcSel(Math.max(0, Math.min(its.length - 1, sel + (k === 'ArrowDown' ? 1 : -1)))); its[sel].focus({ preventScroll: true }); ev.preventDefault(); return;
+      }
+      if (page === 'home' && k === 'Enter' && !(ev.target.closest && ev.target.closest('.vc-item'))) { var cs = host.querySelector('.vc-item.sel'); if (cs) { cs.click(); ev.preventDefault(); } return; }
+    }
     if ((k === 'Escape' || k === 'Backspace') && page !== 'home') { page = 'home'; render(); ev.preventDefault(); return; }
     if (cur === 'x360' && (k === 'ArrowLeft' || k === 'ArrowRight') && ev.shiftKey) {
       var order = XB_PIV.map(function (p) { return p[0] === 'social' ? 'friends' : p[0]; }).filter(function (p) { return p !== 'search'; });
@@ -352,6 +418,7 @@
       anchor.insertBefore(host, anchor.firstChild);
       host.addEventListener('click', onClick);
       host.addEventListener('mouseover', function (ev) {
+        var vi = ev.target.closest('.vc-item'); if (vi) { if (+vi.dataset.i !== sel) vcSel(+vi.dataset.i); return; }
         var tl = ev.target.closest('.ps-tile'); if (!tl) return;
         sel = +tl.dataset.i; host.querySelectorAll('.ps-tile').forEach(function (x) { x.classList.toggle('sel', x === tl); });
       });
