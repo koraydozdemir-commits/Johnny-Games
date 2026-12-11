@@ -178,6 +178,9 @@ export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
 export const SUPPLIER = [-30, -22];
 export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58]];
+// ----- legit (cash-in-hand) jobs: small money, and you look like you're making an effort -----
+export const JOBS = [[-30, 30, 'Litter-picking for the community scheme', '🧹', 6000, 30], [10, 30, 'Weeding the community garden', '🌱', 8000, 45], [50, 30, 'Painting the youth club', '🎨', 10000, 65]];
+export const JOB_COOL = 45000;
 // ----- gangs, turf and mugging -----
 export const GANG_HQ = [-26, -34];
 export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats'];
@@ -484,7 +487,7 @@ export class Sim {
       p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 63) | 0) | 1;
       p.kg = Math.min(carryOf(p.own), num(s.kg, 0, 60)); p.susp = num(s.susp, 0, 100); p.cut = !!s.cut && p.susp >= 100;
       p.doleAt = now + num(s.dole, 0, WEEK_MS);
-      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0, phones: num(st.phones, 0, 1e6) | 0, robs: num(st.robs, 0, 1e6) | 0, deals: num(st.deals, 0, 1e6) | 0, won: num(st.won, 0, 1e9) | 0, wh: num(st.wh, 0, 60) };
+      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0, phones: num(st.phones, 0, 1e6) | 0, robs: num(st.robs, 0, 1e6) | 0, deals: num(st.deals, 0, 1e6) | 0, jobs: num(st.jobs, 0, 1e6) | 0, won: num(st.won, 0, 1e9) | 0, wh: num(st.wh, 0, 60) };
       const gr = Array.isArray(s.gr) ? s.gr : [], gc = Array.isArray(s.gc) ? s.gc : [];
       p.gr = [0, 1, 2, 3].map((i) => (i ? num(gr[i], 0, MAX_GRINDERS) | 0 : 0));
       p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
@@ -783,6 +786,28 @@ export class Sim {
         this.me(p);
         return;
       }
+      case 'plea': {
+        if (!p.court) return; p.court = false;
+        const c = m.c | 0; let msg, bad = 0;
+        if (c === 0) { const f = Math.min(Math.floor(p.cash), 100); p.cash -= f; msg = f >= 100 ? 'Guilty. The judge fines you €100 and tells you to cop on.' : 'Guilty, and you couldn\'t pay. A bit of a mark against your name.'; if (f < 100) this.addRep(p, -10); }
+        else if (c === 1) { if (Math.random() < 0.5) { msg = 'The judge buys it. Case dismissed — the other lad is raging.'; this.addRep(p, 4, 'walked'); } else { const f = Math.min(Math.floor(p.cash), 300); p.cash -= f; this.addRep(p, -15); msg = 'The judge did not buy it. €' + f + ' fine and a lecture.'; bad = 1; } }
+        else { if (p.cash >= 250) { p.cash -= 250; msg = 'Your solicitor talks it out. Dismissed. That cost you €250.'; this.addRep(p, 2); } else { msg = 'You can\'t afford a solicitor — the duty one is useless. Guilty. €100 fine.'; p.cash = Math.max(0, p.cash - 100); bad = 1; } }
+        this.out.send(p.id, { t: 'verdict', m: msg, bad }); this.me(p); return;
+      }
+      case 'js': {
+        const J = JOBS[m.i | 0]; if (!J || busy || p.home || p.veh || p.heat || !near(p.pos, J, 4)) return;
+        p.job = { i: m.i | 0, t: now }; return;
+      }
+      case 'jx': p.job = null; return;
+      case 'job': {
+        const i = m.i | 0, J = JOBS[i], j = p.job; p.job = null;
+        if (!J || busy || !j || j.i !== i || now - j.t < J[4] * 0.8 || !near(p.pos, J, 5) || p.heat) return;
+        if (now < (p.jobCool || 0)) return this.note(p, 'You\'ve done enough for now — come back in a bit');
+        p.jobCool = now + JOB_COOL; p.cash += J[5]; p.stats.jobs = (p.stats.jobs | 0) + 1;
+        p.susp = Math.max(0, p.susp - 3); this.addRep(p, 1, 'did an honest shift');
+        this.out.send(p.id, { t: 'jobbed', got: J[5] }); this.me(p);
+        return;
+      }
       case 'gang': {
         if (busy || !near(p.pos, GANG_HQ, 5)) return;
         const tag = m.tag ? cleanTag(m.tag) : '';
@@ -894,7 +919,8 @@ export class Sim {
     // players: cells, hiding, losing the Gardai, Suspicion cooling off
     for (const p of this.players.values()) {
       if (!p.ready) continue;
-      if (p.cells && now > p.cells) { p.cells = 0; p.pos = CELLS_OUT.slice(); this.out.all({ t: 'free', id: p.id, p: p.pos }); }
+      if (p.cells && now > p.cells) { p.cells = 0; p.pos = CELLS_OUT.slice(); this.out.all({ t: 'free', id: p.id, p: p.pos });
+        if (p.stats.caught % 3 === 0) { p.court = true; this.out.send(p.id, { t: 'court' }); } }
       if (p.heat > 0) {
         if (this.seenBy(p)) p.lastSeen = now;
         // gardai still on their way over don't count as lost (they know roughly where you are)
