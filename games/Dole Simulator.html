@@ -195,6 +195,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <div class="stats" id="mStats"></div>
   <button class="mb pri" id="mResume">Resume</button>
   <button class="mb" id="mHome">Respawn at your gaff</button>
+  <button class="mb" id="mParka" style="display:none"></button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
   <div class="row">Camera speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
   <div class="row">Sound<button class="sw" id="oSnd" aria-label="Sound"></button></div>
@@ -227,7 +228,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -909,6 +910,36 @@ function nameplate(p) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(3.2, 0.8, 1); s.position.y = 2.6;
   return s;
 }
+const PK = {};
+function parkaMesh() {
+  if (!PK.m) { PK.m = new THREE.MeshStandardMaterial({ color: '#1f3358', roughness: .75 }); PK.q = new THREE.MeshStandardMaterial({ color: '#17274a', roughness: .8 }); PK.f = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 1 }); PK.z = new THREE.MeshStandardMaterial({ color: '#b9c3d6', roughness: .5 }); }
+  const bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
+  const body = new THREE.Group(); // goose-down parka: puffy quilted body, fur-trim hood
+  body.add(bx(2.32, 2.9, 1.34, PK.m, 0, 2.75, 0));
+  for (const y of [1.95, 2.55, 3.15, 3.75]) body.add(bx(2.38, 0.07, 1.4, PK.q, 0, y, 0));
+  body.add(bx(0.14, 2.9, 0.05, PK.z, 0, 2.75, 0.69));
+  body.add(bx(2.0, 0.5, 1.6, PK.f, 0, 4.3, 0));
+  body.add(bx(1.7, 1.5, 0.45, PK.m, 0, 4.9, -0.7));
+  body.add(bx(0.32, 1.35, 0.55, PK.f, -0.78, 4.7, 0.45), bx(0.32, 1.35, 0.55, PK.f, 0.78, 4.7, 0.45), bx(1.5, 0.3, 0.5, PK.f, 0, 5.35, 0.45));
+  return body;
+}
+function sleeveMesh() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.6, 1.32), PK.m)); g.children[0].position.set(0, -0.6, 0);
+  const c = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 1.36), PK.q); c.position.set(0, -0.35, 0); g.add(c);
+  const f = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 1.1), PK.f); f.position.set(0, -1.5, 0); g.add(f);
+  return g;
+}
+function refreshParka(p) {
+  if (!p.ready || !p.rig) return;
+  if (p.pa && !p.parkaG) {
+    const body = parkaMesh(); p.model.add(body);
+    const sl = [p.rig.armL, p.rig.armR].filter(Boolean).map((a) => { const s = sleeveMesh(); a.add(s); return s; });
+    p.parkaG = [body, ...sl];
+  }
+  if (p.parkaG) for (const o of p.parkaG) o.visible = !!p.pa;
+}
+function syncParka() { if (G.me) { G.me.pa = !!(SAVE.parka && SAVE.pw); refreshParka(G.me); } const b = $('mParka'); if (b) { b.style.display = SAVE.parka ? '' : 'none'; b.textContent = '🧥 Goose parka: ' + (SAVE.pw ? 'on' : 'off'); } }
 function refreshPlate(p) {
   if (!p.ready || p.isMe) return;
   const key = p.name + '|' + p.heat; if (key === p.plateKey) return; p.plateKey = key;
@@ -943,7 +974,7 @@ function makePlayer(info, isMe) {
   return { id: info.id, name: info.name, wear: cleanWear(info.wear), isMe: !!isMe,
     pos: new THREE.Vector3((info.pos || [0, 0])[0], 0, (info.pos || [0, 0])[1]), vel: new THREE.Vector3(), face: info.yaw || 0,
     anim: 0, walk: 0, root: new THREE.Group(), rideG: new THREE.Group(), model: null, rig: null, tgt: null, ready: false,
-    veh: info.veh | 0, vehShown: -1, vehObj: null, heat: info.heat | 0, home: !!info.home, cells: false, spd: 0, stun: 0 };
+    pa: !!info.pa, veh: info.veh | 0, vehShown: -1, vehObj: null, heat: info.heat | 0, home: !!info.home, cells: false, spd: 0, stun: 0 };
 }
 async function preparePlayer(a) {
   const av = await buildAvatar(a); a.model = av.g; a.rig = av.rig; a.clip = av.clip;
@@ -951,6 +982,7 @@ async function preparePlayer(a) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.12; a.shadow = sh; a.root.add(sh);
   a.ready = true; scene.add(a.root);
+  refreshParka(a);
   if (!a.isMe) refreshPlate(a);
   else { // a marker you can see through walls, so you never lose yourself behind a house
     const t = canvasTex(64, (x, s) => { x.fillStyle = '#3ad154'; x.strokeStyle = '#000'; x.lineWidth = 4; x.beginPath(); x.moveTo(s / 2, s - 6); x.lineTo(8, 10); x.lineTo(s - 8, 10); x.closePath(); x.fill(); x.stroke(); });
@@ -1309,6 +1341,8 @@ const Net = {
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
       case 'turfs': Estate.turf = m.s; return;
+      case 'parka': { const p = G.players.get(m.id); if (p) { p.pa = !!m.on; if (p.isMe) { SAVE.pw = m.on ? 1 : 0; } refreshParka(p); } syncParka(); return; }
+      case 'parkaun': SFX.cash(); flashMsg('🧥 Goose parka unlocked', 'You\'re a Legend — the puffer\'s yours. Toggle it in the menu', 4); if (Chat) Chat.sys('🧥 You unlocked the goose-down parka'); return;
       case 'gang': { const p = G.players.get(m.id); if (p && !p.isMe) { p.name = m.n; refreshPlate(p); } return; }
       case 'gangd': SFX.cash(); flashMsg(m.g ? '🏴 You\'re in [' + m.g + ']' : '🏴 You left your gang', m.g ? 'Take over corners (📦) by standing on them with your lot — gangs earn from every corner they hold' : '', 3); return;
       case 'feud': SFX.whistle(); flashMsg('⚔️ [' + m.a + '] vs [' + m.b + ']', 'War! Mug them for double for 10 minutes — no cooldown', 4); return;
@@ -1365,7 +1399,8 @@ function onMe(m) {
   const was = G.money;
   G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '' };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', stats: m.stats });
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
+  syncParka();
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
@@ -2202,6 +2237,7 @@ function bindInput() {
   $('menuB').addEventListener('click', () => toggleMenu(true));
   $('mResume').addEventListener('click', () => toggleMenu(false));
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
+  $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
   $('phX').addEventListener('click', () => document.body.classList.remove('photo'));
   $('phShot').addEventListener('click', () => { renderer.render(scene, cam); const a = document.createElement('a'); a.download = 'dole-simulator.png'; a.href = $('c').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
   $('mHome').addEventListener('click', () => { toggleMenu(false); const h = R.HOUSES[G.house]; if (h && !G.money.heat) { G.me.pos.set(h.door[0], 0, h.door[1]); G.me.veh = 0; rideLabel(); } else flashMsg('Not while the Gardaí are after you!', '', 2); });

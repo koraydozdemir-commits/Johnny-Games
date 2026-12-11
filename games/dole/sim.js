@@ -189,6 +189,7 @@ export const GANG_HQ = [-26, -34];
 export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats'];
 export const TURF_R = 12, TURF_NEED = 45, TURF_PAY = 60;
 export const MUG_PCT = 0.25, MUG_MAX = 400, MUG_COOL = 20000, MUG_IMMUNE = 90000;
+export const PARKA_RANK = 4; // Legend — the goose-down parka for the avatar
 export const FEUD_MS = 600000, FEUD_PCT = 0.4, FEUD_MAX = 800;
 export function cleanTag(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return t.length < 2 || new RegExp(RUDE.source, 'i').test(t) ? '' : t; }
 // ----- estate life -----
@@ -334,12 +335,12 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0 } };
     this.players.set(p.id, p);
     return p;
   }
   dn(p) { return p.gang ? '[' + p.gang + '] ' + p.name : p.name; }
-  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home }; }
+  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home, pa: p.parka && p.pw ? 1 : 0 }; }
   leave(id) {
     const p = this.players.get(id); if (!p) return;
     this.players.delete(id);
@@ -353,12 +354,17 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
     if (now !== was) this.out.send(p.id, { t: 'rank', r: now, up: now > was ? 1 : 0 });
     else if (why && n) this.out.send(p.id, { t: 'rep', n: Math.round(n), why });
+    this.parkaCheck(p);
+  }
+  parkaCheck(p) {
+    if (p.parka || !p.ready || rankOf(p.rep) < PARKA_RANK) return;
+    p.parka = 1; p.pw = 1; this.out.send(p.id, { t: 'parkaun' }); this.out.all({ t: 'parka', id: p.id, on: 1 }); this.me(p);
   }
   note(p, m, bad) { this.out.send(p.id, { t: 'note', m, bad: bad ? 1 : 0 }); }
   addSusp(p, n, why) {
@@ -512,7 +518,7 @@ export class Sim {
       p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
       p.hot = num(s.hot, 0, 3) | 0;
       p.up = num(s.up, 0, 31) | 0; p.shed = num(s.shed, 0, SHED_KG); p.power = num(s.power == null ? 7 : s.power, 0, MAX_POWER) | 0; p.pk = num(s.pk, 0, MAX_PK) | 0;
-      p.gang = cleanTag(s.gang);
+      p.gang = cleanTag(s.gang); p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1;
       p.debt = Math.ceil(num(s.debt, 0, 20000)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
       p.phones = (Array.isArray(s.phones) ? s.phones : []).slice(0, MAX_PHONES).map((k) => num(k, 1, PHONES.length - 1) | 0);
       p.rep = num(s.rep, 0, 1e6);
@@ -833,6 +839,11 @@ export class Sim {
         p.jobCool = now + JOB_COOL; p.cash += J[5]; p.stats.jobs = (p.stats.jobs | 0) + 1;
         p.susp = Math.max(0, p.susp - 3); this.addRep(p, 1, 'did an honest shift');
         this.out.send(p.id, { t: 'jobbed', got: J[5] }); this.me(p);
+        return;
+      }
+      case 'parka': {
+        if (!p.parka) return;
+        p.pw = m.on ? 1 : 0; this.out.all({ t: 'parka', id: p.id, on: p.pw }); this.me(p);
         return;
       }
       case 'gang': {
