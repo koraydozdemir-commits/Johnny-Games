@@ -142,6 +142,19 @@
           function (n) { return 'Get ' + n + ' eliminations in a row'; }]
       ]
     },
+    'Johnny Lockdown': {
+      icon: '🚨',
+      snap: function () {
+        var d = null; try { d = JSON.parse(ls('jg_lockdown_v1') || 'null'); } catch (e) {}
+        return d && typeof d === 'object' ? { esc: num(d.escapes) || 0, arr: num(d.arrests) || 0 } : null;
+      },
+      tracks: [
+        ['esc', 'Prison escapes', function (s) { return s.esc; }, [[1, 10], [5, 20], [25, 40]],
+          function (n) { return n === 1 ? 'Escape the prison' : 'Escape ' + n + ' times'; }],
+        ['arr', 'Arrests as a guard', function (s) { return s.arr; }, [[1, 10], [10, 20], [50, 40]],
+          function (n) { return n === 1 ? 'Arrest someone' : 'Make ' + n + ' arrests'; }]
+      ]
+    },
     'Johnny Disaster': {
       icon: '🌪️',
       snap: function () {
