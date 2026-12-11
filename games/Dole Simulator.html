@@ -224,7 +224,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -896,7 +896,7 @@ function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.posit
 
 // ======================= players =======================
 const G = { state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
-  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0 }, doleAt: 0, wanted: false };
+  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.font = '800 50px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1237,7 +1237,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1299,6 +1299,12 @@ const Net = {
       case 'tills': TILLS_OK = m.s; return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
+      case 'turfs': Estate.turf = m.s; return;
+      case 'gang': { const p = G.players.get(m.id); if (p && !p.isMe) { p.name = m.n; refreshPlate(p); } return; }
+      case 'gangd': SFX.cash(); flashMsg(m.g ? '🏴 You\'re in [' + m.g + ']' : '🏴 You left your gang', m.g ? 'Take over corners (📦) by standing on them with your lot — gangs earn from every corner they hold' : '', 3); return;
+      case 'tax': SFX.cash(); flashMsg('🏴 Your gang\'s corners paid ' + eur(m.n), m.k + ' corner' + (m.k > 1 ? 's' : '') + ' held', 3); return;
+      case 'mugged': SFX.whistle(); flashMsg('🥊 ' + m.by + ' mugged you', 'They took ' + eur(m.n), 3); return;
+      case 'mugok': SFX.cash(); flashMsg('🥊 +' + eur(m.n) + ' off ' + m.who, '', 2); return;
       case 'fire': Estate.setFire(m.n, m.lit); return;
       case 'loaned': SFX.cash(); flashMsg('💸 Mags gave you ' + eur(m.amt), 'You owe her ' + eur(m.owe) + ' within 2 days. Don\'t be late.', 3); return;
       case 'repaid': SFX.cash(); flashMsg(m.left ? '💸 Paid ' + eur(m.n) + ' — still owe ' + eur(m.left) : '💸 All square with Mags', '', 2); return;
@@ -1347,9 +1353,9 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0 };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '' };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, stats: m.stats });
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', stats: m.stats });
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
@@ -1405,6 +1411,8 @@ function findAct() {
     if (G.money.kg <= 0) return { k: 'none', t: '⚖️ Scrap price today: €' + R.priceOn(dayNow()) + '/kg', dis: 1 };
     return { k: 'sell', t: '⚖️ Sell ' + G.money.kg + ' kg for ' + eur(G.money.kg * R.priceOn(dayNow())), key: 'E' };
   }
+  if (near(me.pos, R.GANG_HQ[0], R.GANG_HQ[1], 4.5)) return { k: 'gang', t: G.money.gang ? '🏴 The lock-up — [' + G.money.gang + '] (change or leave)' : '🏴 The lock-up — start or join a gang', key: 'E' };
+  if (!me.veh && !me.home) { let best = null, bd = 2.7; for (const q of G.players.values()) { if (q.isMe || q.home || q.cells || !q.ready) continue; const d = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z); if (d < bd && !(G.money.gang && q.name.startsWith('[' + G.money.gang + ']'))) { bd = d; best = q; } } if (best && !near(me.pos, R.GANG_HQ[0], R.GANG_HQ[1], 8)) return { k: 'mug', id: best.id, t: '🥊 Mug ' + best.name + ' (they lose a quarter of their cash)', key: 'E' }; }
   if (G.money.pallet && near(me.pos, R.BONFIRE[0], R.BONFIRE[1], 5.5)) return { k: 'drop', t: '🔥 Throw the pallet on the bonfire', key: 'E' };
   if (!G.money.pallet && !me.veh) for (let i = 0; i < R.PALLETS.length; i++) if (Estate.pal[i] === '1' && near(me.pos, R.PALLETS[i][0], R.PALLETS[i][1], 3.5)) return { k: 'pallet', i, t: '🪵 Grab the pallet for the bonfire', key: 'E' };
   if (near(me.pos, R.LENDER[0], R.LENDER[1], 4)) return { k: 'mags', t: G.money.debt ? '💸 Pay Mags back (' + eur(G.money.debt) + ')' : '💸 Mags the moneylender — borrow cash', key: 'E' };
@@ -1480,6 +1488,8 @@ function doAct(down) {
   else if (a.k === 'sell') Net.send({ t: 'sell' });
   else if (a.k === 'flog') Net.send({ t: 'flog' });
   else if (a.k === 'book') Book.open();
+  else if (a.k === 'gang') Book.gang();
+  else if (a.k === 'mug') Net.send({ t: 'mug', id: a.id });
   else if (a.k === 'pallet') Net.send({ t: 'pallet', i: a.i });
   else if (a.k === 'drop') Net.send({ t: 'drop' });
   else if (a.k === 'look') Net.send({ t: 'lookout' });
@@ -1690,7 +1700,7 @@ const Gaff = {
 // ----- the bike shop -----
 // ----- estate life: bonfire pallets, Mags, the lookout kids -----
 const Estate = {
-  pal: '', palM: [], fireN: 0, litUntil: 0, pile: null, flames: null, light: null, built: false, carry: null,
+  turf: ['', '', '', ''], pal: '', palM: [], fireN: 0, litUntil: 0, pile: null, flames: null, light: null, built: false, carry: null,
   build() {
     this.built = true;
     const wood = new THREE.MeshStandardMaterial({ color: '#a77b4a', roughness: 0.9 });
@@ -1705,6 +1715,7 @@ const Estate = {
     this.flames = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     this.flames.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); this.flames.visible = false; scene.add(this.flames);
     this.light = new THREE.PointLight('#ff7a1a', 0, 40, 1.4); this.light.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); scene.add(this.light);
+    box(R.GANG_HQ[0] - 3, 0, R.GANG_HQ[1] - 7, R.GANG_HQ[0] + 3, 2.6, R.GANG_HQ[1] - 4, 'black', { solid: true }); box(R.GANG_HQ[0] - 1.4, 0, R.GANG_HQ[1] - 4.02, R.GANG_HQ[0] + 1.4, 2.1, R.GANG_HQ[1] - 4, 'concrete');
     // Mags on her doorstep, and the lookout kids on the wall
     const mags = pedModel(7); mags.userData.ph.visible = false; mags.position.set(R.LENDER[0], 0, R.LENDER[1] + 0.6); scene.add(mags);
     for (const dx of [-1.2, 0.8]) { const k = pedModel(dx > 0 ? 2 : 9); k.userData.ph.visible = false; k.scale.setScalar(0.72); k.position.set(R.LOOKOUT[0] + dx, 0.9, R.LOOKOUT[1]); k.rotation.y = Math.PI; scene.add(k); }
@@ -1741,6 +1752,16 @@ const Book = {
     $('bGo').addEventListener('click', () => { SFX.pop(); Net.send({ t: 'bet', h: this.h, amt: this.amt }); });
     $('bScr').addEventListener('click', () => Net.send({ t: 'scratch' }));
     $('bX').addEventListener('click', () => this.close());
+  },
+  gang() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    const g = G.money.gang;
+    $('bookC').innerHTML = '<h1>🏴 THE <span>LOCK-UP</span></h1><p>' + (g ? 'You\'re in <b>[' + esc(g) + ']</b>. ' : 'No gang yet. ') + 'Type a 2–4 letter tag. Anyone who types the same tag is in your gang — they can\'t be mugged by you, and you share every corner you take. Hold corners (stand on them together, away from other gangs) and each one pays €' + R.TURF_PAY + ' a day, plus 25% extra on packages sold there. Sell on a rival\'s corner and you lose 20%.</p>' +
+      '<input id="gTag" maxlength="4" placeholder="TAG" value="' + esc(g) + '" style="width:100%;box-sizing:border-box;font:900 26px Arial;text-align:center;letter-spacing:4px;padding:10px;border-radius:10px;border:2px solid #ffffff40;background:#0006;color:#fff;text-transform:uppercase"><button class="mb gold" id="gOk">' + (g ? 'Change tag' : 'Start / join') + '</button>' + (g ? '<button class="mb" id="gLv">Leave gang</button>' : '') + '<button class="mb" id="bX">Back</button>';
+    const done = () => { this.racing = false; this.close(); };
+    $('gOk').addEventListener('click', () => { Net.send({ t: 'gang', tag: $('gTag').value }); done(); });
+    if ($('gLv')) $('gLv').addEventListener('click', () => { Net.send({ t: 'gang', tag: '' }); done(); });
+    $('bX').addEventListener('click', done);
   },
   mags() {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
@@ -1873,6 +1894,7 @@ function miniFrame() {
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.COPPER.forEach((c, i) => { if (G.copper[i] === '1') dot(c[0], c[1], '#ff9f5a', 2.4); });
   R.BIKE_SPOTS.forEach((b, i) => { if (BIKES[i] && BIKES[i][0]) dot(b[0], b[1], '#bfe1ff', 2.2); });
+  R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6); } }); dot(R.GANG_HQ[0], R.GANG_HQ[1], '', 0, '🏴');
   R.PALLETS.forEach((P, i) => { if (Estate.pal[i] === '1') dot(P[0], P[1], '#c9965a', 2.2); }); dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
@@ -1985,6 +2007,7 @@ const HELP = (TOUCH
   '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to yer man round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
   '<br><b>🚗 Motors:</b> a hatchback or a van carries loads of copper; the Audex RZ3 is the fastest thing on the estate, but only Legends can buy one and the dole inspector goes mental if you pull up in it. You can\'t be knocked off in a car, but they can still box you in.' +
   '<br><b>📦 Packages:</b> once you\'re a Young Fella, yer man in the hoodie on the green (🧥) sells you packages. Stand on a corner (📦 on the map) and buyers walk up. Some are undercover Gardaí — if they look too clean-cut, leave it.' +
+  '<br><b>🏴 Gangs:</b> at the lock-up (🏴) pick a 2–4 letter tag. Hold the four corners together for 45 seconds with no rival gang there and they\'re yours: a daily payout and a bonus on packages. Other players can mug you for a quarter of your cash — gang mates can\'t.' +
   '<br><b>🔥 Bonfire:</b> grab pallets (🪵 brown dots on the map) and throw them on the pile on the green. Everyone builds it together — the last pallet lights it, and everyone there gets rep.' +
   '<br><b>💸 Mags:</b> lends you cash, but you owe half again within two days. Late and her lads come for your pocket.' +
   '<br><b>👦 Lookouts:</b> pay the young lads on the wall by the green and they\'ll shout when the Gardaí are coming.' +
