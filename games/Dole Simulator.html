@@ -1165,7 +1165,28 @@ function makeRain() {
   rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#cfd8e2', transparent: true, opacity: 0.45 }));
   rain.frustumCulled = false; scene.add(rain);
 }
-let SKY = null, NLAMPS = null;
+let SKY = null, NLAMPS = null, shT = 0;
+function setupShadows() {
+  const S = settings.gfx >= 3 ? 2048 : settings.gfx === 2 ? 1536 : 1024;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(S, S); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 5; c.far = 140; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  shT = 0;
+}
+function shadowFrame() {
+  if (!G.me) return;
+  const c = G.camT || G.me.pos, q = 68 / sun.shadow.mapSize.x, sx = Math.round(c.x / q) * q, sz = Math.round(c.z / q) * q, L = sun.userData.dir || (sun.userData.dir = new THREE.Vector3(30, 60, 20));
+  sun.target.position.set(sx, 0, sz); sun.position.set(sx + L.x, L.y, sz + L.z); sun.target.updateMatrixWorld();
+  if (!sun.userData.tgt) { scene.add(sun.target); sun.userData.tgt = 1; }
+}
+function tagShadows() {   // anything new in the scene casts + receives, except the sky stuff
+  scene.traverse((o) => {
+    if (!o.isMesh || o.userData.sh) return; o.userData.sh = 1;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || o.isInstancedMesh && m.blending === THREE.AdditiveBlending || m.blending === THREE.AdditiveBlending || m.fog === false) return;
+    o.receiveShadow = true; o.castShadow = !m.transparent || m.opacity > 0.6;
+  });
+}
 function makeLamps() {
   const pts = LAMPS, n = pts.length;
   const gt = canvasTex(64, (x, s2) => { const g = x.createRadialGradient(s2 / 2, s2 / 2, 0, s2 / 2, s2 / 2, s2 / 2); g.addColorStop(0, '#ffcf8aaa'); g.addColorStop(0.5, '#ffb35c33'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, s2, s2); });
@@ -1176,10 +1197,13 @@ function makeLamps() {
 }
 let wxLevel = 0, skyT = 0;
 function skyFrame(dt) {
+  if (sun && sun.castShadow) shadowFrame();
   skyT -= dt; if (skyT > 0 || !scene) return; skyT = 0.2;
+  shT -= 0.2; if (shT <= 0) { shT = 3; tagShadows(); }
   if (!SKY) SKY = { day: new THREE.Color('#9fb7cf'), dusk: new THREE.Color('#d88a5a'), night: new THREE.Color('#0d1424'), cl: new THREE.Color('#8f99a3'), c: new THREE.Color() };
   const clk = G.clkBase + (performance.now() - G.clkAt), f = (((clk % R.DAY_MS) + R.DAY_MS) % R.DAY_MS / R.DAY_MS + 0.3) % 1, days = clk / R.DAY_MS;
   const el = Math.sin((f - 0.25) * Math.PI * 2);               // sun height: up 6:00–18:00
+  { const an = (f - 0.25) * Math.PI * 2, L = sun.userData.dir || (sun.userData.dir = new THREE.Vector3()); L.set(Math.cos(an) * 60, Math.max(24, Math.sin(an) * 60 + 18), 30); }
   const dayK = clamp(el * 2.2 + 0.25, 0, 1), duskK = clamp(1 - Math.abs(el) * 3.2, 0, 1);
   const w = 0.5 + 0.5 * Math.sin(days * 1.1 + Math.sin(days * 0.43) * 2.2); wxLevel += (clamp((w - 0.38) / 0.35, 0, 1) - wxLevel) * 0.1;
   SKY.c.copy(SKY.night).lerp(SKY.day, dayK).lerp(SKY.dusk, duskK * 0.65).lerp(SKY.cl, wxLevel * 0.6 * (0.35 + dayK));
@@ -2375,7 +2399,7 @@ let pr = 1, maxPR = 1, ema = 16, prT = 0, last = 0, miniT = 0;
 function applyGfx() {
   maxPR = Math.min(devicePixelRatio || 1, settings.gfx >= 3 ? 2 : settings.gfx === 2 ? 1.5 : 1);
   pr = Math.min(pr, maxPR) || maxPR; renderer.setPixelRatio(pr); resize();
-  scene.fog.far = settings.gfx >= 3 ? 170 : settings.gfx === 2 ? 140 : 115; cam.far = scene.fog.far + 30; cam.updateProjectionMatrix();
+  setupShadows(); scene.fog.far = settings.gfx >= 3 ? 170 : settings.gfx === 2 ? 140 : 115; cam.far = scene.fog.far + 30; cam.updateProjectionMatrix();
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = innerWidth < innerHeight ? 62 : 45; cam.updateProjectionMatrix(); }
 function updateRemotes(dt) {
@@ -2422,7 +2446,7 @@ async function init() {
   hemi = new THREE.HemisphereLight('#dfe6ee', '#4b5040', 1.7); scene.add(hemi);
   sun = new THREE.DirectionalLight('#f2f4f8', 1.1); sun.position.set(30, 60, 20); scene.add(sun);
   setLoad('Building the estate…');
-  makeMaterials(); buildWorld(); makeRain();
+  makeMaterials(); buildWorld(); makeRain(); setupShadows();
   shadowTex = canvasTex(64, (x, s) => { const g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, '#000a'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, s, s); });
   maxPR = Math.min(devicePixelRatio || 1, settings.gfx >= 3 ? 2 : settings.gfx === 2 ? 1.5 : 1); pr = TOUCH ? Math.min(maxPR, 1.25) : maxPR; renderer.setPixelRatio(pr);
   resize(); addEventListener('resize', resize); applyGfx();
