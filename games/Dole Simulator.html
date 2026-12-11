@@ -636,25 +636,25 @@ function carModel(col) {
   for (const [wx, wz] of [[-0.85, 1.3], [0.85, 1.3], [-0.85, -1.3], [0.85, -1.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), Tm); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.36, wz); g.add(w); }
   return g;
 }
-// Garda squad car: white body, blue-and-yellow Battenburg chequers, GARDA lettering, blue light bar
+// Garda squad car: light green body, blue-and-lime Battenburg chequers, GARDA lettering, blue light bar
 let GARDA_TEX = null;
 function gardaTex() {
   if (GARDA_TEX) return GARDA_TEX;
   const side = canvasTex(512, (x, w, h) => {
-    x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#cdeaa8'; x.fillRect(0, 0, w, h);
     const q = 32, y0 = h - q * 2;
-    for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#f6d21a' : '#1c3f9e'; x.fillRect(c * q, y0 + r * q, q, q); }
+    for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#c6ef2e' : '#1c3f9e'; x.fillRect(c * q, y0 + r * q, q, q); }
     x.fillStyle = '#1c3f9e'; x.font = '900 40px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, y0 / 2 + 2);
   }, 112);
   side.wrapS = side.wrapT = THREE.ClampToEdgeWrapping;
-  const word = canvasTex(256, (x, w, h) => { x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c3f9e'; x.font = '900 52px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, h / 2 + 3); }, 72);
+  const word = canvasTex(256, (x, w, h) => { x.fillStyle = '#cdeaa8'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c3f9e'; x.font = '900 52px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, h / 2 + 3); }, 72);
   word.wrapS = word.wrapT = THREE.ClampToEdgeWrapping;
-  const back = canvasTex(256, (x, w, h) => { const q = 32; for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#f6d21a' : '#1c3f9e'; x.fillRect(c * q, r * q, q, q); } }, 64);
+  const back = canvasTex(256, (x, w, h) => { const q = 32; for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#c6ef2e' : '#1c3f9e'; x.fillRect(c * q, r * q, q, q); } }, 64);
   back.wrapS = back.wrapT = THREE.ClampToEdgeWrapping;
   return (GARDA_TEX = { side: new THREE.MeshStandardMaterial({ map: side, roughness: 0.5 }), word: new THREE.MeshStandardMaterial({ map: word, roughness: 0.5 }), back: new THREE.MeshStandardMaterial({ map: back, roughness: 0.5 }) });
 }
 function squadCarModel() {
-  const g = carModel('#f4f6f8'), T = gardaTex();
+  const g = carModel('#cdeaa8'), T = gardaTex();
   for (const sx of [-0.905, 0.905]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.16, 0.66), T.side); st.position.set(sx, 0.6, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
   const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), T.word); bn.rotation.set(-Math.PI / 2, 0, Math.PI); bn.position.set(0, 0.956, 1.5); g.add(bn);
   const bk = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.36), T.back); bk.rotation.y = Math.PI; bk.position.set(0, 0.5, -2.106); g.add(bk);
