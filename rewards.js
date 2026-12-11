@@ -155,6 +155,25 @@
           function (n) { return n === 1 ? 'Arrest someone' : 'Make ' + n + ' arrests'; }]
       ]
     },
+    'Dole Simulator': {
+      icon: '📮',
+      snap: function () {
+        var d = null; try { d = JSON.parse(ls('jg_dole_v1') || 'null'); } catch (e) {}
+        if (!d || typeof d !== 'object') return null;
+        var st = d.stats || {};
+        return { dole: num(st.dole) || 0, kg: num(st.kg) || 0, esc: num(st.esc) || 0, suk: (num(d.own) || 0) & 4 ? 1 : 0 };
+      },
+      tracks: [
+        ['dole', 'Dole days collected', function (s) { return s.dole; }, [[1, 10], [10, 25], [30, 40]],
+          function (n) { return n === 1 ? 'Collect your dole' : 'Collect your dole ' + n + ' times'; }],
+        ['kg', 'Copper sold', function (s) { return s.kg; }, [[50, 10], [500, 25], [2000, 40]],
+          function (n) { return 'Sell ' + n + ' kg of copper'; }],
+        ['suk', 'Suk-Kon owned', function (s) { return s.suk; }, [[1, 30]],
+          function () { return 'Buy a Suk-Kon'; }],
+        ['esc', 'Got away from the Gardaí', function (s) { return s.esc; }, [[1, 15]],
+          function () { return 'Lose the Gardaí'; }]
+      ]
+    },
     'Johnny Disaster': {
       icon: '🌪️',
       snap: function () {

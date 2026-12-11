@@ -1,0 +1,13 @@
+# Deployed as the "dole-simulator" Worker (https://dole-simulator.johnnygames.workers.dev)
+name = "dole-simulator"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "WORLDS"
+class_name = "World"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]

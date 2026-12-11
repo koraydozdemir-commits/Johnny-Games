@@ -1,0 +1,527 @@
+// Dole Simulator rules. Shared by the multiplayer server (workers/dole-simulator/worker.js) and the offline
+// mode in games/Dole Simulator.html, so online and offline play by exactly the same rules.
+// The Sim owns money, copper, the dole, Suspicion, heat, the Gardai, the trains and the scrapyard price.
+// Clients move themselves and ask the Sim to do things (collect dole, graft, sell, buy); it checks every ask.
+// Map: a fictional northside Dublin estate. Darndeel (west) and Coalock (east). North is -z.
+
+// ---------------- the map (shared so the server can do line of sight and Garda routes) ----------------
+export const BOUNDS = { x0: -128, x1: 128, z0: -118, z1: 68 };
+export const RAIL_Z = -108;
+// road bands [x0, z0, x1, z1]
+export const ROADS = [
+  [-128, -64, 128, -56], [-128, -4, 128, 4], [-128, 56, 128, 64],
+  [-84, -64, -76, 64], [-4, -64, 4, 64], [76, -64, 84, 64]
+];
+// houses: { x0, z0, x1, z1 } is the house itself, door is a point in the front garden, face is the way the front faces
+export const HOUSES = [];
+function rowZ(x, n, zHouse0, face, area, boarded = []) {
+  // a terrace along x, fronts facing -z (face -1) or +z (face +1)
+  for (let i = 0; i < n; i++) {
+    const x0 = x + i * 6, h = { x0, x1: x0 + 6, z0: zHouse0, z1: zHouse0 + 8, face: [0, face], area, boarded: boarded.includes(i) };
+    h.door = [x0 + 3, face < 0 ? zHouse0 - 2 : zHouse0 + 10];
+    h.gate = face < 0 ? zHouse0 - 4 : zHouse0 + 12; // where the garden meets the footpath
+    HOUSES.push(h);
+  }
+}
+function rowX(z, n, xHouse0, face, area) {
+  // a terrace along z, fronts facing -x (face -1) or +x (face +1)
+  for (let i = 0; i < n; i++) {
+    const z0 = z + i * 6, h = { x0: xHouse0, x1: xHouse0 + 8, z0, z1: z0 + 6, face: [face, 0], area, boarded: false };
+    h.door = [face < 0 ? xHouse0 - 2 : xHouse0 + 10, z0 + 3];
+    h.gate = face < 0 ? xHouse0 - 4 : xHouse0 + 12;
+    HOUSES.push(h);
+  }
+}
+// Darndeel first: new players get a gaff there before Coalock fills up
+rowZ(-72, 11, 10, -1, 'Darndeel');          // B3 north row, facing the main road
+rowZ(-72, 11, 42, 1, 'Darndeel');           // B3 south row, facing the south road
+rowX(-54, 8, -98, 1, 'Darndeel');           // A2, facing the west avenue
+rowX(6, 8, -98, 1, 'Darndeel');             // A3
+rowZ(8, 11, 10, -1, 'Coalock', [3, 8]);     // C3 north row (two boarded-up houses)
+rowZ(8, 11, 42, 1, 'Coalock');              // C3 south row
+rowX(-54, 8, 90, -1, 'Coalock');            // D2, facing the east avenue
+// big buildings [x0, z0, x1, z1, height, name]
+export const BUILDINGS = [
+  [8, -44, 72, -14, 8, 'shops'],        // the shopping centre (shopfronts face the car park, south)
+  [92, 10, 120, 40, 7, 'station'],      // Garda station
+  [-50, -90, -34, -76, 5, 'exchange'],  // phone exchange
+  [108, -80, 120, -70, 3.2, 'office']   // scrapyard office
+];
+// everything that blocks a Garda's view (2D boxes)
+export const SOLIDS = HOUSES.filter((h) => true).map((h) => [h.x0, h.z0, h.x1, h.z1]).concat(BUILDINGS.map((b) => b.slice(0, 4)));
+// places you go to do things
+export const POST = [18, -10];        // An Posta
+export const BIKE = [67, -10];        // Kujo & Bits
+export const SCRAP = [101, -76];      // scrapyard weighbridge
+export const CELLS_OUT = [86, 24];    // where you walk out after a night in the cells
+export const SHOPS = [[18, 'An Pósta', '#1f8a4c'], [31, 'Charlie\'s Chipper', '#c9302c'], [44, 'Lucky Bets', '#1b5fb5'], [56, 'The Offie', '#7a3fa0'], [67, 'Kujo & Bits', '#e07b12']];
+// copper: [x, z, kind]
+export const COPPER_KINDS = [
+  { name: 'Building site', verb: 'Pull the cable', icon: '🏗️', kg: [3, 6], ms: 2200, risk: 0.2, back: [60, 100], tip: 'The site alarm went off!' },
+  { name: 'Boarded-up house', verb: 'Strip the pipes', icon: '🏚️', kg: [4, 7], ms: 2800, risk: 0.12, back: [80, 120], tip: 'A nosy neighbour rang the Gardaí!' },
+  { name: 'Rail line', verb: 'Cut the signal cable', icon: '🚆', kg: [6, 10], ms: 3500, risk: 0.35, back: [70, 110], tip: 'The rail cameras caught you!' },
+  { name: 'Phone box', verb: 'Rip out the wires', icon: '📞', kg: [2, 4], ms: 1800, risk: 0.25, back: [45, 80], tip: 'Someone saw you at the phone box!' }
+];
+export const COPPER = [
+  [-112, -88, 0], [-98, -74, 0], [-116, -72, 0],                       // building site (Darndeel)
+  [18, -88, 0], [36, -78, 0], [58, -90, 0], [66, -72, 0],              // building site (Coalock)
+  [29, 8, 1], [59, 8, 1],                                              // boarded-up houses
+  [-100, -108, 2], [-40, -108, 2], [20, -108, 2], [100, -108, 2],      // rail line, by the holes in the fence
+  [-42, -73.5, 3], [-73, -32, 3], [5.6, 32, 3], [74.4, -30, 3]         // the exchange and green phone boxes
+];
+// holes in the rail fence (x centres)
+export const RAIL_HOLES = [-100, -40, 20, 100];
+// road graph for Garda routes: 7 columns x 3 rows
+const GX = [-124, -80, -40, 0, 40, 80, 124], GZ = [-60, 0, 60];
+export const NODES = [];
+export const ADJ = [];
+for (const z of GZ) for (const x of GX) NODES.push([x, z]);
+for (let i = 0; i < NODES.length; i++) ADJ.push([]);
+const link = (a, b) => { ADJ[a].push(b); ADJ[b].push(a); };
+for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) link(r * 7 + c, r * 7 + c + 1);
+for (const c of [1, 3, 5]) { link(c, 7 + c); link(7 + c, 14 + c); }
+
+// ---------------- the game ----------------
+export const DAY_MS = 90000, WEEK_MS = DAY_MS * 7;
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const DOLE = 220;
+export const QUEUE_MS = 4000;          // the post office queue minigame takes at least this long
+export const CELLS_MS = 8000;          // a night in the cells
+export const FOOT_CARRY = 6;
+// vehicles: index is what clients report; bit is what you own
+export const VEH = [
+  null,
+  { id: 'kujo', name: 'Kujo', icon: '🛴', price: 0, speed: 10, carry: 12, bit: 1, desc: 'Your trusty e-scooter. Slow, small bag, but it gets you around.' },
+  { id: 'pro', name: 'Kujo Pro', icon: '🛴', price: 1500, speed: 13, carry: 18, bit: 2, desc: 'Faster, bigger battery, bigger bag for copper.' },
+  { id: 'sukkon', name: 'Suk-Kon', icon: '🏍️', price: 6000, speed: 17, carry: 28, bit: 4, desc: 'Light electric dirt bike. Rapid, carries loads — but the dole inspector will notice.' }
+];
+export const carryOf = (own) => { let c = FOOT_CARRY; for (const v of VEH) if (v && (own & v.bit)) c = Math.max(c, v.carry); return c; };
+// scrap price changes every in-game day (euro per kg); the same for everyone
+export function priceOn(day) {
+  let h = (day * 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
+  const r = (h % 1000) / 1000;
+  return Math.round((9 + Math.sin(day * 0.9) * 3 + r * 5) * 10) / 10; // about 6..17
+}
+// the dole inspector's interview. Each answer: [text, score]; 4+ out of 6 gets your payment back
+export const QUESTIONS = [
+  ['We\'ve had reports of you on a very expensive electric bike. Explain.', [['It\'s me cousin\'s. I\'m only minding it for him.', 2], ['Wha? I don\'t even know what a bike is.', 1], ['Yeah it\'s mine, paid cash. Deadly, isn\'t it?', 0]]],
+  ['Your neighbour says you leave the house every night with a bag of tools.', [['I\'m doing a night course. Woodwork.', 2], ['Me neighbour\'s a curtain-twitcher and a liar.', 1], ['Copper doesn\'t graft itself, bud.', 0]]],
+  ['Are you available for, and genuinely seeking, work?', [['Every single day. I\'ve a CV and everything.', 2], ['Depends what the work is like, to be fair.', 1], ['Seeking it? I\'m hiding from it.', 0]]],
+  ['Why were you seen at the scrapyard four times this week?', [['Clearing out me nan\'s shed. She has a lot of stuff.', 2], ['I just like the smell of it.', 1], ['Prices were mad this week, I\'d be stupid not to.', 0]]],
+  ['How did you pay for that brand new tracksuit?', [['Christmas present from me ma.', 2], ['Wha tracksuit?', 1], ['Same way I pay for everything. Cash.', 0]]],
+  ['Do you have any income apart from your payment?', [['Not a cent. I\'m living on beans.', 2], ['Does a tenner off me nan count?', 1], ['Define "income".', 0]]],
+  ['A photo of you counting cash was posted online. Care to comment?', [['That\'s Monopoly money. Family games night.', 2], ['That\'s not me, that\'s me twin.', 1], ['Rate the photo though, it\'s a good one.', 0]]]
+];
+export const IV_PASS = 4;
+// heat: what the Gardai send for each level
+export const HEAT_SQUAD = [[], [0], [0, 1], [0, 0, 1, 1]]; // 0 = on foot, 1 = squad car
+export const MAX_HEAT = 3;
+export const loseMs = (h) => 9000 + h * 3000; // out of sight this long and they give up
+export const SEE = 38;                       // how far a Garda can see you
+// trains: one every TRAIN_GAP, alternating direction
+export const TRAIN_GAP = 70000, TRAIN_SPEED = 34, TRAIN_LEN = 52;
+export function trainHead(ms, dir) { const d = ms / 1000 * TRAIN_SPEED; return dir > 0 ? -175 + d : 175 - d; }
+export const TRAIN_MS = (350 / TRAIN_SPEED) * 1000 + 2000;
+
+const r2 = (v) => Math.round(v * 100) / 100;
+const num = (v, lo, hi) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+const near = (p, q, r) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= r;
+
+// keep names and chat friendly: the site is used by kids at school
+const RUDE = /f+u+c+k|sh[i1]t|b[i1]tch|c+u+n+t|n[i1]gg|f[a@]g|d[i1]ck|puss(y|ie)|c[o0]ck|slut|wh[o0]re|bastard|a+ss+h[o0]le|retard|p[o0]rn|s[e3]x|nazi|rap(e|ist)|penis|vagina|boob|tits/gi;
+const CTRL = new RegExp('[' + [[0, 31], [127, 159], [0x200b, 0x200f], [0x202a, 0x202e]].map(([a, b]) => String.fromCharCode(a) + '-' + String.fromCharCode(b)).join('') + ']', 'g');
+export function cleanChat(t) {
+  t = String(t || '').replace(CTRL, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return t.replace(/\b(https?:\/\/|www\.)\S+|\b[\w-]+\.(com|net|org|io|gg|xyz|co|uk|me|tv|app)\b\S*/gi, (w) => '#'.repeat(w.length)).replace(RUDE, (w) => '#'.repeat(w.length));
+}
+export function cleanName(n) {
+  n = String(n || '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 18).replace(RUDE, (w) => '*'.repeat(w.length));
+  return n || 'Player';
+}
+function cleanWear(w) {
+  if (!w || typeof w !== 'object') return null;
+  const s = (v) => typeof v === 'string' ? v.slice(0, 24) : undefined;
+  const out = { skin: s(w.skin), face: s(w.face), hair: s(w.hair), hat: s(w.hat), shirt: s(w.shirt), pants: s(w.pants), acc: [] };
+  if (Array.isArray(w.acc)) out.acc = w.acc.slice(0, 6).map(s).filter(Boolean);
+  if (out.skin && !/^#[0-9a-f]{6}$/i.test(out.skin)) out.skin = undefined;
+  return out;
+}
+// does the segment a->b pass through a solid? (2D slab test)
+export function blocked(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  for (const s of SOLIDS) {
+    let t0 = 0, t1 = 1;
+    if (Math.abs(dx) < 1e-9) { if (ax <= s[0] || ax >= s[2]) continue; }
+    else { let ta = (s[0] - ax) / dx, tb = (s[2] - ax) / dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
+    if (Math.abs(dz) < 1e-9) { if (az <= s[1] || az >= s[3]) continue; }
+    else { let ta = (s[1] - az) / dz, tb = (s[3] - az) / dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
+    return true;
+  }
+  return false;
+}
+export function nearestNode(x, z, needClear) {
+  let best = 0, bd = 1e9;
+  for (let i = 0; i < NODES.length; i++) {
+    const d = Math.hypot(NODES[i][0] - x, NODES[i][1] - z) + (needClear && blocked(x, z, NODES[i][0], NODES[i][1]) ? 400 : 0);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function route(a, b) { // BFS over the road graph, returns node ids after a, ending with b
+  if (a === b) return [b];
+  const prev = new Array(NODES.length).fill(-1), q = [a]; prev[a] = a;
+  while (q.length) { const n = q.shift(); if (n === b) break; for (const m of ADJ[n]) if (prev[m] < 0) { prev[m] = n; q.push(m); } }
+  const out = []; for (let n = b; n !== a && n >= 0; n = prev[n]) out.unshift(n);
+  return out;
+}
+
+export class Sim {
+  // out.send(id, msg) to one player, out.all(msg, exceptId) to everyone who is ready
+  constructor(out, opts = {}) {
+    this.out = out; this.players = new Map(); this.nextId = opts.firstId || 1; this.max = opts.max || 24;
+    this.t0 = Date.now() - 2 * DAY_MS - DAY_MS * 0.1; // start on a Wednesday morning
+    this.gardai = []; this.gid = 1;
+    this.copper = COPPER.map(() => ({ on: true, back: 0 }));
+    this.train = { at: Date.now() + 20000, dir: 1 };
+    this.lastTick = Date.now(); this.dayT = 0;
+    for (let i = 0; i < 2; i++) this.addGarda(0, null, NODES[[9, 11][i]]); // two foot patrols walking the beat
+  }
+  get size() { return this.players.size; }
+  clock(now = Date.now()) { return now - this.t0; }
+  day(now = Date.now()) { return Math.floor(this.clock(now) / DAY_MS); }
+  join() {
+    if (this.players.size >= this.max) return null;
+    const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
+      cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
+      lastSeen: 0, house: -1, qStart: 0, graft: null, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0 } };
+    this.players.set(p.id, p);
+    return p;
+  }
+  pub(p) { return { id: p.id, name: p.name, wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home }; }
+  leave(id) {
+    const p = this.players.get(id); if (!p) return;
+    this.players.delete(id);
+    for (const g of this.gardai) if (g.tgt === id) this.release(g);
+    if (p.ready) this.out.all({ t: 'leave', id });
+  }
+  freeHouse() {
+    const used = new Set([...this.players.values()].map((p) => p.house));
+    for (let i = 0; i < HOUSES.length; i++) if (!HOUSES[i].boarded && !used.has(i)) return i;
+    return Math.floor(Math.random() * 20);
+  }
+  me(p, extra) {
+    this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats }, extra || {}));
+  }
+  note(p, m, bad) { this.out.send(p.id, { t: 'note', m, bad: bad ? 1 : 0 }); }
+  addSusp(p, n, why) {
+    if (n <= 0) return;
+    const was = p.susp; p.susp = Math.min(100, p.susp + n);
+    if (why) this.note(p, '👀 Suspicion +' + Math.round(p.susp - was) + ' — ' + why, 1);
+    if (p.susp >= 100 && !p.cut) { p.cut = true; this.out.send(p.id, { t: 'cut' }); }
+  }
+  // ---------- heat and the Gardai ----------
+  setHeat(p, h, why) {
+    h = Math.max(0, Math.min(MAX_HEAT, h));
+    if (h === p.heat) return;
+    const up = h > p.heat; p.heat = h;
+    if (h > 0) p.lastSeen = Date.now();
+    this.out.all({ t: 'heat', id: p.id, h, why: why || '' });
+    if (!up) { for (const g of this.gardai) if (g.tgt === p.id) this.release(g); return; }
+    // send what this level needs (gardai already chasing count towards it)
+    const want = HEAT_SQUAD[h].slice();
+    for (const g of this.gardai) if (g.tgt === p.id) { const i = want.indexOf(g.kind); if (i >= 0) want.splice(i, 1); }
+    for (const k of want) this.addGarda(k, p);
+    this.me(p);
+  }
+  addGarda(kind, target, at) {
+    let x, z;
+    if (at) { x = at[0]; z = at[1]; }
+    else {
+      // come in from a road node out of sight, 45-110 m away (squad cars come from the station end when they can)
+      const c = NODES.map((n, i) => [i, Math.hypot(n[0] - target.pos[0], n[1] - target.pos[1])]).filter((q) => q[1] > 45 && q[1] < 110);
+      const pick = c.length ? c[Math.floor(Math.random() * c.length)][0] : nearestNode(target.pos[0] + 60, target.pos[1]);
+      x = NODES[pick][0]; z = NODES[pick][1];
+    }
+    const g = { id: this.gid++, kind, x, z, yaw: 0, spd: 0, tgt: target ? target.id : 0, st: target ? 1 : 0, path: [], pathT: 0, grab: 0, last: null, bye: 0, home: at || null, wait: 0, see: 0, arrive: Date.now() + 25000 };
+    this.gardai.push(g);
+    return g;
+  }
+  release(g) {
+    if (g.home) { g.tgt = 0; g.st = 0; g.path = []; return; } // patrols go back on the beat
+    g.tgt = 0; g.st = 2; g.bye = Date.now() + 2500;
+  }
+  canSee(g, p) {
+    if (p.home || p.cells) return false;
+    const d = Math.hypot(g.x - p.pos[0], g.z - p.pos[1]);
+    return d < SEE && !blocked(g.x, g.z, p.pos[0], p.pos[1]);
+  }
+  seenBy(p) { for (const g of this.gardai) if (g.st !== 2 && this.canSee(g, p)) return g; return null; }
+  moveGarda(g, now, dt) {
+    const p = g.tgt ? this.players.get(g.tgt) : null;
+    let goal = null;
+    if (g.st === 2) { // leaving: walk away from where they were
+      g.spd = Math.max(0, g.spd - dt * 8);
+    } else if (p && g.st === 1) {
+      const sees = this.canSee(g, p);
+      if (sees) { g.last = [p.pos[0], p.pos[1]]; goal = g.last; g.path = []; }
+      else if (p.home) { const h = HOUSES[p.house]; goal = h ? [h.door[0] + h.face[0] * 5, h.door[1] + h.face[1] * 5] : null; } // wait outside the gaff
+      else if (g.last && Math.hypot(g.last[0] - g.x, g.last[1] - g.z) > 2 && !blocked(g.x, g.z, g.last[0], g.last[1])) goal = g.last;
+      else {
+        // follow the roads towards where the radio says they are
+        const b = nearestNode(p.pos[0], p.pos[1]);
+        if (!g.path.length || (now > g.pathT && g.path[g.path.length - 1] !== b)) {
+          g.pathT = now + 1500;
+          // start from whichever nearby node makes the whole trip shortest (so they never double back)
+          let best = null, bc = 1e9;
+          const near4 = NODES.map((n, i) => [i, Math.hypot(n[0] - g.x, n[1] - g.z)]).sort((q, r) => q[1] - r[1]).slice(0, 4);
+          for (const [a, d] of near4) {
+            const r = route(a, b); let c = d + (blocked(g.x, g.z, NODES[a][0], NODES[a][1]) ? 300 : 0), prev = a;
+            for (const n of r) { c += Math.hypot(NODES[n][0] - NODES[prev][0], NODES[n][1] - NODES[prev][1]); prev = n; }
+            if (c < bc) { bc = c; best = d > 3 && r[0] !== a ? [a].concat(r) : r; }
+          }
+          g.path = best; g.last = null;
+        }
+        const n = NODES[g.path[0]];
+        if (Math.hypot(n[0] - g.x, n[1] - g.z) < (g.kind ? 4 : 1.5)) g.path.shift();
+        goal = g.path.length ? NODES[g.path[0]] : [p.pos[0], p.pos[1]];
+      }
+    } else {
+      // on patrol: wander along the beat
+      if (!g.path.length) { const a = nearestNode(g.x, g.z, true), nb = ADJ[a]; g.path = [a, nb[Math.floor(Math.random() * nb.length)]]; }
+      const n = NODES[g.path[0]];
+      if (Math.hypot(n[0] - g.x, n[1] - g.z) < 1.5) g.path.shift();
+      goal = g.path.length ? NODES[g.path[0]] : null;
+    }
+    const top = g.kind ? 15 : (g.st === 1 ? 7 : 2.2);
+    if (goal) {
+      const dx = goal[0] - g.x, dz = goal[1] - g.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
+      if (g.kind) { // squad car: turns like a car, slows down for corners
+        let df = Math.atan2(Math.sin(want - g.yaw), Math.cos(want - g.yaw));
+        const turn = Math.max(-3 * dt, Math.min(3 * dt, df)); g.yaw += turn;
+        const target = d < 3 ? 0 : top * Math.max(0.25, Math.cos(df));
+        g.spd += Math.max(-20 * dt, Math.min(9 * dt, target - g.spd));
+      } else { g.yaw = want; g.spd = d < 0.6 ? 0 : Math.min(top, d / dt); }
+    } else g.spd = Math.max(0, g.spd - dt * 10);
+    g.x += Math.sin(g.yaw) * g.spd * dt; g.z += Math.cos(g.yaw) * g.spd * dt;
+    g.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, g.x)); g.z = Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, g.z));
+  }
+  catchCheck(g, now, dt) {
+    if (g.st === 2) return;
+    // patrols that spot a wanted player join the chase; patrols that see a crime are handled in graft()
+    if (!g.tgt) {
+      for (const p of this.players.values()) if (p.ready && p.heat > 0 && this.canSee(g, p) && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 25) { g.tgt = p.id; g.st = 1; break; }
+      if (!g.tgt) return;
+    }
+    const p = this.players.get(g.tgt); if (!p || p.home || p.cells) { g.grab = 0; return; }
+    const d = Math.hypot(g.x - p.pos[0], g.z - p.pos[1]), sp = Math.hypot(p.v[0], p.v[1]);
+    if (g.kind && p.veh && d < 2.8 && g.spd > 6 && now > p.stun) {
+      // a squad car knocks you off your scooter
+      p.stun = now + 2200; p.veh = 0; g.spd = 2;
+      this.out.all({ t: 'knock', id: p.id, g: g.id });
+      return;
+    }
+    const reach = g.kind ? 3 : 1.6;
+    if (d < reach && (sp < 6.5 || now < p.stun)) { g.grab += dt; if (g.grab >= (g.kind ? 0.9 : 0.6)) this.caught(p, g); }
+    else g.grab = Math.max(0, g.grab - dt);
+  }
+  caught(p, g) {
+    const lost = Math.floor(p.cash), kg = r2(p.kg);
+    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; p.veh = 0; p.graft = null;
+    this.addSusp(p, 6);
+    this.out.all({ t: 'caught', id: p.id, by: g ? g.id : 0, cash: lost, kg });
+    p.heat = 0; this.out.all({ t: 'heat', id: p.id, h: 0, why: 'caught' });
+    for (const o of this.gardai) if (o.tgt === p.id) this.release(o);
+    this.me(p);
+  }
+  // ---------- messages ----------
+  msg(id, m) {
+    const p = this.players.get(id); if (!p || !m || typeof m.t !== 'string') return;
+    const now = Date.now();
+    if (now - p.msgWin > 1000) { p.msgWin = now; p.msgs = 0; }
+    if (++p.msgs > 45) return;
+    if (m.t === 'hello' && !p.ready) {
+      p.name = cleanName(m.name); p.wear = cleanWear(m.wear); p.bot = !!m.bot;
+      const taken = new Set([...this.players.values()].filter((o) => o !== p && o.ready).map((o) => o.name.toLowerCase()));
+      if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name.slice(0, 15) + ' ' + i).toLowerCase())) i++; p.name = p.name.slice(0, 15) + ' ' + i; }
+      // progress is saved on the player's device for now (until it's tied to Johnny Games accounts)
+      const s = m.save && typeof m.save === 'object' ? m.save : {};
+      p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 7) | 0) | 1;
+      p.kg = Math.min(carryOf(p.own), num(s.kg, 0, 60)); p.susp = num(s.susp, 0, 100); p.cut = !!s.cut && p.susp >= 100;
+      p.doleAt = now + num(s.dole, 0, WEEK_MS);
+      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0 };
+      p.house = this.freeHouse();
+      const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
+      p.ready = true;
+      this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), train: { in: this.train.at - now, dir: this.train.dir } });
+      this.me(p);
+      this.out.all({ t: 'join', p: this.pub(p) }, p.id);
+      return;
+    }
+    if (!p.ready) return;
+    const busy = p.cells > now;
+    switch (m.t) {
+      case 's': {
+        if (busy) return;
+        if (Array.isArray(m.p) && !p.home) p.pos = [num(m.p[0], BOUNDS.x0 - 5, BOUNDS.x1 + 5), num(m.p[1], BOUNDS.z0 - 5, BOUNDS.z1 + 5)];
+        if (Array.isArray(m.v)) p.v = [num(m.v[0], -40, 40), num(m.v[1], -40, 40)];
+        p.yaw = num(m.y, -1e4, 1e4); p.an = Math.round(num(m.a, 0, 9));
+        const veh = Math.round(num(m.veh, 0, VEH.length - 1));
+        p.veh = veh && (p.own & VEH[veh].bit) && now > p.stun ? veh : 0;
+        return;
+      }
+      case 'gs': { // graft start
+        const i = m.i | 0, c = COPPER[i]; if (!c || busy || p.home) return;
+        p.graft = { i, t: now };
+        return;
+      }
+      case 'graft': {
+        const i = m.i | 0, c = COPPER[i], st = this.copper[i]; if (!c || busy || p.home) return;
+        const K = COPPER_KINDS[c[2]];
+        if (!p.graft || p.graft.i !== i || now - p.graft.t < K.ms * 0.8) return; p.graft = null;
+        if (!near(p.pos, c, 4)) return this.note(p, 'Too far away');
+        if (!st.on) return this.note(p, 'Someone\'s already stripped that one. It\'ll be back later.');
+        const cap = carryOf(p.own);
+        if (p.kg >= cap - 0.05) return this.note(p, 'Your bag is full (' + cap + ' kg) — sell it at the scrapyard', 1);
+        const kg = Math.min(cap - p.kg, Math.round(rnd(K.kg[0], K.kg[1]) * 10) / 10);
+        p.kg = r2(p.kg + kg); st.on = false; st.back = now + rnd(K.back[0], K.back[1]) * 1000;
+        this.out.all({ t: 'copper', s: this.copper.map((q) => (q.on ? 1 : 0)).join(''), by: p.id, i, kg });
+        // was anyone watching?
+        let seen = null;
+        for (const g of this.gardai) if (g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 28 && !blocked(g.x, g.z, p.pos[0], p.pos[1])) { seen = g; break; }
+        if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda saw you!'); }
+        else if (Math.random() < K.risk) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), K.tip);
+        else if (p.heat) this.setHeat(p, p.heat + 1, 'Grafting while wanted!');
+        this.me(p);
+        return;
+      }
+      case 'qs': { if (near(p.pos, POST, 7) && !busy) p.qStart = now; return; } // joined the post office queue
+      case 'dole': {
+        if (busy || !near(p.pos, POST, 7)) return;
+        if (now < p.doleAt) return this.note(p, 'Your payment isn\'t due yet');
+        if (p.cut) return this.out.send(p.id, { t: 'cut' });
+        if (!p.qStart || now - p.qStart < QUEUE_MS) return; p.qStart = 0;
+        // the inspector is watching who turns up flashing it
+        let s = 0; const why = [];
+        if (p.cash > 400) { s += Math.min(30, Math.round((p.cash - 400) / 60)); why.push('carrying a big roll of cash'); }
+        if (p.veh === 3) { s += 18; why.push('pulling up on a Suk-Kon'); } else if (p.veh === 2) { s += 4; }
+        if (p.stash > 20000) { s += 14; why.push('word is you\'re loaded'); } else if (p.stash > 6000) s += 6;
+        this.addSusp(p, s, why.length ? why.join(', ') : '');
+        if (p.cut) return this.me(p);
+        p.cash += DOLE; p.doleAt = now + WEEK_MS; p.stats.dole++;
+        this.out.send(p.id, { t: 'paid', amt: DOLE });
+        this.me(p);
+        return;
+      }
+      case 'iv': { // the inspector's interview
+        if (busy || !p.cut || !near(p.pos, POST, 7)) return;
+        if (now < p.ivNext) return this.note(p, 'The inspector won\'t see you again until tomorrow');
+        if (!Array.isArray(m.q) || !Array.isArray(m.a) || m.q.length !== 3 || m.a.length !== 3) return;
+        if (new Set(m.q).size !== 3) return;
+        let sc = 0;
+        for (let k = 0; k < 3; k++) { const q = QUESTIONS[m.q[k] | 0], a = q && q[1][m.a[k] | 0]; if (!a) return; sc += a[1]; }
+        const pass = sc >= IV_PASS;
+        if (pass) { p.cut = false; p.susp = 45; } else p.ivNext = now + DAY_MS;
+        this.out.send(p.id, { t: 'ivr', pass: pass ? 1 : 0, sc });
+        this.me(p);
+        return;
+      }
+      case 'sell': {
+        if (busy || !near(p.pos, SCRAP, 8)) return;
+        if (p.kg <= 0) return this.note(p, 'You\'ve no copper to sell');
+        const price = priceOn(this.day(now)), got = Math.round(p.kg * price);
+        p.stats.kg += Math.round(p.kg); p.cash += got;
+        this.out.send(p.id, { t: 'sold', kg: r2(p.kg), price, got }); p.kg = 0;
+        this.me(p);
+        return;
+      }
+      case 'buy': {
+        const k = m.k | 0, V = VEH[k]; if (!V || busy || !near(p.pos, BIKE, 8)) return;
+        if (p.own & V.bit) return;
+        if (p.cash < V.price) return this.note(p, 'You need €' + (V.price - Math.floor(p.cash)).toLocaleString() + ' more in your pocket', 1);
+        p.cash -= V.price; p.own |= V.bit;
+        this.out.send(p.id, { t: 'bought', k });
+        this.me(p);
+        return;
+      }
+      case 'home': {
+        const h = HOUSES[p.house]; if (!h || busy) return;
+        if (m.on) {
+          if (p.home || !near(p.pos, h.door, 4.5)) return;
+          p.home = true; p.homeT = now; p.veh = 0; p.seenIn = !!this.seenBy(p) && p.heat > 0;
+          if (p.seenIn) this.note(p, '🚨 The Gardaí saw you go in! They\'re waiting outside…', 1);
+        } else if (p.home) { p.home = false; p.pos = [h.door[0], h.door[1]]; }
+        this.out.all({ t: 'home', id: p.id, on: p.home ? 1 : 0 });
+        return;
+      }
+      case 'stash': { // + puts cash in the stash at home, - takes it out
+        if (!p.home) return;
+        const n = Math.floor(num(m.n, -1e7, 1e7));
+        if (n > 0) { const a = Math.min(n, Math.floor(p.cash)); p.cash -= a; p.stash += a; }
+        else if (n < 0) { const a = Math.min(-n, Math.floor(p.stash)); p.stash -= a; p.cash += a; }
+        this.me(p);
+        return;
+      }
+      case 'chat': {
+        if (now - p.chatT < 900) return;
+        const text = cleanChat(m.m); if (!text) return;
+        p.chatT = now; this.out.all({ t: 'chat', id: p.id, n: p.name, m: text });
+        return;
+      }
+      case 'ping': this.out.send(p.id, { t: 'pong', c: m.c }); return;
+    }
+  }
+  tick(now = Date.now()) {
+    const dt = Math.min(0.25, (now - this.lastTick) / 1000) || 0.1; this.lastTick = now;
+    // trains
+    if (now > this.train.at + TRAIN_MS) { this.train = { at: now + TRAIN_GAP - TRAIN_MS, dir: -this.train.dir }; this.out.all({ t: 'train', in: this.train.at - now, dir: this.train.dir }); }
+    if (now > this.train.at) {
+      const hx = trainHead(now - this.train.at, this.train.dir), tx = hx - this.train.dir * TRAIN_LEN;
+      for (const p of this.players.values()) {
+        if (!p.ready || p.home || p.cells > now || Math.abs(p.pos[1] - RAIL_Z) > 2.6) continue;
+        if (p.pos[0] > Math.min(hx, tx) - 1.5 && p.pos[0] < Math.max(hx, tx) + 1.5) {
+          const kg = r2(p.kg); p.kg = 0; p.veh = 0; p.stun = now + 1500;
+          this.out.all({ t: 'train_hit', id: p.id, kg });
+          const h = HOUSES[p.house]; if (h) this.out.send(p.id, { t: 'tp', p: h.door });
+          p.pos = h ? h.door.slice() : [0, 0];
+          this.me(p);
+        }
+      }
+    }
+    // copper comes back
+    let cch = false;
+    for (const c of this.copper) if (!c.on && now > c.back) { c.on = true; cch = true; }
+    if (cch) this.out.all({ t: 'copper', s: this.copper.map((q) => (q.on ? 1 : 0)).join('') });
+    // players: cells, hiding, losing the Gardai, Suspicion cooling off
+    for (const p of this.players.values()) {
+      if (!p.ready) continue;
+      if (p.cells && now > p.cells) { p.cells = 0; p.pos = CELLS_OUT.slice(); this.out.all({ t: 'free', id: p.id, p: p.pos }); }
+      if (p.heat > 0) {
+        if (this.seenBy(p)) p.lastSeen = now;
+        // gardai still on their way over don't count as lost (they know roughly where you are)
+        for (const g of this.gardai) if (g.tgt === p.id && g.arrive) { if (now > g.arrive || Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 40) g.arrive = 0; else p.lastSeen = now; }
+        const hid = p.home && !p.seenIn && now - p.homeT > 3000;
+        if (hid || now - p.lastSeen > loseMs(p.heat)) {
+          p.stats.esc++; this.setHeat(p, 0, hid ? 'hid' : 'lost'); this.out.send(p.id, { t: 'lost', hid: hid ? 1 : 0 }); this.me(p);
+        }
+      }
+      // Suspicion cools off slowly, unless you're flashing a Suk-Kon around the post office
+      if (now > p.susT) {
+        p.susT = now + 1000;
+        if (p.veh === 3 && near(p.pos, POST, 30) && !p.cut) { this.addSusp(p, 1); if (Math.random() < 0.08) this.note(p, '👀 The dole inspector clocked your Suk-Kon outside An Pósta', 1); }
+        else if (!p.cut && p.susp > 0) p.susp = Math.max(0, p.susp - 6 / (DAY_MS / 1000));
+      }
+    }
+    // the Gardai
+    for (const g of this.gardai) { this.moveGarda(g, now, dt); this.catchCheck(g, now, dt); }
+    this.gardai = this.gardai.filter((g) => !(g.st === 2 && now > g.bye));
+    // once a game day, everyone gets their numbers (Suspicion has cooled)
+    if (now > this.dayT) { this.dayT = now + DAY_MS / 3; for (const p of this.players.values()) if (p.ready) this.me(p); this.out.all({ t: 'clk', clk: this.clock(now) }); }
+    const ps = [];
+    for (const p of this.players.values()) if (p.ready) ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.yaw), p.an, p.veh, r2(p.v[0]), r2(p.v[1]), p.heat, p.home ? 1 : 0, p.cells > now ? 1 : 0]);
+    const gs = this.gardai.map((g) => [g.id, g.kind, r2(g.x), r2(g.z), r2(g.yaw), g.st, r2(g.spd)]);
+    return { t: 'snap', ps, gs };
+  }
+}
