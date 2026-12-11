@@ -189,6 +189,7 @@ export const GANG_HQ = [-26, -34];
 export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats'];
 export const TURF_R = 12, TURF_NEED = 45, TURF_PAY = 60;
 export const MUG_PCT = 0.25, MUG_MAX = 400, MUG_COOL = 20000, MUG_IMMUNE = 90000;
+export const FEUD_MS = 600000, FEUD_PCT = 0.4, FEUD_MAX = 800;
 export function cleanTag(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return t.length < 2 || new RegExp(RUDE.source, 'i').test(t) ? '' : t; }
 // ----- estate life -----
 export const BONFIRE = [-40, -34], BONFIRE_GOAL = 30, BONFIRE_LIT_MS = 45000;
@@ -848,11 +849,12 @@ export class Sim {
         if (!near(p.pos, q.pos, 2.8)) return;
         if (p.gang && p.gang === q.gang) return this.note(p, 'That\'s one of your own', 1);
         if (now - p.mugT < MUG_COOL) return this.note(p, 'Give it a minute — you\'re too well known right now', 1);
-        if (now < q.mugImm) return this.note(p, q.name + ' was only just robbed — nothing left worth taking', 1);
-        const got = Math.min(MUG_MAX, Math.floor(q.cash * MUG_PCT));
+        const feud = !!(p.gang && q.gang && this.feuds && (this.feuds[[p.gang, q.gang].sort().join('|')] || 0) > now);
+        if (!feud && now < q.mugImm) return this.note(p, q.name + ' was only just robbed — nothing left worth taking', 1);
+        const got = feud ? Math.min(FEUD_MAX, Math.floor(q.cash * FEUD_PCT)) : Math.min(MUG_MAX, Math.floor(q.cash * MUG_PCT));
         if (got < 5) return this.note(p, q.name + ' has nothing on them', 1);
         p.mugT = now; q.mugImm = now + MUG_IMMUNE; q.cash -= got; p.cash += got;
-        this.addRep(p, 3, 'mugged ' + q.name);
+        this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name);
         this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got }); this.out.send(p.id, { t: 'mugok', who: q.name, n: got });
         if (Math.random() < 0.5 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you mug ' + q.name + '!');
         this.me(p); this.me(q);
@@ -1012,7 +1014,8 @@ export class Sim {
         if (tags.length !== 1 || tags[0] === T.own) return;
         const g = tags[0]; T.prog[g] = (T.prog[g] || 0) + Math.min(3, here[g]);
         if (T.prog[g] >= TURF_NEED) {
-          T.own = g; T.prog = {};
+          const old = T.own; T.own = g; T.prog = {};
+          if (old) { const k = [old, g].sort().join('|'); this.feuds = this.feuds || {}; this.feuds[k] = now + FEUD_MS; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + old + '] and [' + g + '] are at war for 10 minutes!' }); this.out.all({ t: 'feud', a: old, b: g, ms: FEUD_MS }); }
           this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + g + '] took over ' + TURF_NAMES[i] + '!' });
           this.out.all({ t: 'turfs', s: this.turfList() });
         }
