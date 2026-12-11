@@ -341,7 +341,7 @@ const MAT = {}; // name -> { m, tile }
 function mat(name, opts, tile) { MAT[name] = { m: new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0.02 }, opts)), tile: tile || 0 }; }
 function makeMaterials() {
   const tx = (draw, s = 128) => canvasTex(s, draw);
-  mat('grass', { map: tx((x, s) => noiseFill(x, s, '#5c9a3c', 0.16, 1400)) }, 6);
+  mat('grass', { map: tx((x, s) => { noiseFill(x, s, '#4f9a32', 0.14, 1400); for (let i = 0; i < 700; i++) { const g = 120 + Math.random() * 80 | 0; x.strokeStyle = 'rgba(' + (40 + Math.random() * 50 | 0) + ',' + g + ',' + (20 + Math.random() * 30 | 0) + ',.7)'; x.lineWidth = 1; const a = Math.random() * s, b = Math.random() * s; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (Math.random() - 0.5) * 3, b - 3 - Math.random() * 5); x.stroke(); } }) }, 6);
   mat('dirt', { map: tx((x, s) => noiseFill(x, s, '#a58156', 0.16, 1200)) }, 5);
   mat('concrete', { map: tx((x, s) => noiseFill(x, s, '#a7a49c', 0.1, 900)) }, 4);
   mat('asphalt', { map: tx((x, s) => noiseFill(x, s, '#3c3e42', 0.1, 1400)) }, 5);
@@ -360,7 +360,7 @@ function makeMaterials() {
   mat('red', { color: '#c9302c' });
   mat('yellow', { color: '#f2c22e' });
   mat('green', { color: '#3c8d3a' });
-  mat('leaf', { color: '#3f8f3a', roughness: 1 });
+  mat('leaf', { color: '#3f8f3a', roughness: 1 }); mat('leaf2', { color: '#2f7a34', roughness: 1 }); mat('pine', { color: '#24603a', roughness: 1 }); mat('bush', { color: '#4a9a3c', roughness: 1 });
   mat('trunk', { color: '#6b4a2b' });
   mat('rock', { color: '#8d8a85', roughness: 1 });
   mat('mattress', { color: '#dfe7f2' });
@@ -424,10 +424,36 @@ function door(x0, y0, z0, x1, y1, z1, m, kind, slide, extra) {
   const d = { box: [x0, y0, z0, x1, y1, z1], mesh, kind, slide, home: mesh.position.clone(), open: 0, want: 0, c: [(x0 + x1) / 2, (z0 + z1) / 2], solid: true, cell: -1 };
   d.box.door = d; DOORS.push(d); return d;
 }
-function tree(x, z, s = 1) {
-  box(x - 0.35 * s, 0, z - 0.35 * s, x + 0.35 * s, 3 * s, z + 0.35 * s, 'trunk');
-  box(x - 1.8 * s, 2.6 * s, z - 1.8 * s, x + 1.8 * s, 4.6 * s, z + 1.8 * s, 'leaf', { solid: false });
-  box(x - 1.1 * s, 4.6 * s, z - 1.1 * s, x + 1.1 * s, 5.8 * s, z + 1.1 * s, 'leaf', { solid: false });
+function tree(x, z, s = 1, kind = 0) {
+  if (kind === 2) { // pine: a stack of shrinking layers
+    box(x - 0.3 * s, 0, z - 0.3 * s, x + 0.3 * s, 2 * s, z + 0.3 * s, 'trunk');
+    for (let k = 0; k < 4; k++) { const w = (2 - k * 0.45) * s, y = (1.6 + k * 1.5) * s; box(x - w, y, z - w, x + w, y + 1.5 * s, z + w, 'pine', { solid: false }); }
+    return;
+  }
+  const L = kind ? 'leaf2' : 'leaf', h = kind ? 1.5 : 1;
+  box(x - 0.35 * s, 0, z - 0.35 * s, x + 0.35 * s, 3 * s * h, z + 0.35 * s, 'trunk');
+  box(x - 1.8 * s, 2.6 * s * h, z - 1.8 * s, x + 1.8 * s, (2.6 * h + 2) * s, z + 1.8 * s, L, { solid: false });
+  box(x - 1.1 * s, (2.6 * h + 2) * s, z - 1.1 * s, x + 1.1 * s, (2.6 * h + 3.2) * s, z + 1.1 * s, L, { solid: false });
+  box(x - 2.3 * s, 3.1 * s * h, z - 0.9 * s, x + 2.3 * s, 3.1 * s * h + 1.2 * s, z + 0.9 * s, L, { solid: false });
+}
+function bush(x, z, s = 1) {
+  box(x - 0.9 * s, 0, z - 0.8 * s, x + 0.9 * s, 1.1 * s, z + 0.8 * s, 'bush', { solid: false });
+  box(x - 0.55 * s, 0.9 * s, z - 0.5 * s, x + 0.6 * s, 1.5 * s, z + 0.55 * s, 'bush', { solid: false });
+}
+// thousands of little grass tufts and flowers, drawn as two instanced meshes (cheap on iPads)
+function grassTufts(spots) {
+  const n = spots.length, geo = new THREE.ConeGeometry(0.16, 0.55, 4, 1); geo.translate(0, 0.27, 0);
+  const tuft = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#5fae3c', roughness: 1 }), n * 3);
+  const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.8 }), n);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const FL = ['#ffffff', '#ffd83a', '#ff6fa8', '#b88cff', '#ff8a3c'];
+  let k = 0, f = 0;
+  for (const [x, z, r] of spots) {
+    for (let j = 0; j < 3; j++) { e.set((r * 7 + j) % 0.4 - 0.2, r * 40 + j * 2, (r * 13 + j) % 0.4 - 0.2); q.setFromEuler(e); v.set(x + Math.cos(j * 2.1 + r) * 0.22, 0, z + Math.sin(j * 2.1 + r) * 0.22); const h = 0.7 + (r * 9 % 1) * 0.8; sc.set(1, h, 1); m.compose(v, q, sc); tuft.setMatrixAt(k++, m); }
+    if (r < 0.18) { v.set(x + 0.3, 0.42, z); sc.set(1, 1, 1); m.compose(v, q.identity(), sc); fl.setMatrixAt(f, m); fl.setColorAt(f, col.set(FL[Math.floor(r * 100) % FL.length])); f++; }
+  }
+  tuft.count = k; fl.count = f; if (fl.instanceColor) fl.instanceColor.needsUpdate = true;
+  scene.add(tuft); if (f) scene.add(fl);
 }
 function lampPost(x, z) {
   box(x - 0.12, 0, z - 0.12, x + 0.12, 6, z + 0.12, 'dark');
@@ -490,16 +516,16 @@ function setToilets(b) {
 const CELLS = [];
 function buildWorld() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#87b7e0'); scene.fog = new THREE.Fog('#a9c8e3', 120, 380);
+  scene.background = new THREE.Color('#87b7e0'); scene.fog = new THREE.Fog('#a9c8e3', 110, 340);
   cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 700);
-  hemi = new THREE.HemisphereLight('#ffffff', '#5b6a4c', 1.2); scene.add(hemi);
+  hemi = new THREE.HemisphereLight('#ffffff', '#4f7a3a', 1.2); scene.add(hemi);
   sun = new THREE.DirectionalLight('#fff4dc', 1.8); sun.position.set(60, 120, 40); scene.add(sun);
   // ground
   const gr = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), MAT.grass.m.clone()); gr.material.map = MAT.grass.m.map.clone(); gr.material.map.repeat.set(100, 100); gr.material.map.needsUpdate = true;
   gr.rotation.x = -Math.PI / 2; scene.add(gr);
   const flat = (x0, z0, x1, z1, m, y = 0.02) => box(x0, y - 0.04, z0, x1, y, z1, m, { solid: false });
   // inside the walls: concrete paths and dirt
-  flat(-60, -50, 60, 50, 'dirt', 0.01);
+  flat(-50, 0, -14, 30, 'dirt', 0.01); // the dirt part of the yard; the rest of the compound is lawn
   flat(-6, -24, 8, 50, 'concrete'); flat(-56, -24, 60, -14, 'concrete'); flat(8, -26, 36, 50, 'concrete', 0.025);
   flat(-46, 4, -18, 26, 'court', 0.03);
   // roads: from the gate out to the crossroads, then west to the hideout and east to the woods
@@ -589,7 +615,8 @@ function buildWorld() {
   box(42, 0, -4, 48, 1, -1, 'dark');
   // armory: weapon racks with pads
   box(52, 0, 5, 55.5, 1, 13, 'dark');
-  PADS.push({ x: 52.9, z: 7, w: 'shotgun', where: 'armory' }, { x: 52.9, z: 11, w: 'rifle', where: 'armory' });
+  PADS.push({ x: 52.9, z: 6, w: 'pistol', where: 'armory' }, { x: 52.9, z: 8.4, w: 'shotgun', where: 'armory' }, { x: 52.9, z: 10.8, w: 'rifle', where: 'armory' });
+  PADS.push({ x: 50.6, z: 12.6, w: 'carbine', where: 'riot', y: 0 }); // only for Riot Squad guards
   box(37, 0, 5, 40, 2.2, 13, 'steel');
 
   // ---- the yard: fenced, x -56..-6, z -14..34 ----
@@ -650,12 +677,33 @@ function buildWorld() {
 
   // ---- outside: trees, rocks, and the criminal hideout to the south-west ----
   const rnd = mulberry(7);
-  for (let i = 0; i < 70; i++) {
-    const x = (rnd() - 0.5) * 420, z = (rnd() - 0.5) * 420;
-    if (x > -75 && x < 75 && z > -65 && z < 65) continue; // not inside or next to the prison
-    if (Math.abs(x) < 10 && z > 45) continue; if (Math.abs(z - 160) < 12) continue; if (x < -80 && x > -135 && z > 135 && z < 185) continue;
-    tree(x, z, 0.8 + rnd() * 0.6);
+  // keep roads, the gas station, the hideout and a strip around the prison clear
+  const clear = (x, z, pad = 0) => (x > -72 - pad && x < 72 + pad && z > -62 - pad && z < 62 + pad) || (Math.abs(x) < 10 + pad && z > 45) || Math.abs(z - 160) < 11 + pad
+    || (x < -84 + pad && x > -128 - pad && z > 142 - pad && z < 178 + pad) || (x > -2 - pad && x < 32 + pad && z > 163 - pad && z < 186 + pad);
+  const TOUCHY = TOUCH ? 0.6 : 1;
+  for (let i = 0, n = 0; i < 2000 && n < 340 * TOUCHY; i++) { // a thick forest around the prison
+    const x = (rnd() - 0.5) * 460, z = (rnd() - 0.5) * 460;
+    if (clear(x, z)) continue;
+    const near = Math.max(Math.abs(x) - 72, Math.abs(z) - 62); if (near < 40 && rnd() < 0.35) continue; // a bit thinner right by the fence
+    n++; const k = rnd(); tree(x, z, 0.8 + rnd() * 0.7, k < 0.4 ? 0 : k < 0.65 ? 1 : 2);
   }
+  for (let i = 0, n = 0; i < 2000 && n < 260 * TOUCHY; i++) { const x = (rnd() - 0.5) * 440, z = (rnd() - 0.5) * 440; if (clear(x, z, -3)) continue; n++; bush(x, z, 0.7 + rnd() * 0.8); }
+  // hedges along the road and bushes / a few trees on the lawns inside the walls
+  for (let z = 60; z < 150; z += 4.5) { bush(-9, z + rnd() * 2, 0.9); bush(9, z + rnd() * 2, 0.9); }
+  for (const [x, z] of [[-57, -46], [-57, -20], [-57, 40], [-30, 44], [-20, 46], [20, 46], [30, -47], [57, -40], [57, 20], [57, 44], [-3, -46], [38, 30], [-58, 12]]) bush(x, z, 0.8 + rnd() * 0.4);
+  for (const [x, z] of [[-40, 44], [-50, 40], [24, -48], [52, 30], [52, 42]]) tree(x, z, 0.75, 1);
+  // grass tufts and flowers everywhere there's lawn
+  const tufts = [], want = TOUCH ? 2200 : 4500;
+  for (let i = 0; i < want * 3 && tufts.length < want; i++) {
+    const x = (rnd() - 0.5) * 380, z = (rnd() - 0.5) * 380;
+    if ((Math.abs(x) < 7 && z > 49) || Math.abs(z - 160) < 7) continue; // roads
+    if (x > -60 && x < 60 && z > -50 && z < 50) { // inside: only on lawn, away from buildings, paths, yard and parking
+      if (x > -53 && x < -9 && z > -9 && z < 33) continue; if (x > -46 && x < 8 && z > -50 && z < -14) continue; if (x > 6 && x < 58 && z > -48 && z < 50) continue;
+      if (x > -8 && x < 10 && z > -26) continue; if (z > -26 && z < -12) continue;
+    }
+    tufts.push([x, z, rnd()]);
+  }
+  grassTufts(tufts);
   for (let i = 0; i < 25; i++) { const x = (rnd() - 0.5) * 400, z = (rnd() - 0.5) * 400; if (Math.abs(x) < 72 && Math.abs(z) < 62) continue; if (Math.abs(z - 160) < 10 || (Math.abs(x) < 8 && z > 40)) continue; const s = 0.8 + rnd() * 1.6; box(x - s, 0, z - s * 0.8, x + s, s * 1.1, z + s * 0.8, 'rock'); }
   // hideout: x -118..-92, z 150..170, brick, door on the east side
   flat(-118, 150, -92, 170, 'wood', 0.035);
@@ -674,7 +722,7 @@ function buildWorld() {
 
   // pads (gun givers): a glowing disc + a floating gun
   for (const p of PADS) {
-    const pc = p.where === 'armory' ? '#2f8cff' : p.where === 'yard' ? '#ffcf3a' : '#ff4d3c', py = p.y != null ? p.y : 1;
+    const pc = p.where === 'riot' ? '#d39a12' : p.where === 'armory' ? '#2f8cff' : p.where === 'yard' ? '#ffcf3a' : '#ff4d3c', py = p.y != null ? p.y : 1;
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 20), new THREE.MeshStandardMaterial({ color: pc, emissive: pc, emissiveIntensity: 0.6 }));
     disc.position.set(p.x, py + 0.05, p.z); scene.add(disc);
     const g = gunModel(R.W[p.w]); g.scale.setScalar(2.2); g.position.set(p.x, py + 0.7, p.z); scene.add(g); p.mesh = g;
@@ -956,7 +1004,7 @@ function spawnPoint(team) {
 }
 function kitFor(team) {
   const W = R.W, ps = ST.passes || {};
-  if (team === R.GUARD) return [W.cuffs, W.taser, W.pistol].concat(ps.riot ? [W.carbine] : []);
+  if (team === R.GUARD) return [W.cuffs, W.taser]; // guns come from the armory
   if (team === R.CRIM) return [W.fists].concat(ps.boss ? [W.pistol, W.shotgun, W.rifle, W.goldsmg] : []);
   return [W.fists];
 }
@@ -1300,7 +1348,10 @@ let act = null, pickProg = 0;
 function findAct() {
   const me = G.me; if (!me || !me.alive || me.stun > 0) return null;
   if (me.car >= 0) return { k: 'exit', t: '🚗 Get out' };
-  for (const p of PADS) if (Math.hypot(p.x - me.pos.x, p.z - me.pos.z) < 2.6 && Math.abs(me.pos.y) < 2 && !me.inv.includes(R.W[p.w])) return { k: 'pad', p, t: R.WEAPONS[R.W[p.w]].icon + ' Take ' + R.WEAPONS[R.W[p.w]].name };
+  let pad = null, pd = 2.2;
+  for (const p of PADS) { const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z); if (d < pd && Math.abs(me.pos.y) < 2 && !me.inv.includes(R.W[p.w])) { pd = d; pad = p; } }
+  if (pad && pad.where === 'riot' && !(ST.passes.riot && me.team === R.GUARD)) return { k: 'none', t: '🛡️ Riot Squad guards only' };
+  if (pad) return { k: 'pad', p: pad, t: R.WEAPONS[R.W[pad.w]].icon + ' Take ' + R.WEAPONS[R.W[pad.w]].name };
   for (const c of G.cars) if (!c.d && Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z) < 3.6) return { k: 'car', c, t: '🚗 Drive' };
   if (ST.passes.escape && me.team !== R.GUARD && !me.card && me.pickT <= clock)
     for (const d of DOORS) if (d.kind === 'card' && d.solid && Math.hypot(d.c[0] - me.pos.x, d.c[1] - me.pos.z) < 2.6) return { k: 'lock', d, t: '🏃 Pick the lock' };
@@ -1309,7 +1360,7 @@ function findAct() {
 function doAct() {
   const me = G.me; if (!act || !me) return;
   if (act.k === 'exit') leaveCar(false);
-  else if (act.k === 'pad') { const wi = R.W[act.p.w]; me.inv.push(wi); me.ammo[wi] = fullAmmo(wi); me.sel = me.inv.length - 1; SFX.pickup(); renderBar(); flashMsg('Got the ' + R.WEAPONS[wi].name + '!', me.team === R.INMATE ? '⚠ Holding it out makes you hostile' : '', 1.6); }
+  else if (act.k === 'pad') { const wi = R.W[act.p.w]; me.inv.push(wi); me.ammo[wi] = fullAmmo(wi); me.sel = me.inv.length - 1; SFX.pickup(); renderBar(); if (me.team === R.GUARD && R.WEAPONS[wi].kind === 'gun') Net.send({ t: 'arm' }); flashMsg('Got the ' + R.WEAPONS[wi].name + '!', me.team === R.INMATE ? '⚠ Holding it out makes you hostile' : '', 1.6); }
   else if (act.k === 'car') enterCar(act.c);
   else if (act.k === 'lock') { pickProg = pickProg || 0.0001; }
 }
@@ -1603,7 +1654,7 @@ const Bots = {
   spawn(p) {
     const s = spawnPoint(p.team);
     p.pos.set(s[0], s[1], s[2]); p.vel.set(0, 0, 0); p.mv = { x: 0, z: 0 }; p.face = s[3]; p.alive = true; p.hp = 100;
-    p.path = []; p.wait = 1 + Math.random() * 2; p.mode = ''; p.target = null; p.stuckT = 0; p.lastPos = p.pos.clone(); p.nextShot = 0; p.thinkT = 0; p.cell = Math.floor(Math.random() * 8);
+    p.path = []; p.wait = 1 + Math.random() * 2; p.mode = ''; p.target = null; p.stuckT = 0; p.lastPos = p.pos.clone(); p.nextShot = 0; p.thinkT = 0; p.cell = Math.floor(Math.random() * 8); p.armed = false;
     reassemble(p); setTeamLook(p); setHeld(p, 0);
   },
   frame(dt) { for (const p of G.players.values()) if (p.ai && p.ready) this.think(p, dt); },
@@ -1635,9 +1686,9 @@ const Bots = {
           else {
             goal = p.stuckMode > clock && p.path.length ? null : t.pos;
             if (d > 6) speed = RUN * 0.85;
-            const useTaser = t.team === R.INMATE && d < 16;
-            setHeld(p, useTaser ? R.W.taser : R.W.pistol);
-            if (d < 26 && clock > p.nextShot) {
+            const useTaser = (t.team === R.INMATE || !p.armed) && d < 16;
+            setHeld(p, useTaser ? R.W.taser : p.armed ? R.W.pistol : 0);
+            if ((useTaser || p.armed) && d < 26 && clock > p.nextShot) {
               p.nextShot = clock + (useTaser ? 2.3 : 0.7 + Math.random() * 0.4);
               const aim = new THREE.Vector3(t.pos.x + (Math.random() - 0.5) * 1.2, t.pos.y + 1.1 + (Math.random() - 0.5), t.pos.z + (Math.random() - 0.5) * 1.2);
               if (lineClear(eye, aim)) {
@@ -1650,7 +1701,13 @@ const Bots = {
           if (!goal && !p.path.length) p.path = pathTo(nearestNode(p.pos.x, p.pos.z), nearestNode(t.pos.x, t.pos.z));
         } else {
           setHeld(p, 0); p.target = null;
-          if (!p.path.length) { p.wait -= dt; if (p.wait <= 0) { p.path = pathTo(nearestNode(p.pos.x, p.pos.z), PATROL[Math.floor(Math.random() * PATROL.length)]); p.wait = 2 + Math.random() * 5; } }
+          if (!p.armed) { // no gun yet: walk to the armory racks first
+            const dA = Math.hypot(p.pos.x - 52, p.pos.z - 8.4);
+            if (dA < 2.4) { p.armed = true; p.path = []; Local.sim.msg(p.id, { t: 'arm' }); }
+            else if (Math.abs(p.pos.y) < 2 && inBox(p.pos, 36, -14, 56, 14)) { goal = p.pos.z < 4.6 ? new THREE.Vector3(49.5, 0, 5.6) : new THREE.Vector3(52, 0, 8.4); p.path = []; }
+            else if (!p.path.length) p.path = pathTo(nearestNode(p.pos.x, p.pos.z), nearestNode(48, 6));
+          } else if (Math.abs(p.pos.y) < 2 && inBox(p.pos, 36, 4.2, 56, 14)) { goal = new THREE.Vector3(49.5, 0, 1.5); p.path = []; } // out through the armory door first
+          else if (!p.path.length) { p.wait -= dt; if (p.wait <= 0) { p.path = pathTo(nearestNode(p.pos.x, p.pos.z), PATROL[Math.floor(Math.random() * PATROL.length)]); p.wait = 2 + Math.random() * 5; } }
         }
       } else if (p.team === R.INMATE) {
         setHeld(p, 0);
@@ -1926,8 +1983,8 @@ function toggleMenu(open) {
   $('mStats').innerHTML = '<span>🏃 ' + ST.escapes + ' escapes</span><span>⛓️ ' + ST.arrests + ' arrests</span><span>💥 ' + ST.kills + ' knockouts</span><span>💤 ' + ST.deaths + ' times knocked out</span>' +
     Object.keys(R.PASSES).filter((k) => ST.passes[k]).map((k) => '<span>' + R.PASSES[k].icon + ' ' + R.PASSES[k].name + '</span>').join('');
   $('mHelp').innerHTML = (TOUCH ? '<b>Move</b> left thumb · <b>Look</b> drag right side · <b>Pinch</b> zoom · 🏃 sprint · the big button uses what you hold.' : '<b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> jump · <b>1–5</b> items · <b>Click</b> use / shoot (click once to lock the mouse when holding a gun) · <b>R</b> reload · <b>E</b> interact · <b>M</b> menu.') +
-    '<br><b>Inmates:</b> climb fences, find a keycard, grab the hammer from the yard workbench and smash your cell toilet to crawl out through the sewer, steal guns from the armory or sneak out the gate. Keycards only open doors while you hold them out. Press C (or 🐛) to crawl — the vent in the east wall of the cafeteria leads into the guard office. Get past the outer fence to escape. Trespassing (⚠) or hostile (☠) inmates can be arrested — you are hostile while holding out a gun, hammer, knife or keycard (carrying one is fine).' +
-    '<br><b>Guards:</b> ⛓️ handcuffs arrest criminals and hostile / trespassing inmates. ⚡ The zapper stuns. Knock out 3 innocent inmates and you\'re fired.' +
+    '<br><b>Inmates:</b> climb fences, find a keycard, grab the hammer from the yard workbench and smash your cell toilet to crawl out through the sewer, sneak into the armory to steal guns, or sneak out the gate. Keycards only open doors while you hold them out. Press C (or 🐛) to crawl — the vent in the east wall of the cafeteria leads into the guard office. Get past the outer fence to escape. Trespassing (⚠) or hostile (☠) inmates can be arrested — you are hostile while holding out a gun, hammer, knife or keycard (carrying one is fine).' +
+    '<br><b>Guards:</b> ⛓️ handcuffs arrest criminals and hostile / trespassing inmates. ⚡ The zapper stuns. You start without a gun — grab one from the racks in the armory (blue pads). Knock out 3 innocent inmates and you\'re fired.' +
     '<br><b>Criminals:</b> the hideout is at the end of the road, west of the crossroads.' + (SITE ? ' Escapes and arrests earn Johnny Bucks milestones.' : '');
 }
 

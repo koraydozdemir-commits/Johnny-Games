@@ -28,7 +28,7 @@ export const WEAPONS = [
 export const W = Object.fromEntries(WEAPONS.map((w, i) => [w.id, i]));
 // Game passes, bought with Johnny Bucks in the game's shop
 export const PASSES = {
-  riot: { name: 'Riot Squad', icon: '🛡️', price: 1200, desc: 'Guards spawn with the Riot Carbine and riot armour (take 25% less damage).' },
+  riot: { name: 'Riot Squad', icon: '🛡️', price: 1200, desc: 'Unlocks the Riot Carbine rack in the armory for guards, plus riot armour (take 25% less damage).' },
   boss: { name: 'Crime Boss', icon: '💰', price: 1200, desc: 'Criminals spawn with every hideout gun plus the Gold Buzzer, and boss armour (25% less damage).' },
   escape: { name: 'Escape Artist', icon: '🏃', price: 700, desc: 'Inmates sprint faster, climb fences twice as fast and can pick keycard locks.' }
 };
@@ -116,7 +116,7 @@ export class Sim {
     for (const c of this.cars) if (c.d === p.id) { c.d = 0; c.spd = 0; this.out.all({ t: 'car', id: c.id, d: 0 }); }
   }
   spawn(p, why) {
-    p.alive = true; p.hp = MAX_HP; p.hpSent = MAX_HP; p.stun = 0; p.card = false; p.f = 0;
+    p.alive = true; p.hp = MAX_HP; p.hpSent = MAX_HP; p.stun = 0; p.card = false; p.f = 0; p.armed = false;
     this.out.all({ t: 'spawn', id: p.id, team: p.team, why: why || '' });
   }
   setTeam(p, team, why) {
@@ -129,7 +129,8 @@ export class Sim {
     t.alive = false; t.hp = 0; t.dead = Date.now() + RESPAWN_MS; this.freeCar(t);
     if (t.card) { t.card = false; this.drop(t.pos, false); }
     else if (t.team === GUARD && Math.random() < 0.45) this.drop(t.pos, false); // guards sometimes drop their keycard
-    if (t.team === GUARD) this.drop(t.pos, false, 'pistol'); // and always drop their pistol
+    if (t.team === GUARD && t.armed) this.drop(t.pos, false, 'pistol'); // guards drop the pistol they took from the armory
+    t.armed = false;
     this.out.all({ t: 'kill', id: t.id, by: by ? by.id : 0, w });
     if (!by || by === t) return;
     by.kills++;
@@ -205,6 +206,10 @@ export class Sim {
         if (Array.isArray(m.p)) p.pos = [num(m.p[0], -260, 260), num(m.p[1], -20, 80), num(m.p[2], -260, 260)];
         if (p.team !== INMATE || !p.alive || !outside(p.pos[0], p.pos[2])) return;
         p.escapes++; this.setTeam(p, CRIM, 'esc');
+        return;
+      }
+      case 'arm': { // a guard took a gun from the armory, so they drop a pistol when they die
+        if (p.team === GUARD && p.alive) p.armed = true;
         return;
       }
       case 'team': {
