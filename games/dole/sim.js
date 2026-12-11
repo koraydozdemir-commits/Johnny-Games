@@ -178,6 +178,9 @@ export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
 export const SUPPLIER = [-30, -22];
 export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58]];
+// ----- Sulky Sunday: a shared race on the green every few minutes, bet at the rail -----
+export const SULKY = { at: [-22, 24], x0: -16, x1: 34, z0: 20.2, lane: 1.7 };
+export const SK_BET_MS = 40000, SK_GAP_MS = 80000, SK_SETTLE_MS = 15500;
 // ----- legit (cash-in-hand) jobs: small money, and you look like you're making an effort -----
 export const JOBS = [[-30, 30, 'Litter-picking for the community scheme', '🧹', 6000, 30], [10, 30, 'Weeding the community garden', '🌱', 8000, 45], [50, 30, 'Painting the youth club', '🎨', 10000, 65]];
 export const JOB_COOL = 45000;
@@ -279,6 +282,7 @@ export class Sim {
     this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
     this.tills = TILLS.map(() => 0);
+    this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
     this.turf = CORNERS.map(() => ({ own: '', prog: {} })); this.turfT = 0;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
     this.train = { at: Date.now() + 20000, dir: 1 };
@@ -303,6 +307,20 @@ export class Sim {
     const [x, z] = pedPos(d.a, d.b, d.t, d.side);
     if (Math.hypot(x - d.x, z - d.z) > 0.01) d.yaw = Math.atan2(x - d.x, z - d.z);
     d.x = x; d.z = z;
+  }
+  skInfo() { const k = this.sk, now = Date.now(); return { ph: k.ph, win: k.win, times: k.times, in: k.ph === 'bet' ? Math.max(0, k.end - now) : k.ph === 'run' ? Math.max(0, now - k.t0) : Math.max(0, k.next - now) }; }
+  skTick(now) {
+    const k = this.sk;
+    if (k.ph === 'idle' && now > k.next) { k.ph = 'bet'; k.end = now + SK_BET_MS; k.bets = []; this.out.all({ t: 'sk', ...this.skInfo() }); }
+    else if (k.ph === 'bet' && now > k.end) {
+      const w = RUNNERS.map((r) => 1 / r[1]), tot = w.reduce((a, b) => a + b, 0);
+      let x = Math.random() * tot, win = 0; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x <= 0) { win = i; break; } }
+      k.win = win; k.times = RUNNERS.map((r, i) => i === win ? 10.5 : 11.2 + Math.random() * 3); k.ph = 'run'; k.t0 = now;
+      this.out.all({ t: 'sk', ...this.skInfo() });
+    } else if (k.ph === 'run' && now > k.t0 + SK_SETTLE_MS) {
+      for (const b of k.bets) { const p = this.players.get(b.id); if (!p) continue; const got = b.h === k.win ? b.amt * RUNNERS[b.h][1] : 0; if (got) { p.cash += got; p.stats.won += got - b.amt; } this.out.send(p.id, { t: 'skres', win: k.win, got, amt: b.amt }); this.me(p); }
+      k.ph = 'idle'; k.next = now + SK_GAP_MS; k.bets = []; this.out.all({ t: 'sk', ...this.skInfo() });
+    }
   }
   turfList() { return this.turf.map((t) => t.own); }
   palletList() { const now = Date.now(); return this.pallets.map((t) => now > t ? 1 : 0).join(''); }
@@ -501,7 +519,7 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       return;
@@ -786,6 +804,14 @@ export class Sim {
         this.me(p);
         return;
       }
+      case 'skbet': {
+        const k = this.sk, h = m.h | 0, amt = STAKES.includes(m.amt) ? m.amt : 0;
+        if (k.ph !== 'bet' || !RUNNERS[h] || !amt || busy || !near(p.pos, SULKY.at, 8)) return;
+        if (k.bets.some((b) => b.id === p.id)) return this.note(p, 'You\'ve already got a bet on this race');
+        if (p.cash < amt) return this.note(p, 'You need ' + amt + ' in your pocket for that bet', 1);
+        p.cash -= amt; k.bets.push({ id: p.id, h, amt }); this.out.send(p.id, { t: 'skok', h, amt }); this.me(p);
+        return;
+      }
       case 'plea': {
         if (!p.court) return; p.court = false;
         const c = m.c | 0; let msg, bad = 0;
@@ -975,6 +1001,7 @@ export class Sim {
         this.out.send(p.id, { t: 'mags', took: take, left: p.debt }); this.me(p);
       }
     }
+    this.skTick(now);
     if (now > this.turfT) {
       this.turfT = now + 1000;
       this.turf.forEach((T, i) => {

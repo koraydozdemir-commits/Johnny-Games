@@ -1237,7 +1237,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1295,6 +1295,9 @@ const Net = {
       case 'kept': SFX.ok(); flashMsg(R.VEH[m.k].icon + ' The ' + R.VEH[m.k].name + ' is yours now', 'Fresh plates, new paint job', 3); settings.veh = m.k; saveSettings(); setTimeout(() => { Shop.render(); rideLabel(); }, 0); return;
       case 'snatched': { const P2 = R.PHONES[m.k]; SFX.cash(); flashMsg('📱 Got a ' + P2[0] + '!', 'Worth about ' + eur(P2[1]) + ' to yer man in the chipper. Leg it!', 2.5); return; }
       case 'flogged': SFX.cash(); flashMsg('📱 Flogged ' + m.n + ' phone' + (m.n > 1 ? 's' : '') + ' for ' + eur(m.got), 'Yer man says no refunds', 2.5); return;
+      case 'sk': Sulky.set(m); return;
+      case 'skok': Sulky.bet = m.h; SFX.pop(); if (Book.isOpen) { Book.racing = false; Book.close(); } flashMsg('🎟️ ' + eur(m.amt) + ' on ' + R.RUNNERS[m.h][0], 'Good luck', 2); return;
+      case 'skres': if (m.got) { SFX.cash(); flashMsg('🏇 ' + R.RUNNERS[m.win][0] + ' won! You got ' + eur(m.got), '', 3.5); } else { SFX.nope(); flashMsg('🏇 ' + R.RUNNERS[m.win][0] + ' won', 'Not your horse', 3); } return;
       case 'court': Book.court(); return;
       case 'verdict': if (m.bad) SFX.whistle(); else SFX.cash(); flashMsg('⚖️ ' + m.m, '', 4); return;
       case 'jobbed': SFX.cash(); Job.stop(true); flashMsg('🧾 Honest day\'s work: +' + eur(m.got), 'The inspector would be proud. Suspicion down a bit.', 2.5); return;
@@ -1414,6 +1417,7 @@ function findAct() {
     if (G.money.kg <= 0) return { k: 'none', t: '⚖️ Scrap price today: €' + R.priceOn(dayNow()) + '/kg', dis: 1 };
     return { k: 'sell', t: '⚖️ Sell ' + G.money.kg + ' kg for ' + eur(G.money.kg * R.priceOn(dayNow())), key: 'E' };
   }
+  if (near(me.pos, R.SULKY.at[0], R.SULKY.at[1], 5)) return Sulky.ph === 'bet' && Sulky.bet < 0 ? { k: 'sulky', t: '🏇 Sulky Sunday — place a bet', key: 'E' } : { k: 'none', t: Sulky.ph === 'bet' ? '🏇 You\'ve a bet on this race' : Sulky.ph === 'run' ? '🏇 They\'re racing!' : '🏇 Next sulky race in ' + Math.max(0, Math.ceil((Sulky.until - performance.now()) / 1000)) + 's', dis: 1 };
   if (!me.veh && !G.money.heat) for (let i = 0; i < R.JOBS.length; i++) { const J = R.JOBS[i]; if (near(me.pos, J[0], J[1], 3.5)) return { k: 'job', i, t: J[3] + ' ' + J[2] + ' (hold) — ' + eur(J[5]), key: 'hold E' }; }
   if (near(me.pos, R.GANG_HQ[0], R.GANG_HQ[1], 4.5)) return { k: 'gang', t: G.money.gang ? '🏴 The lock-up — [' + G.money.gang + '] (change or leave)' : '🏴 The lock-up — start or join a gang', key: 'E' };
   if (!me.veh && !me.home) { let best = null, bd = 2.7; for (const q of G.players.values()) { if (q.isMe || q.home || q.cells || !q.ready) continue; const d = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z); if (d < bd && !(G.money.gang && q.name.startsWith('[' + G.money.gang + ']'))) { bd = d; best = q; } } if (best && !near(me.pos, R.GANG_HQ[0], R.GANG_HQ[1], 8)) return { k: 'mug', id: best.id, t: '🥊 Mug ' + best.name + ' (they lose a quarter of their cash)', key: 'E' }; }
@@ -1476,7 +1480,7 @@ function actFrame(dt) {
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); Job.frame(dt);
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); Job.frame(dt); Sulky.frame();
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
@@ -1494,6 +1498,7 @@ function doAct(down) {
   else if (a.k === 'flog') Net.send({ t: 'flog' });
   else if (a.k === 'book') Book.open();
   else if (a.k === 'gang') Book.gang();
+  else if (a.k === 'sulky') Book.sulky();
   else if (a.k === 'mug') Net.send({ t: 'mug', id: a.id });
   else if (a.k === 'pallet') Net.send({ t: 'pallet', i: a.i });
   else if (a.k === 'drop') Net.send({ t: 'drop' });
@@ -1504,6 +1509,48 @@ function doAct(down) {
   else if (a.k === 'snatch') { Net.send({ t: 'snatch', i: a.i }); SFX.pop(); }
 }
 // ----- robbing a till: hold it, the alarm goes off straight away -----
+// ----- Sulky Sunday: a shared race on the green -----
+const Sulky = {
+  built: false, ph: 'idle', t0: 0, times: [], win: -1, bet: -1, horses: [],
+  build() {
+    this.built = true; const S = R.SULKY, L = 5;
+    box(S.x0 - 1, 0.02, S.z0 - 0.9, S.x1 + 2, 0.05, S.z0 + L * S.lane, 'concrete', { tile: 4 });
+    const rail = new THREE.MeshStandardMaterial({ color: '#f2f2f2' });
+    for (const z of [S.z0 - 1, S.z0 + L * S.lane + 0.1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(S.x1 - S.x0 + 3, 0.12, 0.12), rail); r.position.set((S.x0 + S.x1) / 2 + 0.5, 1, z); scene.add(r); }
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.02, L * S.lane + 1), new THREE.MeshBasicMaterial({ color: '#ffffff' })); fin.position.set(S.x1, 0.07, S.z0 + L * S.lane / 2 - 0.4); scene.add(fin);
+    const cols = ['#d23a2a', '#2f6fff', '#f2c22e', '#3ad154', '#b24fe0'], brown = new THREE.MeshStandardMaterial({ color: '#7a4a2a', roughness: 0.8 }), blk = MAT.tyre.m;
+    for (let i = 0; i < L; i++) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.7, 0.5), brown); body.position.set(0.3, 1.0, 0); g.add(body);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.7, 0.3), brown); neck.position.set(1.2, 1.35, 0); neck.rotation.z = -0.4; g.add(neck);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 0.25), brown); head.position.set(1.55, 1.6, 0); g.add(head);
+      for (const lx of [-0.2, 0.9]) for (const lz of [-0.15, 0.15]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), brown); l.position.set(lx, 0.35, lz); g.add(l); }
+      const cart = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.6), new THREE.MeshStandardMaterial({ color: cols[i] })); cart.position.set(-1.4, 0.62, 0); g.add(cart);
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.06), blk); shaft.position.set(-0.5, 0.75, 0); g.add(shaft);
+      for (const wz of [-0.38, 0.38]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 12), blk); w.rotation.x = Math.PI / 2; w.position.set(-1.4, 0.42, wz); g.add(w); }
+      const rider = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.4), new THREE.MeshStandardMaterial({ color: cols[i] })); rider.position.set(-1.5, 1.05, 0); g.add(rider);
+      g.position.set(S.x0, 0, S.z0 + i * S.lane); g.rotation.y = 0; scene.add(g); this.horses.push(g);
+    }
+    // betting rail sign
+    box(S.at[0] - 0.4, 0, S.at[1] - 0.1, S.at[0] + 0.4, 2.6, S.at[1] + 0.1, 'black');
+  },
+  set(m) {
+    if (!this.built) this.build();
+    this.ph = m.ph; this.win = m.win; this.times = m.times || [];
+    if (m.ph === 'run') { this.t0 = performance.now() - (m.in || 0); flashMsg('🏇 They\'re off at the green!', 'Watch the track', 2.5); }
+    if (m.ph === 'bet') { this.bet = -1; flashMsg('🏇 Sulky Sunday — bets are open!', 'Place yours at the rail on the strip, 40 seconds', 4); }
+    if (m.ph === 'idle') this.bet = -1;
+    this.until = performance.now() + (m.in || 0);
+  },
+  frame() {
+    if (!this.built) return;
+    const S = R.SULKY, run = this.ph === 'run', el = (performance.now() - this.t0) / 1000;
+    this.horses.forEach((g, i) => {
+      if (run) { const f = Math.min(1, el / (this.times[i] || 12)); g.position.x = S.x0 + (S.x1 - S.x0) * f; g.position.y = f < 1 ? Math.abs(Math.sin(el * 14 + i)) * 0.12 : 0; }
+      else { g.position.x = S.x0; g.position.y = 0; }
+    });
+  }
+};
 const Job = {
   on: false, i: -1, t: 0,
   start(i) { if (this.on || Till.on || Graft.on || Grind.on) return; this.on = true; this.i = i; this.t = 0; Net.send({ t: 'js', i }); },
@@ -1770,6 +1817,22 @@ const Book = {
     $('bScr').addEventListener('click', () => Net.send({ t: 'scratch' }));
     $('bX').addEventListener('click', () => this.close());
   },
+  sulky() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    const draw = () => {
+      const M = G.money;
+      $('bookC').innerHTML = '<h1>🏇 SULKY <span>SUNDAY</span></h1><p>One bet per race, and everyone on the estate is watching the same one. ' + eur(M.cash) + ' in your pocket.</p>' +
+        R.RUNNERS.map((r, i) => '<div class="runner' + (i === this.h ? ' sel' : '') + '" data-h="' + i + '"><span>' + (i + 1) + '. ' + esc(r[0]) + '</span><b>' + r[1] + '/1</b></div>').join('') +
+        '<div class="two stk" style="grid-template-columns:repeat(4,1fr);margin-top:10px">' + R.STAKES.map((a) => '<button class="mb' + (a === this.amt ? ' sel' : '') + '" data-a="' + a + '">' + eur(a) + '</button>').join('') + '</div>' +
+        '<button class="mb gold" id="bGo"' + (M.cash < this.amt ? ' disabled' : '') + '>Put ' + eur(this.amt) + ' on ' + esc(R.RUNNERS[this.h][0]) + '</button><button class="mb" id="bX">Back</button>';
+      const C = $('bookC');
+      C.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { this.h = +b.dataset.h; draw(); }));
+      C.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => { this.amt = +b.dataset.a; draw(); }));
+      $('bGo').addEventListener('click', () => Net.send({ t: 'skbet', h: this.h, amt: this.amt }));
+      $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+    };
+    draw();
+  },
   court() {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
     $('bookC').innerHTML = '<h1>⚖️ COURT <span>DATE</span></h1><p>You\'re up before the judge for the usual. How do you plead?</p>' +
@@ -1917,7 +1980,7 @@ function miniFrame() {
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.COPPER.forEach((c, i) => { if (G.copper[i] === '1') dot(c[0], c[1], '#ff9f5a', 2.4); });
   R.BIKE_SPOTS.forEach((b, i) => { if (BIKES[i] && BIKES[i][0]) dot(b[0], b[1], '#bfe1ff', 2.2); });
-  R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6); } }); dot(R.GANG_HQ[0], R.GANG_HQ[1], '', 0, '🏴'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
+  R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6); } }); dot(R.GANG_HQ[0], R.GANG_HQ[1], '', 0, '🏴'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
   R.PALLETS.forEach((P, i) => { if (Estate.pal[i] === '1') dot(P[0], P[1], '#c9965a', 2.2); }); dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
@@ -2030,6 +2093,7 @@ const HELP = (TOUCH
   '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to yer man round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
   '<br><b>🚗 Motors:</b> a hatchback or a van carries loads of copper; the Audex RZ3 is the fastest thing on the estate, but only Legends can buy one and the dole inspector goes mental if you pull up in it. You can\'t be knocked off in a car, but they can still box you in.' +
   '<br><b>📦 Packages:</b> once you\'re a Young Fella, yer man in the hoodie on the green (🧥) sells you packages. Stand on a corner (📦 on the map) and buyers walk up. Some are undercover Gardaí — if they look too clean-cut, leave it.' +
+  '<br><b>🏇 Sulky Sunday:</b> every few minutes the horses race on the green. Bet at the rail (🏇 on the map) while bets are open — one bet each, and the whole estate watches.' +
   '<br><b>🧾 Odd jobs:</b> the community scheme jobs on the strip between the houses (🧹🌱🎨) pay a bit of honest cash and lower your Suspicion. Hold the button until the bar fills.' +
   '<br><b>🏴 Gangs:</b> at the lock-up (🏴) pick a 2–4 letter tag. Hold the four corners together for 45 seconds with no rival gang there and they\'re yours: a daily payout and a bonus on packages. Other players can mug you for a quarter of your cash — gang mates can\'t.' +
   '<br><b>🔥 Bonfire:</b> grab pallets (🪵 brown dots on the map) and throw them on the pile on the green. Everyone builds it together — the last pallet lights it, and everyone there gets rep.' +
@@ -2209,7 +2273,7 @@ async function init() {
   $('load').style.display = 'none';
   G.state = 'title';
   requestAnimationFrame(frame);
-  window.__dole = G; G.dbg = { Job, Grind, Wheelie, Till, PEDS, Book, Deal, Estate, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
+  window.__dole = G; G.dbg = { Sulky, Job, Grind, Wheelie, Till, PEDS, Book, Deal, Estate, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
   $('tHelp').innerHTML = HELP;
   if (QS.get('play') === '1') { $('title').classList.remove('open'); G.cam.dist = 19; Net.connect(); }
   else $('title').classList.add('open');
