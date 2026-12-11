@@ -178,6 +178,13 @@ export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
 export const SUPPLIER = [-30, -22];
 export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58]];
+// ----- estate life -----
+export const BONFIRE = [-40, -34], BONFIRE_GOAL = 30, BONFIRE_LIT_MS = 45000;
+export const PALLETS = [[-118, -80], [-100, -96], [30, -92], [60, -80], [-60, -100], [-10, -90], [80, 56], [-120, 30], [124, -40], [0, 66]];
+export const PALLET_BACK = [60000, 110000];
+export const LENDER_HOUSE = 5, LENDER = [-39, 8]; // Mags's gaff in Darndeel — nobody else gets it
+export const LOANS = [500, 1000, 2000], LOAN_RATE = 1.5, LOAN_DAYS = 2;
+export const LOOKOUT = [-56, -30], LOOKOUT_COST = 50; // the young lads on the wall by the green
 export const PK_COST = 40, MAX_PK = 10, DEAL_RANK = 1;
 export const TILL_MS = 6000, TILL_RANK = 3, TILL_COOL = 240000;
 export const PEDS = 12;
@@ -263,6 +270,7 @@ export class Sim {
     this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
     this.tills = TILLS.map(() => 0);
+    this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
     this.train = { at: Date.now() + 20000, dir: 1 };
     this.lastTick = Date.now(); this.dayT = 0;
     for (let i = 0; i < 2; i++) this.addGarda(0, null, NODES[[9, 11][i]]); // two foot patrols walking the beat
@@ -286,6 +294,7 @@ export class Sim {
     if (Math.hypot(x - d.x, z - d.z) > 0.01) d.yaw = Math.atan2(x - d.x, z - d.z);
     d.x = x; d.z = z;
   }
+  palletList() { const now = Date.now(); return this.pallets.map((t) => now > t ? 1 : 0).join(''); }
   tillList() { const now = Date.now(); return this.tills.map((t) => (now > t ? 1 : 0)).join(''); }
   bikeList() { return this.bikes.map((b) => [b.on ? b.k : 0, b.L]); }
   get size() { return this.players.size; }
@@ -295,7 +304,7 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, pk: 0, buyer: null, buyT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0 } };
     this.players.set(p.id, p);
     return p;
   }
@@ -307,13 +316,13 @@ export class Sim {
     if (p.ready) this.out.all({ t: 'leave', id });
   }
   freeHouse() {
-    const used = new Set([...this.players.values()].map((p) => p.house));
+    const used = new Set([...this.players.values()].map((p) => p.house)); used.add(LENDER_HOUSE);
     for (let i = 0; i < HOUSES.length; i++) if (!HOUSES[i].boarded && !used.has(i)) return i;
-    return Math.floor(Math.random() * 20);
+    let i = Math.floor(Math.random() * 20); if (i === LENDER_HOUSE) i++; return i;
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
@@ -444,7 +453,7 @@ export class Sim {
   }
   caught(p, g) {
     const lost = Math.floor(p.cash), kg = r2(p.kg);
-    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; this.addRep(p, -20); p.veh = 0; p.graft = null; p.grind = null; p.hot = 0; p.phones = []; p.rob = null; p.pk = 0; p.buyer = null;
+    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; this.addRep(p, -20); p.veh = 0; p.graft = null; p.grind = null; p.hot = 0; p.phones = []; p.rob = null; p.pk = 0; p.buyer = null; p.pallet = 0;
     this.addSusp(p, 6);
     this.out.all({ t: 'caught', id: p.id, by: g ? g.id : 0, cash: lost, kg });
     p.heat = 0; this.out.all({ t: 'heat', id: p.id, h: 0, why: 'caught' });
@@ -472,13 +481,14 @@ export class Sim {
       p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
       p.hot = num(s.hot, 0, 3) | 0;
       p.up = num(s.up, 0, 31) | 0; p.shed = num(s.shed, 0, SHED_KG); p.power = num(s.power == null ? 7 : s.power, 0, MAX_POWER) | 0; p.pk = num(s.pk, 0, MAX_PK) | 0;
+      p.debt = Math.ceil(num(s.debt, 0, 20000)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
       p.phones = (Array.isArray(s.phones) ? s.phones : []).slice(0, MAX_PHONES).map((k) => num(k, 1, PHONES.length - 1) | 0);
       p.rep = num(s.rep, 0, 1e6);
       p.house = this.freeHouse();
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       return;
@@ -689,6 +699,7 @@ export class Sim {
         const h = HOUSES[p.house]; if (!h || busy) return;
         if (m.on) {
           if (p.home || !near(p.pos, h.door, 4.5)) return;
+          if ((p.kg > 2 || (p.hot && p.veh === p.hot)) && Math.random() < 0.35) this.addSusp(p, 5, 'the nosy neighbour saw what you brought home');
           p.home = true; p.homeT = now; p.veh = 0; p.seenIn = !!this.seenBy(p) && p.heat > 0;
           if (p.seenIn) this.note(p, '🚨 The Gardaí saw you go in! They\'re waiting outside…', 1);
         } else if (p.home) { p.home = false; p.pos = [h.door[0], h.door[1]]; }
@@ -760,6 +771,48 @@ export class Sim {
         if (b.u) { this.setHeat(p, Math.max(2, p.heat + 1), 'That was an undercover Garda!'); this.out.send(p.id, { t: 'dealt', u: 1 }); }
         else { const got = Math.round(rnd(70, 95)); p.cash += got; p.stats.deals++; this.addRep(p, 2, 'shifted a package'); this.out.send(p.id, { t: 'dealt', got }); }
         this.me(p);
+        return;
+      }
+      case 'pallet': {
+        const i = m.i | 0, P = PALLETS[i];
+        if (!P || busy || p.pallet || p.veh || now < this.pallets[i] || !near(p.pos, P, 3.5)) return;
+        if (now < this.litT) return this.note(p, 'The bonfire\'s already going — enjoy it');
+        p.pallet = 1; this.pallets[i] = now + rnd(PALLET_BACK[0], PALLET_BACK[1]);
+        this.out.all({ t: 'pallets', s: this.palletList() }); this.me(p);
+        return;
+      }
+      case 'drop': {
+        if (!p.pallet || busy || !near(p.pos, BONFIRE, 5.5)) return;
+        p.pallet = 0; this.fire++; this.addRep(p, 3, 'added to the bonfire');
+        if (this.fire >= BONFIRE_GOAL) {
+          this.fire = 0; this.litT = now + BONFIRE_LIT_MS;
+          for (const q of this.players.values()) if (q.ready && !q.home && near(q.pos, BONFIRE, 40)) this.addRep(q, 20, 'bonfire night');
+          this.out.all({ t: 'chat', id: 0, n: '🔥', m: p.name + ' threw on the last pallet — the bonfire is LIT! Everyone to the green!' });
+        }
+        this.out.all({ t: 'fire', n: this.fire, lit: Math.max(0, this.litT - now) }); this.me(p);
+        return;
+      }
+      case 'loan': {
+        const amt = LOANS.includes(m.amt) ? m.amt : 0;
+        if (!amt || busy || !near(p.pos, LENDER, 4.5)) return;
+        if (p.debt > 0) return this.note(p, 'Mags: "You already owe me. Sort that first, love."', 1);
+        p.cash += amt; p.debt = Math.ceil(amt * LOAN_RATE); p.debtDue = now + LOAN_DAYS * DAY_MS;
+        this.out.send(p.id, { t: 'loaned', amt, owe: p.debt }); this.me(p);
+        return;
+      }
+      case 'repay': {
+        if (!p.debt || busy || !near(p.pos, LENDER, 4.5)) return;
+        const n = Math.min(p.debt, Math.floor(p.cash)); if (!n) return this.note(p, 'You\'ve nothing on you to give her', 1);
+        p.cash -= n; p.debt -= n;
+        if (!p.debt) { p.debtDue = 0; this.addRep(p, 5, 'paid Mags back'); }
+        this.out.send(p.id, { t: 'repaid', n, left: p.debt }); this.me(p);
+        return;
+      }
+      case 'lookout': {
+        if (busy || !near(p.pos, LOOKOUT, 5)) return;
+        if (p.cash < LOOKOUT_COST) return this.note(p, 'The young lads want ' + LOOKOUT_COST + ' up front', 1);
+        p.cash -= LOOKOUT_COST; p.look = Math.max(p.look, now) + DAY_MS;
+        this.out.send(p.id, { t: 'lookout' }); this.me(p);
         return;
       }
       case 'stash': { // + puts cash in the stash at home, - takes it out
@@ -842,6 +895,24 @@ export class Sim {
         p.susT = now + 1000;
         if ((p.veh === 3 || p.veh === 6) && near(p.pos, POST, 30) && !p.cut) { this.addSusp(p, p.veh === 6 ? 3 : 1); if (Math.random() < 0.08) this.note(p, '👀 The dole inspector clocked your ' + VEH[p.veh].name + ' outside An Pósta', 1); }
         else if (!p.cut && p.susp > 0) p.susp = Math.max(0, p.susp - 6 / (DAY_MS / 1000));
+      }
+    }
+    if (now > (this.palT || 0)) { this.palT = now + 4000; const s = this.palletList(); if (s !== this.palS) { this.palS = s; this.out.all({ t: 'pallets', s }); } }
+    for (const p of this.players.values()) {
+      if (!p.ready || p.home || p.cells > now || now < p.shadesT) continue;
+      // lookout kids shout when a Garda is coming but hasn't clocked you yet
+      if (p.look > now) {
+        const g = this.gardai.find((g) => g.st !== 2 && !this.canSee(g, p) && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 60);
+        if (g) { p.shadesT = now + 15000; this.out.send(p.id, { t: 'shades', k: g.kind, x: r2(g.x), z: r2(g.z) }); }
+      }
+      // Mags wants her money
+      if (p.debt && now > p.debtDue && now > (p.magsT || 0)) {
+        p.magsT = now + 20000;
+        const take = Math.min(Math.floor(p.cash), p.debt);
+        p.debt = Math.ceil((p.debt - take) * 1.1); p.cash -= take;
+        if (!p.debt) p.debtDue = 0; else p.debtDue = now + DAY_MS / 2;
+        this.addRep(p, -10);
+        this.out.send(p.id, { t: 'mags', took: take, left: p.debt }); this.me(p);
       }
     }
     // corners: buyers walk up to whoever is standing on one with packages

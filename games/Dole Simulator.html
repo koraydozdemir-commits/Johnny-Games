@@ -160,6 +160,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
     <div class="r st"><span>🏠</span><b id="mStash">€0</b></div>
     <div class="r cu"><span>🔩</span><b id="mKg">0 <small>/ 12 kg</small></b></div>
     <div class="r gr"><span>⚙️</span><b id="mGr">none</b></div>
+    <div class="r debt" id="mDebt" style="display:none;color:#ff8a7a"><span>💸</span><b id="mDebtT">0</b></div>
     <div class="r pk" id="mPk" style="display:none"><span>📦</span><b id="mPkT">0</b></div>
     <div class="r ph" id="mPh" style="display:none"><span>📱</span><b id="mPhT">0</b></div>
     <div class="r hot" id="mHot" style="display:none"><span>🔥</span><b id="mHotT">Hot bike</b></div>
@@ -223,7 +224,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -515,6 +516,7 @@ function buildWorld() {
   for (let k = 0; k < 3; k++) { const c = squadCarModel(); c.position.set(100 + k * 7, 0, 48); c.rotation.y = Math.PI; scene.add(c); BOXES.push([98.8 + k * 7, 45.6, 101.2 + k * 7, 50.4]); }
   // ----- the green: bonfire pile, goalposts, a burnt-out car, horses -----
   bonfire(-40, -34);
+  box(R.LOOKOUT[0] - 3, 0, R.LOOKOUT[1] - 0.3, R.LOOKOUT[0] + 3, 0.9, R.LOOKOUT[1] + 0.3, 'concrete', { solid: true }); // the lookout wall
   for (const x of [-70, -10]) { box(x - 0.1, 0, -33.5, x + 0.1, 2.4, -33.3, 'white'); box(x - 0.1, 0, -26.7, x + 0.1, 2.4, -26.5, 'white'); box(x - 0.1, 2.3, -33.5, x + 0.1, 2.5, -26.5, 'white'); }
   burntCar(-20, -48, 0.4);
   for (let i = 0; i < 3; i++) HORSES.push({ x: -60 + i * 18, z: -18 - i * 8, yaw: i, t: 0, tx: 0, tz: 0, mesh: null });
@@ -880,7 +882,7 @@ function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.posit
 
 // ======================= players =======================
 const G = { state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
-  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0 }, doleAt: 0, wanted: false };
+  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0 }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.font = '800 50px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1221,7 +1223,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1282,6 +1284,13 @@ const Net = {
       case 'robbed': SFX.cash(); Till.stop(true); flashMsg('💰 You emptied the till: ' + eur(m.got), 'Now get out of there!', 2.5); return;
       case 'tills': TILLS_OK = m.s; return;
       case 'race': Book.race(m); return;
+      case 'pallets': Estate.setPallets(m.s); return;
+      case 'fire': Estate.setFire(m.n, m.lit); return;
+      case 'loaned': SFX.cash(); flashMsg('💸 Mags gave you ' + eur(m.amt), 'You owe her ' + eur(m.owe) + ' within 2 days. Don\'t be late.', 3); return;
+      case 'repaid': SFX.cash(); flashMsg(m.left ? '💸 Paid ' + eur(m.n) + ' — still owe ' + eur(m.left) : '💸 All square with Mags', '', 2); return;
+      case 'mags': SFX.whistle(); flashMsg('💢 Mags\'s lads paid you a visit', (m.took ? 'They took ' + eur(m.took) + '. ' : 'You had nothing on you. ') + (m.left ? 'You still owe ' + eur(m.left) + ' and it\'s going up.' : 'You\'re square now.'), 3.5); return;
+      case 'lookout': SFX.cash(); flashMsg('👦 The young lads are watching out for you', 'They\'ll shout "Shades!" when the Gardaí are coming — for one day', 3); return;
+      case 'shades': SFX.whistle(); flashMsg('👦 "SHADES!"', (m.k === 2 ? 'The chopper' : m.k ? 'A squad car' : 'A Garda on foot') + ' is coming ' + Estate.dirTo(m.x, m.z), 2.5); return;
       case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Bleedin\' typical.', '', 1.6); return;
       case 'upgd': SFX.cash(); flashMsg(R.UPG[m.k][1] + ' sorted', R.UPG[m.k][3], 2.5); return;
       case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' packages', 'Stand on a corner (📦 on the map) and buyers come to you', 3); return;
@@ -1324,9 +1333,9 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0 };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0 };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, stats: m.stats });
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, stats: m.stats });
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
@@ -1382,6 +1391,10 @@ function findAct() {
     if (G.money.kg <= 0) return { k: 'none', t: '⚖️ Scrap price today: €' + R.priceOn(dayNow()) + '/kg', dis: 1 };
     return { k: 'sell', t: '⚖️ Sell ' + G.money.kg + ' kg for ' + eur(G.money.kg * R.priceOn(dayNow())), key: 'E' };
   }
+  if (G.money.pallet && near(me.pos, R.BONFIRE[0], R.BONFIRE[1], 5.5)) return { k: 'drop', t: '🔥 Throw the pallet on the bonfire', key: 'E' };
+  if (!G.money.pallet && !me.veh) for (let i = 0; i < R.PALLETS.length; i++) if (Estate.pal[i] === '1' && near(me.pos, R.PALLETS[i][0], R.PALLETS[i][1], 3.5)) return { k: 'pallet', i, t: '🪵 Grab the pallet for the bonfire', key: 'E' };
+  if (near(me.pos, R.LENDER[0], R.LENDER[1], 4)) return { k: 'mags', t: G.money.debt ? '💸 Pay Mags back (' + eur(G.money.debt) + ')' : '💸 Mags the moneylender — borrow cash', key: 'E' };
+  if (near(me.pos, R.LOOKOUT[0], R.LOOKOUT[1], 4.5)) return G.money.look > 0 ? { k: 'none', t: '👦 The young lads are already watching out for you', dis: 1 } : { k: 'look', t: '👦 Pay the young lads to keep sketch (' + eur(R.LOOKOUT_COST) + '/day)', key: 'E' };
   if (near(me.pos, R.BOOKIES[0], R.BOOKIES[1], 4.5)) return { k: 'book', t: '🏇 Lucky Bets — the horses & scratch cards', key: 'E' };
   if (near(me.pos, R.SUPPLIER[0], R.SUPPLIER[1], 3.5)) {
     if (R.rankOf(G.money.rep | 0) < R.DEAL_RANK) return { k: 'none', t: '🧥 Yer man doesn\'t know you — be a ' + R.RANKS[R.DEAL_RANK][1] + ' first', dis: 1 };
@@ -1453,6 +1466,10 @@ function doAct(down) {
   else if (a.k === 'sell') Net.send({ t: 'sell' });
   else if (a.k === 'flog') Net.send({ t: 'flog' });
   else if (a.k === 'book') Book.open();
+  else if (a.k === 'pallet') Net.send({ t: 'pallet', i: a.i });
+  else if (a.k === 'drop') Net.send({ t: 'drop' });
+  else if (a.k === 'look') Net.send({ t: 'lookout' });
+  else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
   else if (a.k === 'buyp') Net.send({ t: 'buyp', n: a.n });
   else if (a.k === 'deal') Net.send({ t: 'deal' });
   else if (a.k === 'snatch') { Net.send({ t: 'snatch', i: a.i }); SFX.pop(); }
@@ -1657,6 +1674,40 @@ const Gaff = {
   }
 };
 // ----- the bike shop -----
+// ----- estate life: bonfire pallets, Mags, the lookout kids -----
+const Estate = {
+  pal: '', palM: [], fireN: 0, litUntil: 0, pile: null, flames: null, light: null, built: false, carry: null,
+  build() {
+    this.built = true;
+    const wood = new THREE.MeshStandardMaterial({ color: '#a77b4a', roughness: 0.9 });
+    R.PALLETS.forEach((P, i) => {
+      const g = new THREE.Group();
+      for (let k = 0; k < 4; k++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.22), wood); sl.position.set(0, 0.16, -0.45 + k * 0.3); g.add(sl); }
+      for (const x of [-0.5, 0, 0.5]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 1.2), wood); b.position.set(x, 0.065, 0); g.add(b); }
+      g.position.set(P[0], 0, P[1]); g.rotation.y = i; scene.add(g); this.palM.push(g);
+    });
+    this.carry = this.palM[0].clone(); this.carry.scale.setScalar(0.8); this.carry.visible = false; scene.add(this.carry);
+    this.pile = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1, 7), wood); this.pile.position.set(R.BONFIRE[0], 0, R.BONFIRE[1]); scene.add(this.pile);
+    this.flames = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.flames.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); this.flames.visible = false; scene.add(this.flames);
+    this.light = new THREE.PointLight('#ff7a1a', 0, 40, 1.4); this.light.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); scene.add(this.light);
+    // Mags on her doorstep, and the lookout kids on the wall
+    const mags = pedModel(7); mags.userData.ph.visible = false; mags.position.set(R.LENDER[0], 0, R.LENDER[1] + 0.6); scene.add(mags);
+    for (const dx of [-1.2, 0.8]) { const k = pedModel(dx > 0 ? 2 : 9); k.userData.ph.visible = false; k.scale.setScalar(0.72); k.position.set(R.LOOKOUT[0] + dx, 0.9, R.LOOKOUT[1]); k.rotation.y = Math.PI; scene.add(k); }
+  },
+  setPallets(s) { this.pal = s || ''; if (!this.built) this.build(); this.palM.forEach((g, i) => { g.visible = this.pal[i] === '1'; }); },
+  setFire(n, lit) { if (!this.built) this.build(); this.fireN = n; this.litUntil = performance.now() + (lit || 0); },
+  dirTo(x, z) { const me = G.me, a = Math.atan2(x - me.pos.x, -(z - me.pos.z)) * 180 / Math.PI; return ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'][((Math.round(a / 45) % 8) + 8) % 8]; },
+  frame() {
+    if (!this.built) return;
+    const lit = performance.now() < this.litUntil, h = lit ? 4 : 0.4 + this.fireN / R.BONFIRE_GOAL * 4.6;
+    this.pile.scale.set(1, h, 1); this.pile.position.y = h / 2;
+    this.flames.visible = lit; this.light.intensity = lit ? 60 + Math.sin(clock * 17) * 15 : 0;
+    if (lit) { this.flames.scale.set(1 + Math.sin(clock * 9) * 0.08, 1 + Math.sin(clock * 13) * 0.12, 1); this.flames.rotation.y = clock; }
+    const me = G.me, c = this.carry; c.visible = !!G.money.pallet && !me.home;
+    if (c.visible) { c.position.set(me.pos.x - Math.sin(me.face) * 0.35, 1.2, me.pos.z - Math.cos(me.face) * 0.35); c.rotation.set(Math.PI / 2.4, me.face, 0, 'YXZ'); }
+  }
+};
 // ----- Lucky Bets: the horses and scratch cards -----
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false,
@@ -1676,6 +1727,13 @@ const Book = {
     $('bGo').addEventListener('click', () => { SFX.pop(); Net.send({ t: 'bet', h: this.h, amt: this.amt }); });
     $('bScr').addEventListener('click', () => Net.send({ t: 'scratch' }));
     $('bX').addEventListener('click', () => this.close());
+  },
+  mags() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    $('bookC').innerHTML = '<h1>💸 MAGS <span>LENDS</span></h1><p>"Need a few bob, love? You pay me back half again on top, within two days. And you don\'t want to be late."</p>' +
+      R.LOANS.map((a) => '<button class="mb gold" data-l="' + a + '">Borrow ' + eur(a) + ' — owe ' + eur(Math.ceil(a * R.LOAN_RATE)) + '</button>').join('') + '<button class="mb" id="bX">No thanks</button>';
+    $('bookC').querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'loan', amt: +b.dataset.l }); this.racing = false; this.close(); }));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
   race(m) {
     if (!this.isOpen) this.open();
@@ -1766,6 +1824,7 @@ function hudFrame(dt) {
   const gl = R.bestGrinder(M.gr || [0, 0, 0, 0]);
   { const rp = M.rep | 0, rk = R.rankOf(rp), nx = R.RANKS[rk + 1]; $('mRank').textContent = R.RANKS[rk][1]; $('rkF').style.width = (nx ? Math.min(100, (rp - R.RANKS[rk][0]) / (nx[0] - R.RANKS[rk][0]) * 100) : 100) + '%'; }
   $('mGr').innerHTML = gl ? 'Lv' + gl + ' ×' + M.gr[gl] + ' <small>' + Math.round(M.gc[gl]) + '%</small>' : '<small>no grinder</small>';
+  $('mDebt').style.display = M.debt ? '' : 'none'; if (M.debt) $('mDebtT').textContent = 'Owe Mags ' + eur(M.debt) + (M.debtDue > 0 ? ' · ' + Math.ceil(M.debtDue / R.DAY_MS * 24) + 'h' : ' · OVERDUE');
   $('mPk').style.display = M.pk ? '' : 'none'; if (M.pk) $('mPkT').textContent = M.pk + ' package' + (M.pk > 1 ? 's' : '');
   { const ph = M.phones || []; $('mPh').style.display = ph.length ? '' : 'none'; if (ph.length) $('mPhT').innerHTML = ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' <small>' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)) + '</small>'; }
   $('mHot').style.display = M.hot ? '' : 'none'; if (M.hot) $('mHotT').textContent = 'Hot ' + R.VEH[M.hot].name;
@@ -1800,6 +1859,7 @@ function miniFrame() {
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.COPPER.forEach((c, i) => { if (G.copper[i] === '1') dot(c[0], c[1], '#ff9f5a', 2.4); });
   R.BIKE_SPOTS.forEach((b, i) => { if (BIKES[i] && BIKES[i][0]) dot(b[0], b[1], '#bfe1ff', 2.2); });
+  R.PALLETS.forEach((P, i) => { if (Estate.pal[i] === '1') dot(P[0], P[1], '#c9965a', 2.2); }); dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
   const h = R.HOUSES[G.house]; if (h) dot(h.door[0], h.door[1], '', 0, '🏠');
@@ -1911,6 +1971,9 @@ const HELP = (TOUCH
   '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to yer man round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
   '<br><b>🚗 Motors:</b> a hatchback or a van carries loads of copper; the Audex RZ3 is the fastest thing on the estate, but only Legends can buy one and the dole inspector goes mental if you pull up in it. You can\'t be knocked off in a car, but they can still box you in.' +
   '<br><b>📦 Packages:</b> once you\'re a Young Fella, yer man in the hoodie on the green (🧥) sells you packages. Stand on a corner (📦 on the map) and buyers walk up. Some are undercover Gardaí — if they look too clean-cut, leave it.' +
+  '<br><b>🔥 Bonfire:</b> grab pallets (🪵 brown dots on the map) and throw them on the pile on the green. Everyone builds it together — the last pallet lights it, and everyone there gets rep.' +
+  '<br><b>💸 Mags:</b> lends you cash, but you owe half again within two days. Late and her lads come for your pocket.' +
+  '<br><b>👦 Lookouts:</b> pay the young lads on the wall by the green and they\'ll shout when the Gardaí are coming.' +
   '<br><b>🏇 Lucky Bets:</b> bet on the horses or buy scratch cards. The bookies always wins in the end.' +
   '<br><b>🏠 Doing up the gaff:</b> a shed for copper, a home gym, a garage, a massive telly, an extension. Keep the meter topped up or the power goes.' +
   '<br><b>🤸 Wheelies:</b> get some speed up and hold the trick button. Keep the needle in the green for double points — let it hit the red and you loop it. Chain them for a combo, and pull one past a squad car for a big bonus (and a chase).' +
@@ -2047,7 +2110,7 @@ function frame(now) {
     if (G.me && G.me.ready) animatePlayer(G.me, dt);
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
-    trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Sparks.frame(dt);
+    trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
     hudFrame(dt);
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; miniFrame(); }
   } else { G.cam.yaw += dt * 0.05; horseFrame(dt); }
@@ -2085,7 +2148,7 @@ async function init() {
   $('load').style.display = 'none';
   G.state = 'title';
   requestAnimationFrame(frame);
-  window.__dole = G; G.dbg = { Grind, Wheelie, Till, PEDS, Book, Deal, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
+  window.__dole = G; G.dbg = { Grind, Wheelie, Till, PEDS, Book, Deal, Estate, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
   $('tHelp').innerHTML = HELP;
   if (QS.get('play') === '1') { $('title').classList.remove('open'); G.cam.dist = 19; Net.connect(); }
   else $('title').classList.add('open');
