@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #money{position:absolute;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:min(186px,30vw);padding:6px 9px;font-weight:900}
 #money .r{display:flex;justify-content:space-between;align-items:center;font-size:clamp(12px,2.4vw,15px);line-height:1.45;white-space:nowrap}
 #money .r b{color:#7dff9a}#money .r.st b{color:#ffd76a}#money .r.cu b{color:#ff9f5a}
+#money .r.rk{position:relative}#money .r.rk b{color:#ffcf3a;font-size:.95em;letter-spacing:.3px}#mRepUp{position:absolute;right:0;top:-2px;font-style:normal;font-weight:900;font-size:12px;color:#7dff9a;opacity:0;transition:opacity .4s,transform .9s}#mRepUp.on{opacity:1;transform:translateY(-8px)}#rkB{height:3px;background:#ffffff22;border-radius:2px;margin:1px 0 3px;overflow:hidden}#rkF{display:block;height:100%;width:0;background:#ffcf3a;transition:width .4s}
 #money .r small{opacity:.75;font-size:.8em}#money .r.gr b{color:#bfe1ff;font-size:.9em}#money .r.hot b{color:#ff7a5a;font-size:.85em}
 #sus{margin-top:4px}
 #sus .l{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.04em;opacity:.9}
@@ -150,6 +151,8 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <button id="menuB" class="gb" aria-label="Menu">☰</button>
   <div id="clock" class="gb"><span id="clT">Wednesday</span><span id="clS"></span></div>
   <div id="money" class="gb">
+    <div class="r rk" id="mRk"><span>🏷️</span><b id="mRank">Scumbag</b><i id="mRepUp"></i></div>
+    <div id="rkB"><i id="rkF"></i></div>
     <div class="r ca"><span>💶</span><b id="mCash">€0</b></div>
     <div class="r st"><span>🏠</span><b id="mStash">€0</b></div>
     <div class="r cu"><span>🔩</span><b id="mKg">0 <small>/ 12 kg</small></b></div>
@@ -213,7 +216,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -633,14 +636,36 @@ function carModel(col) {
   for (const [wx, wz] of [[-0.85, 1.3], [0.85, 1.3], [-0.85, -1.3], [0.85, -1.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), Tm); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.36, wz); g.add(w); }
   return g;
 }
+// Garda squad car: white body, blue-and-yellow Battenburg chequers, GARDA lettering, blue light bar
+let GARDA_TEX = null;
+function gardaTex() {
+  if (GARDA_TEX) return GARDA_TEX;
+  const side = canvasTex(512, (x, w, h) => {
+    x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h);
+    const q = 32, y0 = h - q * 2;
+    for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#f6d21a' : '#1c3f9e'; x.fillRect(c * q, y0 + r * q, q, q); }
+    x.fillStyle = '#1c3f9e'; x.font = '900 40px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, y0 / 2 + 2);
+  }, 112);
+  side.wrapS = side.wrapT = THREE.ClampToEdgeWrapping;
+  const word = canvasTex(256, (x, w, h) => { x.fillStyle = '#f4f6f8'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c3f9e'; x.font = '900 52px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, h / 2 + 3); }, 72);
+  word.wrapS = word.wrapT = THREE.ClampToEdgeWrapping;
+  const back = canvasTex(256, (x, w, h) => { const q = 32; for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#f6d21a' : '#1c3f9e'; x.fillRect(c * q, r * q, q, q); } }, 64);
+  back.wrapS = back.wrapT = THREE.ClampToEdgeWrapping;
+  return (GARDA_TEX = { side: new THREE.MeshStandardMaterial({ map: side, roughness: 0.5 }), word: new THREE.MeshStandardMaterial({ map: word, roughness: 0.5 }), back: new THREE.MeshStandardMaterial({ map: back, roughness: 0.5 }) });
+}
 function squadCarModel() {
-  const g = carModel('#f4f4f2');
-  const stripe = canvasTex(64, (x, s) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#1b4fd1' : '#f2d01e'; x.fillRect(i * s / 8, 0, s / 8, s); } });
-  stripe.repeat.set(3, 1);
-  for (const sx of [-0.91, 0.91]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 0.3), new THREE.MeshStandardMaterial({ map: stripe })); st.position.set(sx, 0.6, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
+  const g = carModel('#f4f6f8'), T = gardaTex();
+  for (const sx of [-0.905, 0.905]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.16, 0.66), T.side); st.position.set(sx, 0.6, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
+  const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), T.word); bn.rotation.set(-Math.PI / 2, 0, Math.PI); bn.position.set(0, 0.956, 1.5); g.add(bn);
+  const bk = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.36), T.back); bk.rotation.y = Math.PI; bk.position.set(0, 0.5, -2.106); g.add(bk);
+  // light bar: dark housing, two blue lenses that flash when they're after someone
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.34), new THREE.MeshStandardMaterial({ color: '#22262b' })); bar.position.set(0, 1.66, -0.2); g.add(bar);
   const bl = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 }), br = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 });
-  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.3), bl); l1.position.set(-0.35, 1.7, -0.2); g.add(l1);
-  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.3), br); l2.position.set(0.35, 1.7, -0.2); g.add(l2);
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.3), bl); l1.position.set(-0.38, 1.77, -0.2); g.add(l1);
+  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.3), br); l2.position.set(0.38, 1.77, -0.2); g.add(l2);
+  // headlights and tail lights
+  const hl = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6d8', emissiveIntensity: 0.6 }), tl = new THREE.MeshStandardMaterial({ color: '#c81e1e', emissive: '#c81e1e', emissiveIntensity: 0.4 });
+  for (const sx of [-0.62, 0.62]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.05), hl); h.position.set(sx, 0.78, 2.11); g.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.05), tl); t.position.set(sx, 0.8, -2.11); g.add(t); }
   g.userData.lights = [bl, br];
   return g;
 }
@@ -758,7 +783,7 @@ function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.posit
 
 // ======================= players =======================
 const G = { state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
-  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0 }, doleAt: 0, wanted: false };
+  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0 }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.font = '800 50px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -1158,6 +1183,13 @@ const Net = {
         if (p.isMe) { if (m.on) Gaff.open(); else { Gaff.close(); const h = R.HOUSES[G.house]; me.pos.set(h.door[0], 0, h.door[1]); } }
         return;
       }
+      case 'rank': {
+        const nm = R.RANKS[m.r][1];
+        if (m.up) { SFX.cash(); flashMsg('🏷️ You\'re ' + (/^[AEIOU]/.test(nm) ? 'an ' : nm === 'Known' ? '' : 'a ') + nm + ' now', m.r === 2 ? 'The Suk-Kon dealer at Kujo & Bits will sell to you' : 'People around the estate know your name', 3.5); }
+        else flashMsg('🏷️ Back to ' + nm, 'Getting lifted does your name no favours', 3);
+        if (Chat) Chat.sys('🏷️ Rank: ' + nm); return;
+      }
+      case 'rep': { const el = $('mRepUp'); el.textContent = (m.n > 0 ? '+' : '') + m.n + ' rep'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1400); return; }
       case 'note': flashMsg(m.m, '', 3); if (m.bad) SFX.nope(); if (Chat && /Suspicion/.test(m.m)) Chat.sys(m.m); return;
       case 'clk': G.clkBase = m.clk; G.clkAt = performance.now(); return;
       case 'pong': this.rtt = performance.now() - m.c; netLabel(); return;
@@ -1175,9 +1207,9 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0 };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, stats: m.stats });
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, stats: m.stats });
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
@@ -1421,7 +1453,7 @@ const Shop = {
     const card = (k) => {
       const V = R.VEH[k], own = M.own & V.bit, cur = settings.veh === k;
       return '<div class="item"><div class="ic">' + V.icon + '</div><h3>' + V.name + '</h3><p>' + esc(V.desc) + '<br><b>' + Math.round(V.speed * 3.6) + ' km/h · carries ' + V.carry + ' kg</b></p>' +
-        (own ? '<button class="mb own" data-use="' + k + '">' + (cur ? '✔ Riding this' : 'Ride this') + '</button>' : '<button class="mb gold" data-buy="' + k + '"' + (M.cash < V.price ? ' disabled' : '') + '>Buy ' + eur(V.price) + '</button>') + '</div>';
+        (own ? '<button class="mb own" data-use="' + k + '">' + (cur ? '✔ Riding this' : 'Ride this') + '</button>' : R.rankOf(M.rep | 0) < R.VEH_RANK[k] ? '<button class="mb" disabled>🔒 Need to be ' + R.RANKS[R.VEH_RANK[k]][1] + '</button>' : '<button class="mb gold" data-buy="' + k + '"' + (M.cash < V.price ? ' disabled' : '') + '>Buy ' + eur(V.price) + '</button>') + '</div>';
     };
     const hot = M.hot ? '<div class="hotbox"><h2>🔥 That ' + R.VEH[M.hot].name + ' you\'re on…</h2><p>The lad out the back will take it off your hands, no questions asked. Or get it resprayed and keep it.</p><div class="two"><button class="mb gold" id="shFence">Sell it — ' + eur(R.FENCE[M.hot]) + '</button><button class="mb" id="shKeep"' + (M.own & R.VEH[M.hot].bit ? ' disabled' : '') + '>' + (M.own & R.VEH[M.hot].bit ? 'You have one' : 'Keep it') + '</button></div></div>' : '';
     const gcard = (k) => { const Gd = R.GRINDERS[k], n = (M.gr || [])[k] || 0; return '<div class="item"><div class="ic">⚙️</div><h3>' + Gd.name + ' <small>Lv' + k + '</small></h3><p>' + esc(Gd.desc) + '<br><b>Cuts locks up to Lv' + Math.min(4, k + 1) + '</b>' + (n ? '<br>You have ' + n : '') + '</p><button class="mb gold" data-buyg="' + k + '"' + (M.cash < Gd.price || n >= R.MAX_GRINDERS ? ' disabled' : '') + '>Buy ' + eur(Gd.price) + '</button></div>'; };
@@ -1469,6 +1501,7 @@ function hudFrame(dt) {
   $('mCash').textContent = eur(M.cash); $('mStash').textContent = eur(M.stash);
   $('mKg').innerHTML = (+M.kg).toFixed(1) + ' <small>/ ' + R.carryOf(M.own) + ' kg</small>';
   const gl = R.bestGrinder(M.gr || [0, 0, 0, 0]);
+  { const rp = M.rep | 0, rk = R.rankOf(rp), nx = R.RANKS[rk + 1]; $('mRank').textContent = R.RANKS[rk][1]; $('rkF').style.width = (nx ? Math.min(100, (rp - R.RANKS[rk][0]) / (nx[0] - R.RANKS[rk][0]) * 100) : 100) + '%'; }
   $('mGr').innerHTML = gl ? 'Lv' + gl + ' ×' + M.gr[gl] + ' <small>' + Math.round(M.gc[gl]) + '%</small>' : '<small>no grinder</small>';
   $('mHot').style.display = M.hot ? '' : 'none'; if (M.hot) $('mHotT').textContent = 'Hot ' + R.VEH[M.hot].name;
   $('susN').textContent = M.cut ? 'CUT OFF' : Math.round(M.susp); $('susB').style.width = Math.min(100, M.susp) + '%'; $('sus').classList.toggle('hi', M.susp >= 70);
@@ -1609,13 +1642,14 @@ const HELP = (TOUCH
   '<br><b>🔩 Copper:</b> building sites, boarded-up houses, phone boxes and the rail line (watch for trains). Sell it at the scrapyard — the price changes every day.' +
   '<br><b>🚨 Gardaí:</b> get seen grafting and they come after you. Break line of sight, outrun them, or hide in your gaff. Get lifted and you lose everything in your pocket.' +
   '<br><b>⚙️ Angle grinders:</b> buy them at Kujo & Bits and cut the locks on 🔒 bikes outside the shops and in gardens. Locks go from Lv1 to Lv4: cheap grinders can\'t cut the toughest ones, and a tough lock can use up more than one grinder. Grinding is loud — the busier the spot and the longer you take, the likelier someone rings the Gardaí. Sell the bike out the back of Kujo & Bits, or keep it.' +
+  '<br><b>🏷️ Rep:</b> everyone starts as a <b>Scumbag</b>. Signing on, weighing in copper, nicking bikes, getting away from the Gardaí and fooling the inspector build your name: Young Fella, Known, Head, Legend, Kingpin. Getting lifted knocks it back. The Suk-Kon dealer only sells to people who are Known.' +
   '<br><b>🏠 Your gaff:</b> stash cash there so it\'s safe.';
 function toggleMenu(open) {
   const m = $('menu'); open = open == null ? !m.classList.contains('open') : open;
   if (open) {
     const st = SAVE.stats || {};
     $('mInfo').innerHTML = Net.online ? 'Online on estate ' + Net.world + ' with ' + G.players.size + ' players.' : 'Offline — playing on your own estate.';
-    $('mStats').innerHTML = '<span>📮 Dole days ' + (st.dole | 0) + '</span><span>🔩 Copper sold ' + (st.kg | 0) + ' kg</span><span>😮‍💨 Got away ' + (st.esc | 0) + '</span><span>🚔 Lifted ' + (st.caught | 0) + '</span><span>🔓 Bikes nicked ' + (st.bikes | 0) + '</span>';
+    $('mStats').innerHTML = '<span>📮 Dole days ' + (st.dole | 0) + '</span><span>🔩 Copper sold ' + (st.kg | 0) + ' kg</span><span>😮‍💨 Got away ' + (st.esc | 0) + '</span><span>🚔 Lifted ' + (st.caught | 0) + '</span><span>🔓 Bikes nicked ' + (st.bikes | 0) + '</span><span>🏷️ ' + R.RANKS[R.rankOf(SAVE.rep | 0)][1] + ' · ' + (SAVE.rep | 0) + ' rep</span>';
     $('mHelp').innerHTML = HELP;
   }
   m.classList.toggle('open', open);
