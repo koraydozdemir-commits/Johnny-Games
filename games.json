@@ -30,6 +30,9 @@
     "name": "Cut The Rope"
   },
   {
+    "name": "Dole Simulator"
+  },
+  {
     "name": "Drift Boss"
   },
   {
@@ -112,8 +115,5 @@
     "name": "Johnny Chess",
     "url": "chess.html",
     "image": "Chess"
-  },
-  {
-    "name": "Dole Simulator"
   }
 ]
