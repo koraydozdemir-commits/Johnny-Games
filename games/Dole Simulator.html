@@ -196,6 +196,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <button class="mb pri" id="mResume">Resume</button>
   <button class="mb" id="mHome">Respawn at your gaff</button>
   <button class="mb" id="mParka" style="display:none"></button>
+  <button class="mb" id="mFeed">📱 Grapevine</button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
   <div class="row">Camera speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
   <div class="row">Sound<button class="sw" id="oSnd" aria-label="Sound"></button></div>
@@ -899,7 +900,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { feed: [], state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -1272,7 +1273,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.feed = m.feed || []; Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1341,6 +1342,11 @@ const Net = {
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
       case 'turfs': Estate.turf = m.s; return;
+      case 'feed': {
+        if (m.add) { G.feed.push(m.add); if (G.feed.length > 30) G.feed.shift(); if (!Book.isOpen) { SFX.ok(); flashMsg('📱 ' + m.add[1], m.add[2], 2.5); } }
+        else { const f = G.feed.find((x) => x[0] === m.like); if (f) f[3] = m.l; }
+        Book.drawFeed(); return;
+      }
       case 'parka': { const p = G.players.get(m.id); if (p) { p.pa = !!m.on; if (p.isMe) { SAVE.pw = m.on ? 1 : 0; } refreshParka(p); } syncParka(); return; }
       case 'parkaun': SFX.cash(); flashMsg('🧥 Goose parka unlocked', 'You\'re a Legend — the puffer\'s yours. Toggle it in the menu', 4); if (Chat) Chat.sys('🧥 You unlocked the goose-down parka'); return;
       case 'gang': { const p = G.players.get(m.id); if (p && !p.isMe) { p.name = m.n; refreshPlate(p); } return; }
@@ -1878,6 +1884,20 @@ const Book = {
       '<button class="mb" data-c="0">Plead guilty — probably a €100 fine</button><button class="mb" data-c="1">Blame the other lad — 50/50, a bigger fine if it fails</button><button class="mb gold" data-c="2">Hire a solicitor — €250, dismissed</button>';
     $('bookC').querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'plea', c: +b.dataset.c }); this.racing = false; this.close(); }));
   },
+  feed() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    $('bookC').innerHTML = '<h1>📱 <span>GRAPEVINE</span></h1><p>What\'s the word on the estate? Everyone sees what you post.</p><div id="fdL" style="max-height:170px;overflow:auto;text-align:left;margin:6px 0"></div>' +
+      '<div style="display:flex;gap:6px"><input id="fdI" maxlength="90" placeholder="Post something…" style="flex:1;font:16px Arial;padding:8px;border-radius:8px;border:0;min-width:0"><button class="mb pri" id="fdP" style="width:auto;margin:0;padding:8px 14px">Post</button></div><button class="mb" id="bX">Close</button>';
+    this.drawFeed();
+    const post = () => { const t = $('fdI').value.trim(); if (t) { Net.send({ t: 'post', m: t }); $('fdI').value = ''; } };
+    $('fdP').addEventListener('click', post); $('fdI').addEventListener('keydown', (e) => { if (e.key === 'Enter') post(); });
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  drawFeed() {
+    const el = $('fdL'); if (!el || !this.isOpen) return;
+    el.innerHTML = G.feed.slice().reverse().map((f) => '<div style="padding:5px 0;border-bottom:1px solid #fff2"><b>' + esc(f[1]) + '</b> ' + esc(f[2]) + ' <button data-l="' + f[0] + '" style="float:right;border:0;background:none;color:#fff;font-size:15px">❤️ ' + f[3] + '</button></div>').join('') || '<i>Nothing yet — be the first.</i>';
+    el.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'like', i: +b.dataset.l })));
+  },
   gang() {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
     const g = G.money.gang;
@@ -2238,6 +2258,7 @@ function bindInput() {
   $('mResume').addEventListener('click', () => toggleMenu(false));
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
   $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
+  $('mFeed').addEventListener('click', () => { toggleMenu(false); Book.feed(); });
   $('phX').addEventListener('click', () => document.body.classList.remove('photo'));
   $('phShot').addEventListener('click', () => { renderer.render(scene, cam); const a = document.createElement('a'); a.download = 'dole-simulator.png'; a.href = $('c').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
   $('mHome').addEventListener('click', () => { toggleMenu(false); const h = R.HOUSES[G.house]; if (h && !G.money.heat) { G.me.pos.set(h.door[0], 0, h.door[1]); G.me.veh = 0; rideLabel(); } else flashMsg('Not while the Gardaí are after you!', '', 2); });

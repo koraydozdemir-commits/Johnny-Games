@@ -284,6 +284,7 @@ export class Sim {
     this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
     this.tills = TILLS.map(() => 0);
+    this.feed = []; this.feedN = 1;
     this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
     this.turf = CORNERS.map(() => ({ own: '', prog: {} })); this.turfT = 0;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
@@ -310,6 +311,7 @@ export class Sim {
     if (Math.hypot(x - d.x, z - d.z) > 0.01) d.yaw = Math.atan2(x - d.x, z - d.z);
     d.x = x; d.z = z;
   }
+  feedList() { return this.feed.map((f) => [f.i, f.n, f.m, f.by.size, f.at]); }
   skInfo() { const k = this.sk, now = Date.now(); return { ph: k.ph, win: k.win, times: k.times, in: k.ph === 'bet' ? Math.max(0, k.end - now) : k.ph === 'run' ? Math.max(0, now - k.t0) : Math.max(0, k.next - now) }; }
   skTick(now) {
     const k = this.sk;
@@ -526,7 +528,7 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       return;
@@ -919,6 +921,19 @@ export class Sim {
         if (n > 0) { const a = Math.min(n, Math.floor(p.cash)); p.cash -= a; p.stash += a; }
         else if (n < 0) { const a = Math.min(-n, Math.floor(p.stash)); p.stash -= a; p.cash += a; }
         this.me(p);
+        return;
+      }
+      case 'post': {
+        if (now - (p.postT || 0) < 6000) return this.note(p, 'Easy on the posting', 1);
+        const text = cleanChat(m.m); if (!text) return;
+        p.postT = now; const f = { i: this.feedN++, n: this.dn(p), m: text.slice(0, 90), by: new Set(), at: now };
+        this.feed.push(f); if (this.feed.length > 30) this.feed.shift();
+        this.out.all({ t: 'feed', add: [f.i, f.n, f.m, 0, f.at] });
+        return;
+      }
+      case 'like': {
+        const f = this.feed.find((x) => x.i === (m.i | 0)); if (!f || f.by.has(p.id)) return;
+        f.by.add(p.id); this.out.all({ t: 'feed', like: f.i, l: f.by.size });
         return;
       }
       case 'chat': {
