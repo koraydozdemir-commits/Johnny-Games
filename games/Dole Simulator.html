@@ -28,6 +28,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 #clT{display:block;font-weight:900;font-size:clamp(14px,3vw,19px);line-height:1.15;white-space:nowrap}
 #clS{display:block;font-weight:700;font-size:clamp(11px,2.1vw,13px);opacity:.92;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #clS.go{color:#7dff9a}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,#0000 55%,#0000004d 100%)}
+#fmap{display:none;position:fixed;inset:0;z-index:70;background:#0b0d10ee;align-items:center;justify-content:center;gap:12px;padding:10px;box-sizing:border-box;color:#fff;font-family:system-ui,Arial,sans-serif}#fmap.open{display:flex}
+#fmC{border-radius:12px;border:2px solid #ffffff40;touch-action:manipulation;max-width:62vw}#fmL{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 24px);overflow:auto;width:min(230px,34vw)}
+#fmL button{border:0;border-radius:9px;background:#ffffff1c;color:#fff;font:700 14px system-ui;padding:9px 10px;text-align:left}#fmL button.on{background:#ffd23a;color:#222}#fmL h2{margin:0 0 2px;font-size:17px}
+#diaryB{position:absolute;top:calc(60px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:21px;padding:0}#diaryN{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e8412f;font:900 12px/18px Arial;font-style:normal;text-align:center}
 #menuB{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:22px;font-weight:900;display:grid;place-items:center;padding:0}
 #money{position:absolute;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:min(186px,30vw);padding:6px 9px;font-weight:900}
 #money .r{display:flex;justify-content:space-between;align-items:center;font-size:clamp(12px,2.4vw,15px);line-height:1.45;white-space:nowrap}
@@ -44,7 +49,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #stars .on{color:#fff}
 #stars.flash .on{animation:flash .5s steps(1) infinite}
 @keyframes flash{0%{color:#4d8dff}50%{color:#ff3b3b}}
-#mini{position:absolute;top:calc(186px + var(--st));right:calc(8px + var(--sr));width:min(150px,24vw);height:min(150px,24vw);border-radius:10px;border:2px solid #ffffff40;background:#2b3a2a}
+#mini{pointer-events:auto;cursor:pointer;position:absolute;top:calc(186px + var(--st));right:calc(8px + var(--sr));width:min(150px,24vw);height:min(150px,24vw);border-radius:10px;border:2px solid #ffffff40;background:#2b3a2a}
 @media (max-height:450px){#mini{top:calc(182px + var(--st));width:96px;height:96px}}
 #msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(17px,3.8vw,30px);text-shadow:0 2px 0 #000,0 0 14px #000a;opacity:0;transition:opacity .35s;text-align:center;width:min(92vw,720px)}
 #whm{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);width:min(300px,60vw);z-index:7;display:none;pointer-events:none;text-shadow:0 2px 0 #000}#whm.on{display:block}#whm .wl{display:flex;justify-content:space-between;font-weight:900;font-size:14px;margin-bottom:3px}#whm .wl b{color:#ffcf3a}#whm .wb{position:relative;height:12px;border-radius:6px;background:#000a;border:2px solid #fff8;overflow:hidden}#whm .sw{position:absolute;left:43%;width:40%;top:0;bottom:0;background:#3ad15488}#whm #whN{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;background:#fff;left:0}#whm.hot #whN{background:#ff4a3a}
@@ -153,6 +158,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 <div id="hurt"></div><div id="dark"></div>
 <div id="hud">
   <button id="menuB" class="gb" aria-label="Menu">☰</button>
+  <button id="diaryB" class="gb" aria-label="Dole Diary" style="display:none">📓<i id="diaryN"></i></button>
   <div id="clock" class="gb"><span id="clT">Wednesday</span><span id="clS"></span></div>
   <div id="money" class="gb">
     <div class="r rk" id="mRk"><span>🏷️</span><b id="mRank">Scumbag</b><i id="mRepUp"></i></div>
@@ -182,11 +188,12 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <button id="ride" class="tb" aria-label="Hop on or off">🛴</button>
   <button id="run" class="tb" aria-label="Sprint">🏃</button>
 </div>
+<div id="vig"></div>
+<div id="fmap"><canvas id="fmC"></canvas><div id="fmL"></div></div>
 <div id="photoUI"><button id="phShot" aria-label="Take photo">📸</button><button id="phX" aria-label="Exit photo mode">✕</button></div>
 <div class="ov" id="title"><div class="card">
   <h1>DOLE <span>SIMULATOR</span></h1>
   <p>You've a council gaff in Darndeel, a battered <b>Kujo</b> e-scooter and a weekly payment from <b>An Pósta</b>. Graft copper, sell it at the scrapyard, upgrade your ride — and don't let the Gardaí or the dole inspector catch on.</p>
-  <div class="help" id="tHelp"></div>
   <button class="mb pri" id="tPlay">Play</button>
 </div></div>
 <div class="ov" id="menu"><div class="card">
@@ -196,12 +203,12 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <button class="mb pri" id="mResume">Resume</button>
   <button class="mb" id="mHome">Respawn at your gaff</button>
   <button class="mb" id="mParka" style="display:none"></button>
+  <button class="mb" id="mDiary">📓 Dole Diary</button>
   <button class="mb" id="mFeed">📱 Grapevine</button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
   <div class="row">Camera speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
   <div class="row">Sound<button class="sw" id="oSnd" aria-label="Sound"></button></div>
   <div class="row">Graphics<input type="range" id="oGfx" min="1" max="3" step="1"></div>
-  <div class="help" id="mHelp"></div>
 </div></div>
 <div class="ov" id="queue"><div class="card">
   <h1>📮 AN <span>PÓSTA</span></h1>
@@ -229,7 +236,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', goals: 0, parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -1158,6 +1165,25 @@ function makeRain() {
   rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#cfd8e2', transparent: true, opacity: 0.45 }));
   rain.frustumCulled = false; scene.add(rain);
 }
+let SKY = null;
+let wxLevel = 0, skyT = 0;
+function skyFrame(dt) {
+  skyT -= dt; if (skyT > 0 || !scene) return; skyT = 0.2;
+  if (!SKY) SKY = { day: new THREE.Color('#9fb7cf'), dusk: new THREE.Color('#d88a5a'), night: new THREE.Color('#0d1424'), cl: new THREE.Color('#8f99a3'), c: new THREE.Color() };
+  const clk = G.clkBase + (performance.now() - G.clkAt), f = (((clk % R.DAY_MS) + R.DAY_MS) % R.DAY_MS / R.DAY_MS + 0.3) % 1, days = clk / R.DAY_MS;
+  const el = Math.sin((f - 0.25) * Math.PI * 2);               // sun height: up 6:00–18:00
+  const dayK = clamp(el * 2.2 + 0.25, 0, 1), duskK = clamp(1 - Math.abs(el) * 3.2, 0, 1);
+  const w = 0.5 + 0.5 * Math.sin(days * 1.1 + Math.sin(days * 0.43) * 2.2); wxLevel += (clamp((w - 0.38) / 0.35, 0, 1) - wxLevel) * 0.1;
+  SKY.c.copy(SKY.night).lerp(SKY.day, dayK).lerp(SKY.dusk, duskK * 0.65).lerp(SKY.cl, wxLevel * 0.6 * (0.35 + dayK));
+  scene.background.copy(SKY.c); scene.fog.color.copy(SKY.c);
+  const base = settings.gfx >= 3 ? 170 : settings.gfx === 2 ? 140 : 115; scene.fog.far = base * (1 - 0.3 * wxLevel) * (0.7 + 0.3 * dayK); scene.fog.near = 40 * (0.6 + 0.4 * dayK);
+  hemi.intensity = 0.55 + 1.15 * dayK; hemi.color.set(duskK > 0.3 ? '#ffd7b0' : '#dfe6ee');
+  sun.intensity = 0.1 + 1.0 * dayK * (1 - 0.5 * wxLevel); sun.color.set(duskK > 0.3 ? '#ff9c5a' : '#f2f4f8');
+  renderer.toneMappingExposure = 0.9 + 0.2 * dayK;
+  if (rain) { rain.visible = wxLevel > 0.04; rain.material.opacity = 0.15 + 0.4 * wxLevel; }
+  if (SFX.loops && SFX.loops.rain) SFX.loops.rain.g.gain.value = 0.005 + 0.06 * wxLevel;
+  const hr = Math.floor(f * 24), mn = Math.floor((f * 24 % 1) * 60 / 10) * 10; G.hhmm = (hr < 10 ? '0' : '') + hr + ':' + (mn ? mn : '00'); G.dayK = dayK; G.wx = wxLevel;
+}
 function rainFrame(dt) {
   if (!rain) return;
   const a = rain.geometry.attributes.position.array, c = G.camT || new THREE.Vector3(), fall = 24 * dt;
@@ -1278,8 +1304,6 @@ const Net = {
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
         netLabel();
-        if (Chat) Chat.sys('Welcome to the estate. Your gaff is No. ' + (m.house + 1) + ', ' + h.area + '.');
-        flashMsg('🏠 This is your gaff', h.area + ' · No. ' + (m.house + 1), 3);
         return;
       }
       case 'me': onMe(m); return;
@@ -1342,6 +1366,7 @@ const Net = {
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
       case 'turfs': Estate.turf = m.s; return;
+      case 'goaled': SFX.cash(); buzz(40); flashMsg('📓 Goal done: ' + R.GOALS[m.i][0], '+' + eur(m.cash) + (m.rep ? ' · +' + m.rep + ' rep' : ''), 3.5); if (Book.isOpen && $('bookC').querySelector('[data-g],h1')) setTimeout(() => Book.diary(), 0); return;
       case 'feed': {
         if (m.add) { G.feed.push(m.add); if (G.feed.length > 30) G.feed.shift(); if (!Book.isOpen) { SFX.ok(); flashMsg('📱 ' + m.add[1], m.add[2], 2.5); } }
         else { const f = G.feed.find((x) => x[0] === m.like); if (f) f[3] = m.l; }
@@ -1405,8 +1430,8 @@ function onMe(m) {
   const was = G.money;
   G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '' };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
-  syncParka();
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', goals: m.goals | 0, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
+  syncParka(); G.goals = m.goals | 0; diaryBadge(m);
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
@@ -1884,6 +1909,15 @@ const Book = {
       '<button class="mb" data-c="0">Plead guilty — probably a €100 fine</button><button class="mb" data-c="1">Blame the other lad — 50/50, a bigger fine if it fails</button><button class="mb gold" data-c="2">Hire a solicitor — €250, dismissed</button>';
     $('bookC').querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'plea', c: +b.dataset.c }); this.racing = false; this.close(); }));
   },
+  diary() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    const M = SAVE, p = { stats: M.stats || {}, gr: M.gr || [0, 0, 0, 0], up: M.up | 0, gang: M.gang, rep: M.rep | 0 }, done = G.goals | 0;
+    const rows = R.GOALS.map((g, i) => { const d = done >> i & 1, ok = !d && g[1](p);
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2;text-align:left"><span style="flex:1">' + (d ? '✅ ' : ok ? '⭐ ' : '⬜ ') + esc(g[0]) + '<br><small style="opacity:.7">€' + g[2] + (g[3] ? ' · +' + g[3] + ' rep' : '') + '</small></span>' + (ok ? '<button class="mb pri" data-g="' + i + '" style="width:auto;margin:0;padding:6px 12px">Claim</button>' : '') + '</div>'; }).join('');
+    $('bookC').innerHTML = '<h1>📓 THE DOLE <span>DIARY</span></h1><p>' + R.GOALS.filter((g, i) => done >> i & 1).length + ' of ' + R.GOALS.length + ' ticked off. Do them, then claim the reward.</p><div style="max-height:190px;overflow:auto">' + rows + '</div><button class="mb" id="bX">Close</button>';
+    $('bookC').querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'goal', i: +b.dataset.g })));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
   feed() {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
     $('bookC').innerHTML = '<h1>📱 <span>GRAPEVINE</span></h1><p>What\'s the word on the estate? Everyone sees what you post.</p><div id="fdL" style="max-height:170px;overflow:auto;text-align:left;margin:6px 0"></div>' +
@@ -1967,24 +2001,29 @@ const Shop = {
     $('shX').addEventListener('click', () => this.close());
   }
 };
-function anyMenu() { return ['menu', 'queue', 'iv', 'gaff', 'shop', 'book', 'title'].some((k) => $(k).classList.contains('open')) || $('cells').classList.contains('open'); }
-function closeAll() { Queue.close(); Interview.close(); Shop.close(); Book.close(); $('menu').classList.remove('open'); }
+function anyMenu() { return ['fmap', 'menu', 'queue', 'iv', 'gaff', 'shop', 'book', 'title'].some((k) => $(k).classList.contains('open')) || $('cells').classList.contains('open'); }
+function closeAll() { FMap.close(); Queue.close(); Interview.close(); Shop.close(); Book.close(); $('menu').classList.remove('open'); }
 
 // ======================= HUD =======================
 function dayNow() { return Math.floor((G.clkBase + (performance.now() - G.clkAt)) / R.DAY_MS); }
 let msgT = 0, hudT = 0;
+function buzz(ms) { try { if (navigator.vibrate && TOUCH) navigator.vibrate(ms); } catch (e) {} }
+for (const [k, ms] of [['cash', 25], ['oof', 70], ['whistle', 50]]) { const o = SFX[k]; SFX[k] = function () { buzz(ms); return o.apply(this, arguments); }; }
+let diaryPrev = 0;
+function diaryBadge(m) {
+  const p = { stats: m.stats || {}, gr: m.gr || [0, 0, 0, 0], up: m.up | 0, gang: m.gang, rep: m.rep | 0 };
+  const rd = R.goalsReady(p, m.goals | 0), n = R.GOALS.filter((g, i) => rd >> i & 1).length;
+  $('diaryB').style.display = ''; $('diaryN').style.display = n ? '' : 'none'; $('diaryN').textContent = n;
+  const fresh = rd & ~diaryPrev; diaryPrev |= rd; if (fresh && G.state === 'play') { SFX.ok(); flashMsg('📓 Diary goal ready to claim', 'Tap the 📓 button', 3); }
+}
 function flashMsg(a, b, t = 2) { $('msg').innerHTML = esc(a) + (b ? '<small>' + esc(b) + '</small>' : ''); $('msg').classList.add('on'); msgT = t; }
 function tip() {
-  const M = G.money, me = G.me, l = doleLeft();
-  if (M.heat >= 4 && [...G.gardai.values()].some((g) => g.kind === 2 && g.st === 1)) return ['🚁 The helicopter can see you anywhere — keep moving until it runs out of fuel, or change your tracksuit at home', 0];
-  if (M.heat) return ['🚨 Lose the Gardaí — break line of sight or hide in your gaff', 0];
-  if (M.cut) return ['⛔ Dole suspended — talk to the inspector at An Pósta', 0];
-  if (M.hot) return ['🔥 You\'re on a hot ' + R.VEH[M.hot].name + ' — sell it out the back of Kujo & Bits 🛴', 1];
-  if (l <= 0) return ['📮 Your dole is ready — head to An Pósta', 1];
-  if (M.kg >= R.carryOf(M.own) - 0.05) return ['⚖️ Bag full — sell your copper at the scrapyard', 1];
-  if (M.kg > 0) return ['🔩 ' + M.kg + ' kg on you · scrap is €' + R.priceOn(dayNow()) + '/kg today · dole in ' + fmtMs(l), 0];
-  if (M.cash > 300) return ['💶 ' + eur(M.cash) + ' in your pocket — stash it at home, or spend it at Kujo & Bits', 0];
-  return ['🔩 Graft some copper (look for 🔩 on the map) · dole in ' + fmtMs(l), 0];
+  const M = G.money, l = doleLeft();
+  if (M.heat) return ['🚨 Wanted', 0];
+  if (M.cut) return ['⛔ Dole suspended', 0];
+  if (G.gps) { const d = Math.round(Math.hypot(G.gps.x - G.me.pos.x, G.gps.z - G.me.pos.z)); return ['📍 ' + G.gps.name + ' · ' + d + ' m', 1]; }
+  if (l <= 0) return ['📮 Dole ready', 1];
+  return ['Dole in ' + fmtMs(l), 0];
 }
 function hudFrame(dt) {
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').classList.remove('on'); }
@@ -1997,7 +2036,7 @@ function hudFrame(dt) {
   if (G.cellsEnd) { const l = G.cellsEnd - performance.now(); $('cellsN').textContent = l > 0 ? Math.ceil(l / 1000) + 's' : '…'; }
   hudT -= dt; if (hudT > 0) return; hudT = 0.25;
   const M = G.money, d = dayNow();
-  $('clT').textContent = R.DAYS[((d % 7) + 7) % 7] + ' · Day ' + (d + 1);
+  $('clT').textContent = R.DAYS[((d % 7) + 7) % 7] + ' · ' + (G.hhmm || '') + (G.wx > 0.5 ? ' 🌧️' : G.dayK < 0.3 ? ' 🌙' : ' ☀️');
   const [t, go] = tip(); $('clS').textContent = t; $('clS').classList.toggle('go', !!go);
   $('mCash').textContent = eur(M.cash); $('mStash').textContent = eur(M.stash);
   $('mKg').innerHTML = (+M.kg).toFixed(1) + ' <small>/ ' + R.carryOf(M.own) + ' kg</small>';
@@ -2037,20 +2076,67 @@ function miniFrame() {
   x.fillStyle = '#2b3a2a'; x.fillRect(0, 0, N, N);
   const o = P(MINI.cx - 150 / MINI.s, MINI.cz - 150 / MINI.s); x.drawImage(miniStatic, o[0], o[1], 300 * k, 300 * k);
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
-  R.COPPER.forEach((c, i) => { if (G.copper[i] === '1') dot(c[0], c[1], '#ff9f5a', 2.4); });
-  R.BIKE_SPOTS.forEach((b, i) => { if (BIKES[i] && BIKES[i][0]) dot(b[0], b[1], '#bfe1ff', 2.2); });
   R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6); } }); dot(R.GANG_HQ[0], R.GANG_HQ[1], '', 0, '🏴'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
-  R.PALLETS.forEach((P, i) => { if (Estate.pal[i] === '1') dot(P[0], P[1], '#c9965a', 2.2); }); dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
+  dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
   const h = R.HOUSES[G.house]; if (h) dot(h.door[0], h.door[1], '', 0, '🏠');
   for (const p of G.players.values()) if (!p.isMe && !p.home) dot(p.pos.x, p.pos.z, '#ffffff', 2.4);
   for (const g of G.gardai.values()) if (g.mesh && g.st !== 2) dot(g.mesh.position.x, g.mesh.position.z, Math.floor(clock * 4) % 2 ? '#3f7fff' : '#ff3b3b', g.kind ? 3.4 : 2.6);
+  if (G.gps) { const t = P(G.gps.x, G.gps.z); x.save(); x.setLineDash([6 * dpr, 5 * dpr]); x.strokeStyle = '#ffd23a'; x.lineWidth = 2.2 * dpr; x.beginPath(); x.moveTo(N / 2, N / 2); x.lineTo(t[0], t[1]); x.stroke(); x.restore(); const pul = 5 + 2 * Math.sin(clock * 6); dot(G.gps.x, G.gps.z, '#ffd23a', pul); }
   // me: an arrow
   x.save(); x.translate(N / 2, N / 2); x.rotate(-me.face + Math.PI); x.fillStyle = '#3ad154'; x.strokeStyle = '#000'; x.lineWidth = 1.5 * dpr;
   x.beginPath(); x.moveTo(0, -6 * dpr); x.lineTo(4.5 * dpr, 5 * dpr); x.lineTo(-4.5 * dpr, 5 * dpr); x.closePath(); x.fill(); x.stroke(); x.restore();
 }
 
+// ======================= full map + GPS =======================
+function destinations() {
+  const h = R.HOUSES[G.house], D = [];
+  if (h) D.push(['🏠', 'Your gaff', h.door[0], h.door[1]]);
+  D.push(['📮', 'An Pósta', R.POST[0], R.POST[1] + 3], ['⚖️', 'Scrapyard', R.SCRAP[0], R.SCRAP[1]], ['🛴', 'Kujo & Bits', R.BIKE[0], R.BIKE[1] + 3], ['🍟', 'Charlie\'s Chipper', R.SHOPS[1][0], R.POST[1] + 3], ['🏇', 'Lucky Bets', R.BOOKIES[0], R.BOOKIES[1] + 3], ['🍺', 'The Offie', R.TILLS[0][0], R.TILLS[0][1] + 3],
+    ['🏴', 'The Lock-up', R.GANG_HQ[0], R.GANG_HQ[1]], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'Yer man', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
+  R.JOBS.forEach((j) => D.push([j[3], j[2].replace(/ for the community scheme$/, ''), j[0], j[1]]));
+  return D;
+}
+let gpsObj = null;
+function setGps(d) {
+  G.gps = d ? { icon: d[0], name: d[1], x: d[2], z: d[3] } : null;
+  if (gpsObj) gpsObj.visible = !!d;
+}
+function gpsFrame() {
+  if (!G.gps || !G.me) { if (gpsObj) gpsObj.visible = false; return; }
+  if (!gpsObj) {
+    gpsObj = new THREE.Group();
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: 0.35, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    bm.position.y = 30; gpsObj.add(bm);
+    const ar = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 4), new THREE.MeshBasicMaterial({ color: '#ffd23a', fog: false })); ar.rotation.x = Math.PI / 2; ar.position.y = 0.3; ar.name = 'ar';
+    gpsObj.userData.ar = ar; scene.add(gpsObj); scene.add(ar); gpsObj.userData.bm = bm;
+  }
+  const me = G.me, dx = G.gps.x - me.pos.x, dz = G.gps.z - me.pos.z, d = Math.hypot(dx, dz);
+  if (d < 5) { flashMsg('📍 You\'re here', G.gps.name, 2); SFX.ok(); setGps(null); gpsObj.userData.ar.visible = false; return; }
+  gpsObj.visible = true; gpsObj.position.set(G.gps.x, 0, G.gps.z); gpsObj.userData.bm.material.opacity = 0.25 + 0.12 * Math.sin(clock * 4);
+  const ar = gpsObj.userData.ar; ar.visible = d > 8; const a = Math.atan2(dx, dz); ar.position.set(me.pos.x + Math.sin(a) * 2.6, 0.25, me.pos.z + Math.cos(a) * 2.6); ar.rotation.set(Math.PI / 2, 0, 0); ar.rotation.order = 'YXZ'; ar.rotation.y = a;
+}
+const FMap = {
+  isOpen: false,
+  open() {
+    if (!miniStatic) return; this.isOpen = true; $('fmap').classList.add('open'); G.fmapOpen = true; this.render();
+  },
+  close() { this.isOpen = false; G.fmapOpen = false; $('fmap').classList.remove('open'); },
+  render() {
+    const cv = $('fmC'), N = Math.floor(Math.min(innerHeight - 24, innerWidth * 0.6, 520)), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.style.width = cv.style.height = N + 'px'; cv.width = cv.height = N * dpr; const x = cv.getContext('2d'), k = N * dpr / 300;
+    x.imageSmoothingEnabled = true; x.drawImage(miniStatic, 0, 0, N * dpr, N * dpr);
+    const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + 150) * k, ((wz - MINI.cz) * MINI.s + 150) * k], D = destinations(); this.D = D; this.P = P; this.dpr = dpr;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    D.forEach((d) => { const p = P(d[2], d[3]); x.font = (18 * dpr) + 'px sans-serif'; x.fillText(d[0], p[0], p[1]); });
+    if (G.gps) { const p = P(G.gps.x, G.gps.z); x.strokeStyle = '#ffd23a'; x.lineWidth = 3 * dpr; x.beginPath(); x.arc(p[0], p[1], 14 * dpr, 0, 7); x.stroke(); }
+    const me = G.me; if (me) { const p = P(me.pos.x, me.pos.z); x.save(); x.translate(p[0], p[1]); x.rotate(-me.face + Math.PI); x.fillStyle = '#3ad154'; x.strokeStyle = '#000'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.moveTo(0, -8 * dpr); x.lineTo(6 * dpr, 7 * dpr); x.lineTo(-6 * dpr, 7 * dpr); x.closePath(); x.fill(); x.stroke(); x.restore(); }
+    $('fmL').innerHTML = '<h2>🗺️ Map</h2>' + D.map((d, i) => '<button data-d="' + i + '" class="' + (G.gps && G.gps.name === d[1] ? 'on' : '') + '">' + d[0] + ' ' + esc(d[1]) + '</button>').join('') + '<button id="fmClr">✖ Clear GPS</button><button id="fmX">Close</button>';
+    $('fmL').querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => { setGps(this.D[+b.dataset.d]); this.close(); }));
+    $('fmClr').addEventListener('click', () => { setGps(null); this.close(); }); $('fmX').addEventListener('click', () => this.close());
+  }
+};
 // ======================= chat =======================
 // Roblox-style chat (same as Johnny Disaster): the log sits top-left and fades out, "/" or Enter (or 💬) opens the box.
 function JChat(o) {
@@ -2138,7 +2224,6 @@ function setupChat() {
     onOpen: () => { IN.keys = {}; IN.jx = IN.jy = 0; Graft.stop(); Grind.stop(); },
     send: (t) => Net.send({ t: 'chat', m: t }),
   });
-  Chat.sys('Press / or Enter to chat');
 }
 
 // ======================= menus =======================
@@ -2169,7 +2254,6 @@ function toggleMenu(open) {
     const st = SAVE.stats || {};
     $('mInfo').innerHTML = Net.online ? 'Online on estate ' + Net.world + ' with ' + G.players.size + ' players.' : 'Offline — playing on your own estate.';
     $('mStats').innerHTML = '<span>📮 Dole days ' + (st.dole | 0) + '</span><span>🔩 Copper sold ' + (st.kg | 0) + ' kg</span><span>😮‍💨 Got away ' + (st.esc | 0) + '</span><span>🚔 Lifted ' + (st.caught | 0) + '</span><span>🔓 Bikes nicked ' + (st.bikes | 0) + '</span><span>📱 Phones snatched ' + (st.phones | 0) + '</span><span>💰 Tills robbed ' + (st.robs | 0) + '</span><span>📦 Packages shifted ' + (st.deals | 0) + '</span><span>🏇 Bookies ' + ((st.won | 0) >= 0 ? 'up ' : 'down ') + eur(Math.abs(st.won | 0)) + '</span><span>🤸 Longest wheelie ' + (+st.wh || 0).toFixed(1) + 's</span><span>🏷️ ' + R.RANKS[R.rankOf(SAVE.rep | 0)][1] + ' · ' + (SAVE.rep | 0) + ' rep</span>';
-    $('mHelp').innerHTML = HELP;
   }
   m.classList.toggle('open', open);
 }
@@ -2258,6 +2342,11 @@ function bindInput() {
   $('mResume').addEventListener('click', () => toggleMenu(false));
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
   $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
+  $('mini').addEventListener('click', () => { if (G.state === 'play' && !anyMenu()) FMap.open(); });
+  $('fmC').addEventListener('click', (e) => { const cv = $('fmC'), r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height; let best = null, bd = 30 * FMap.dpr; FMap.D.forEach((d) => { const p = FMap.P(d[2], d[3]), dd = Math.hypot(p[0] - px, p[1] - py); if (dd < bd) { bd = dd; best = d; } }); if (best) { setGps(best); FMap.close(); } });
+  addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && G.state === 'play' && !e.repeat && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { if (FMap.isOpen) FMap.close(); else if (!anyMenu()) FMap.open(); } });
+  $('mDiary').addEventListener('click', () => { toggleMenu(false); Book.diary(); });
+  $('diaryB').addEventListener('click', () => Book.diary());
   $('mFeed').addEventListener('click', () => { toggleMenu(false); Book.feed(); });
   $('phX').addEventListener('click', () => document.body.classList.remove('photo'));
   $('phShot').addEventListener('click', () => { renderer.render(scene, cam); const a = document.createElement('a'); a.download = 'dole-simulator.png'; a.href = $('c').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
@@ -2299,11 +2388,11 @@ function frame(now) {
     if (G.me && G.me.ready) animatePlayer(G.me, dt);
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
-    trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
+    gpsFrame(); trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
     hudFrame(dt);
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; miniFrame(); }
   } else { G.cam.yaw += dt * 0.05; horseFrame(dt); }
-  rainFrame(dt);
+  skyFrame(dt); rainFrame(dt);
   SFX.tick(dt, siren, G.me && G.me.veh ? clamp(G.me.spd / 17, 0, 1) : 0);
   updateCamera(dt);
   renderer.render(scene, cam);
@@ -2338,7 +2427,6 @@ async function init() {
   G.state = 'title';
   requestAnimationFrame(frame);
   window.__dole = G; G.dbg = { Sulky, Job, Grind, Wheelie, Till, PEDS, Book, Deal, Estate, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
-  $('tHelp').innerHTML = HELP;
   if (QS.get('play') === '1') { $('title').classList.remove('open'); G.cam.dist = 19; Net.connect(); }
   else $('title').classList.add('open');
   const watch = setInterval(() => { if (G.state === 'play') { clearInterval(watch); G.cam.dist = 19; } }, 200);
