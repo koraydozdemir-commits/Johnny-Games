@@ -161,7 +161,7 @@
         var d = null; try { d = JSON.parse(ls('jg_dole_v1') || 'null'); } catch (e) {}
         if (!d || typeof d !== 'object') return null;
         var st = d.stats || {};
-        return { dole: num(st.dole) || 0, kg: num(st.kg) || 0, esc: num(st.esc) || 0, bikes: num(st.bikes) || 0, suk: (num(d.own) || 0) & 4 ? 1 : 0 };
+        return { dole: num(st.dole) || 0, kg: num(st.kg) || 0, esc: num(st.esc) || 0, bikes: num(st.bikes) || 0, suk: (num(d.own) || 0) & 4 ? 1 : 0, wh: num(st.wh) || 0, jobs: num(st.jobs) || 0, deals: num(st.deals) || 0, won: num(st.won) || 0, robs: num(st.robs) || 0 };
       },
       tracks: [
         ['dole', 'Dole days collected', function (s) { return s.dole; }, [[1, 10], [10, 25], [30, 40]],
@@ -173,7 +173,17 @@
         ['bikes', 'Bikes nicked', function (s) { return s.bikes; }, [[1, 10], [10, 25]],
           function (n) { return n === 1 ? 'Cut a lock and nick a bike' : 'Nick ' + n + ' bikes'; }],
         ['esc', 'Got away from the Gardaí', function (s) { return s.esc; }, [[1, 15]],
-          function () { return 'Lose the Gardaí'; }]
+          function () { return 'Lose the Gardaí'; }],
+        ['jobs', 'Community odd jobs', function (s) { return s.jobs; }, [[1, 10], [10, 20]],
+          function (n) { return n === 1 ? 'Do an odd job for the scheme' : 'Do ' + n + ' odd jobs'; }],
+        ['deals', 'Packages shifted', function (s) { return s.deals; }, [[5, 10], [30, 25]],
+          function (n) { return 'Shift ' + n + ' packages'; }],
+        ['won', 'Won on the horses (€)', function (s) { return s.won; }, [[100, 10], [2000, 25]],
+          function (n) { return 'Win €' + n + ' on the bookies or Sulky Sunday'; }],
+        ['robs', 'Tills robbed', function (s) { return s.robs; }, [[3, 10]],
+          function (n) { return 'Rob ' + n + ' tills'; }],
+        ['wh', 'Best wheelie (seconds)', function (s) { return s.wh; }, [[5, 10], [15, 20]],
+          function (n) { return 'Hold a ' + n + ' second wheelie'; }]
       ]
     },
     'Johnny Disaster': {
