@@ -1165,7 +1165,15 @@ function makeRain() {
   rain = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#cfd8e2', transparent: true, opacity: 0.45 }));
   rain.frustumCulled = false; scene.add(rain);
 }
-let SKY = null;
+let SKY = null, NLAMPS = null;
+function makeLamps() {
+  const pts = LAMPS, n = pts.length;
+  const gt = canvasTex(64, (x, s2) => { const g = x.createRadialGradient(s2 / 2, s2 / 2, 0, s2 / 2, s2 / 2, s2 / 2); g.addColorStop(0, '#ffcf8aaa'); g.addColorStop(0.5, '#ffb35c33'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, s2, s2); });
+  const glowM = new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }), glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11), glowM, n);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), one = new THREE.Vector3(1, 1, 1);
+  pts.forEach((p, i) => glow.setMatrixAt(i, m4.compose(new THREE.Vector3(p[0], 0.18, p[1]), q, one)));
+  glow.frustumCulled = false; scene.add(glow); NLAMPS = { glow, glowM };
+}
 let wxLevel = 0, skyT = 0;
 function skyFrame(dt) {
   skyT -= dt; if (skyT > 0 || !scene) return; skyT = 0.2;
@@ -1177,6 +1185,9 @@ function skyFrame(dt) {
   SKY.c.copy(SKY.night).lerp(SKY.day, dayK).lerp(SKY.dusk, duskK * 0.65).lerp(SKY.cl, wxLevel * 0.6 * (0.35 + dayK));
   scene.background.copy(SKY.c); scene.fog.color.copy(SKY.c);
   const base = settings.gfx >= 3 ? 170 : settings.gfx === 2 ? 140 : 115; scene.fog.far = base * (1 - 0.3 * wxLevel) * (0.7 + 0.3 * dayK); scene.fog.near = 40 * (0.6 + 0.4 * dayK);
+  if (!NLAMPS) makeLamps();
+  const night = 1 - clamp(dayK * 1.6, 0, 1); NLAMPS.glowM.opacity = 0.85 * night; if (MAT.lamp) { MAT.lamp.m.emissive.set('#ffd9a0'); MAT.lamp.m.emissiveIntensity = 0.1 + 1.6 * night; } NLAMPS.glow.visible = night > 0.02;
+  for (const k of ['glass', 'shopGlass']) { const m = MAT[k].m; m.emissive.set(k === 'glass' ? '#ffcf7a' : '#cfe8ff'); m.emissiveIntensity = k === 'glass' ? 0.9 * night : 0.6 + 0.6 * night; }
   hemi.intensity = 0.55 + 1.15 * dayK; hemi.color.set(duskK > 0.3 ? '#ffd7b0' : '#dfe6ee');
   sun.intensity = 0.1 + 1.0 * dayK * (1 - 0.5 * wxLevel); sun.color.set(duskK > 0.3 ? '#ff9c5a' : '#f2f4f8');
   renderer.toneMappingExposure = 0.9 + 0.2 * dayK;
