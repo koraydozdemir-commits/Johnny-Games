@@ -161,7 +161,7 @@
         var d = null; try { d = JSON.parse(ls('jg_dole_v1') || 'null'); } catch (e) {}
         if (!d || typeof d !== 'object') return null;
         var st = d.stats || {};
-        return { dole: num(st.dole) || 0, kg: num(st.kg) || 0, esc: num(st.esc) || 0, suk: (num(d.own) || 0) & 4 ? 1 : 0 };
+        return { dole: num(st.dole) || 0, kg: num(st.kg) || 0, esc: num(st.esc) || 0, bikes: num(st.bikes) || 0, suk: (num(d.own) || 0) & 4 ? 1 : 0 };
       },
       tracks: [
         ['dole', 'Dole days collected', function (s) { return s.dole; }, [[1, 10], [10, 25], [30, 40]],
@@ -170,6 +170,8 @@
           function (n) { return 'Sell ' + n + ' kg of copper'; }],
         ['suk', 'Suk-Kon owned', function (s) { return s.suk; }, [[1, 30]],
           function () { return 'Buy a Suk-Kon'; }],
+        ['bikes', 'Bikes nicked', function (s) { return s.bikes; }, [[1, 10], [10, 25]],
+          function (n) { return n === 1 ? 'Cut a lock and nick a bike' : 'Nick ' + n + ' bikes'; }],
         ['esc', 'Got away from the Gardaí', function (s) { return s.esc; }, [[1, 15]],
           function () { return 'Lose the Gardaí'; }]
       ]

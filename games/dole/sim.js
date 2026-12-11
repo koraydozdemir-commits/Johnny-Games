@@ -113,6 +113,46 @@ export const QUESTIONS = [
   ['A photo of you counting cash was posted online. Care to comment?', [['That\'s Monopoly money. Family games night.', 2], ['That\'s not me, that\'s me twin.', 1], ['Rate the photo though, it\'s a good one.', 0]]]
 ];
 export const IV_PASS = 4;
+
+// ---- angle grinders + locked bikes ----
+// Grinders come in 3 levels. Each one has 100% charge; tough locks burn through more than one.
+// A grinder can only cut locks up to one level above its own.
+export const GRINDERS = [null,
+  { name: 'Grinder', price: 120, desc: 'Cheap and cheerful. Cuts cable locks, struggles with D-locks.' },
+  { name: 'Pro grinder', price: 450, desc: 'Cordless, bigger disc. Gets through D-locks and chains.' },
+  { name: 'Beast grinder', price: 1400, desc: 'Industrial. Nothing on the estate stops it — but it\'s LOUD.' }];
+export const LOCKS = [null,
+  { name: 'cable lock', col: '#9aa3ad' }, { name: 'D-lock', col: '#f2c22e' },
+  { name: 'chain', col: '#5a5f66' }, { name: 'alarmed disc lock', col: '#d23a2a' }];
+export const MAX_GRINDERS = 9;
+export const cutCost = (L, G) => Math.round(35 * L / G * (L > G ? 1.6 : 1));        // % of a grinder's charge
+export const cutMs = (L, G) => Math.round((1200 + 1800 * L) / (0.6 + 0.4 * G));
+export const canCut = (L, G) => G > 0 && L <= G + 1;
+// what you can carry: counts per grinder level and the charge left in the one you're using
+export function grinderPower(gr, gc, G) { return gr[G] > 0 ? (gr[G] - 1) * 100 + gc[G] : 0; }
+export function bestGrinder(gr) { for (let g = 3; g >= 1; g--) if (gr[g] > 0) return g; return 0; }
+// where bikes get left locked up: outside the shops and in front gardens
+export const BIKE_SPOTS = [];
+for (const x of [25, 38, 50, 62]) BIKE_SPOTS.push([x, -12.6, Math.PI / 2, 'shops']);
+for (const i of [2, 6, 9, 15, 19, 24, 33, 41, 52, 58, 63, 66]) {
+  const h = HOUSES[i]; if (!h || h.boarded) continue;
+  let x, z;
+  if (h.face[1]) { x = h.x0 + 1.2; z = (h.face[1] < 0 ? h.z0 : h.z1) + h.face[1] * 2; }
+  else { x = (h.face[0] < 0 ? h.x0 : h.x1) + h.face[0] * 2; z = h.z0 + 1.2; }
+  BIKE_SPOTS.push([x, z, h.face[1] ? Math.PI / 2 : 0, 'garden']);
+}
+export const FENCE = [0, 120, 450, 1600]; // what the lad out the back of Kujo & Bits gives you for a hot bike
+// how many people are about: 0 quiet .. 1 packed (the client shows this too)
+export function crowdAt(x, z) {
+  let c = 0;
+  if (x > 4 && x < 76 && z > -20 && z < 0) c += 0.65;            // shops, An Posta, car park
+  if (x > 84 && x < 124 && z > 4 && z < 52) c += 1;               // right outside the Garda station
+  let n = 0; for (const h of HOUSES) if (!h.boarded && Math.hypot(h.door[0] - x, h.door[1] - z) < 18) n++;
+  c += Math.min(0.45, n * 0.05);                                  // houses with people at the windows
+  if (z < -64) c *= 0.3;                                          // sites, wasteland, rail line: nobody about
+  return Math.min(1, c);
+}
+export const crowdLabel = (c) => c < 0.15 ? ['Quiet spot', 0] : c < 0.45 ? ['A few people about', 1] : c < 0.8 ? ['Busy — risky', 2] : ['Packed — very risky', 3];
 // heat: what the Gardai send for each level
 export const HEAT_SQUAD = [[], [0], [0, 1], [0, 0, 1, 1]]; // 0 = on foot, 1 = squad car
 export const MAX_HEAT = 3;
@@ -183,10 +223,17 @@ export class Sim {
     this.t0 = Date.now() - 2 * DAY_MS - DAY_MS * 0.1; // start on a Wednesday morning
     this.gardai = []; this.gid = 1;
     this.copper = COPPER.map(() => ({ on: true, back: 0 }));
+    this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.train = { at: Date.now() + 20000, dir: 1 };
     this.lastTick = Date.now(); this.dayT = 0;
     for (let i = 0; i < 2; i++) this.addGarda(0, null, NODES[[9, 11][i]]); // two foot patrols walking the beat
   }
+  newBike(now = 0) {
+    const r = Math.random(), k = r < 0.55 ? 1 : r < 0.85 ? 2 : 3;
+    const L = Math.min(4, k + (Math.random() < 0.5 ? 0 : 1));
+    return { on: !now, k, L, back: now ? now + rnd(90, 150) * 1000 : 0 };
+  }
+  bikeList() { return this.bikes.map((b) => [b.on ? b.k : 0, b.L]); }
   get size() { return this.players.size; }
   clock(now = Date.now()) { return now - this.t0; }
   day(now = Date.now()) { return Math.floor(this.clock(now) / DAY_MS); }
@@ -194,7 +241,7 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0 } };
     this.players.set(p.id, p);
     return p;
   }
@@ -212,7 +259,7 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot }, extra || {}));
   }
   note(p, m, bad) { this.out.send(p.id, { t: 'note', m, bad: bad ? 1 : 0 }); }
   addSusp(p, n, why) {
@@ -328,7 +375,7 @@ export class Sim {
   }
   caught(p, g) {
     const lost = Math.floor(p.cash), kg = r2(p.kg);
-    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; p.veh = 0; p.graft = null;
+    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; p.veh = 0; p.graft = null; p.grind = null; p.hot = 0;
     this.addSusp(p, 6);
     this.out.all({ t: 'caught', id: p.id, by: g ? g.id : 0, cash: lost, kg });
     p.heat = 0; this.out.all({ t: 'heat', id: p.id, h: 0, why: 'caught' });
@@ -350,12 +397,16 @@ export class Sim {
       p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 7) | 0) | 1;
       p.kg = Math.min(carryOf(p.own), num(s.kg, 0, 60)); p.susp = num(s.susp, 0, 100); p.cut = !!s.cut && p.susp >= 100;
       p.doleAt = now + num(s.dole, 0, WEEK_MS);
-      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0 };
+      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0 };
+      const gr = Array.isArray(s.gr) ? s.gr : [], gc = Array.isArray(s.gc) ? s.gc : [];
+      p.gr = [0, 1, 2, 3].map((i) => (i ? num(gr[i], 0, MAX_GRINDERS) | 0 : 0));
+      p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
+      p.hot = num(s.hot, 0, 3) | 0;
       p.house = this.freeHouse();
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       return;
@@ -369,7 +420,7 @@ export class Sim {
         if (Array.isArray(m.v)) p.v = [num(m.v[0], -40, 40), num(m.v[1], -40, 40)];
         p.yaw = num(m.y, -1e4, 1e4); p.an = Math.round(num(m.a, 0, 9));
         const veh = Math.round(num(m.veh, 0, VEH.length - 1));
-        p.veh = veh && (p.own & VEH[veh].bit) && now > p.stun ? veh : 0;
+        p.veh = veh && ((p.own & VEH[veh].bit) || veh === p.hot) && now > p.stun ? veh : 0;
         return;
       }
       case 'gs': { // graft start
@@ -395,6 +446,58 @@ export class Sim {
         else if (Math.random() < K.risk) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), K.tip);
         else if (p.heat) this.setHeat(p, p.heat + 1, 'Grafting while wanted!');
         this.me(p);
+        return;
+      }
+      case 'cs': { // start cutting a lock
+        const i = m.i | 0, b = this.bikes[i], spot = BIKE_SPOTS[i]; if (!b || !b.on || busy || p.home) return;
+        if (!near(p.pos, spot, 3.5)) return;
+        const G = bestGrinder(p.gr);
+        if (!G) return this.note(p, 'You need an angle grinder — Kujo & Bits sells them', 1);
+        if (!canCut(b.L, G)) return this.note(p, 'That ' + LOCKS[b.L].name + ' is too tough for your ' + GRINDERS[G].name + '. You need a level ' + (b.L - 1) + '+ grinder.', 1);
+        if (grinderPower(p.gr, p.gc, G) < cutCost(b.L, G)) return this.note(p, 'Not enough grinders — that lock needs ' + cutCost(b.L, G) + '% and you have ' + Math.round(grinderPower(p.gr, p.gc, G)) + '%', 1);
+        if (p.hot) return this.note(p, 'Get rid of the hot bike you have first', 1);
+        p.grind = { i, t: now, nt: now + 1000 };
+        if (b.L === 4) this.note(p, '🚨 The alarm\'s going off!', 1);
+        return;
+      }
+      case 'cx': p.grind = null; return; // stopped cutting
+      case 'cut': {
+        const i = m.i | 0, b = this.bikes[i], spot = BIKE_SPOTS[i]; if (!b || busy || p.home) return;
+        const g = p.grind; p.grind = null;
+        const G = bestGrinder(p.gr);
+        if (!g || g.i !== i || !G || now - g.t < cutMs(b.L, G) * 0.8) return;
+        if (!b.on) return this.note(p, 'Someone else got there first!');
+        if (!near(p.pos, spot, 4) || !canCut(b.L, G) || p.hot) return;
+        // burn through the grinders
+        let cost = cutCost(b.L, G);
+        if (grinderPower(p.gr, p.gc, G) < cost) return;
+        while (cost > 0) { const use = Math.min(cost, p.gc[G]); p.gc[G] -= use; cost -= use; if (p.gc[G] <= 0.01) { p.gr[G]--; p.gc[G] = 100; } }
+        b.on = false; b.back = now + rnd(90, 150) * 1000;
+        p.hot = b.k; p.hotT = now; p.veh = b.k; p.stats.bikes++;
+        this.out.all({ t: 'bikes', b: this.bikeList(), by: p.id, i, k: b.k });
+        this.me(p);
+        return;
+      }
+      case 'fence': { // sell the hot bike out the back of Kujo & Bits
+        if (busy || !p.hot || !near(p.pos, BIKE, 8)) return;
+        const got = FENCE[p.hot]; p.cash += got; const k = p.hot; p.hot = 0; if (!(p.own & VEH[k].bit)) p.veh = 0; else p.veh = k;
+        this.out.send(p.id, { t: 'fenced', k, got }); this.me(p);
+        return;
+      }
+      case 'keep': { // keep the hot bike for yourself
+        if (busy || !p.hot || !near(p.pos, BIKE, 8)) return;
+        const k = p.hot; if (p.own & VEH[k].bit) return this.note(p, 'You already have one of those — sell it');
+        p.own |= VEH[k].bit; p.hot = 0;
+        if (k === 3) this.addSusp(p, 8, 'a Suk-Kon turned up at your gaff');
+        this.out.send(p.id, { t: 'kept', k }); this.me(p);
+        return;
+      }
+      case 'buyg': {
+        const k = m.k | 0, G = GRINDERS[k]; if (!G || busy || !near(p.pos, BIKE, 8)) return;
+        if (p.gr[k] >= MAX_GRINDERS) return this.note(p, 'You can\'t carry any more of those');
+        if (p.cash < G.price) return this.note(p, 'You need €' + (G.price - Math.floor(p.cash)).toLocaleString() + ' more in your pocket', 1);
+        p.cash -= G.price; if (!p.gr[k]) p.gc[k] = 100; p.gr[k]++;
+        this.out.send(p.id, { t: 'boughtg', k }); this.me(p);
         return;
       }
       case 'qs': { if (near(p.pos, POST, 7) && !busy) p.qStart = now; return; } // joined the post office queue
@@ -494,6 +597,10 @@ export class Sim {
     let cch = false;
     for (const c of this.copper) if (!c.on && now > c.back) { c.on = true; cch = true; }
     if (cch) this.out.all({ t: 'copper', s: this.copper.map((q) => (q.on ? 1 : 0)).join('') });
+    // stolen bikes get replaced (someone else locks theirs up there)
+    let bch = false;
+    this.bikes.forEach((b, i) => { if (!b.on && now > b.back) { this.bikes[i] = this.newBike(); bch = true; } });
+    if (bch) this.out.all({ t: 'bikes', b: this.bikeList() });
     // players: cells, hiding, losing the Gardai, Suspicion cooling off
     for (const p of this.players.values()) {
       if (!p.ready) continue;
@@ -506,6 +613,26 @@ export class Sim {
         if (hid || now - p.lastSeen > loseMs(p.heat)) {
           p.stats.esc++; this.setHeat(p, 0, hid ? 'hid' : 'lost'); this.out.send(p.id, { t: 'lost', hid: hid ? 1 : 0 }); this.me(p);
         }
+      }
+      // grinding is noisy: the busier the spot and the longer you take, the likelier someone rings the Gardai
+      if (p.grind && now > p.grind.nt) {
+        p.grind.nt = now + 1000;
+        const b = this.bikes[p.grind.i], secs = (now - p.grind.t) / 1000;
+        const seen = this.gardai.find((g) => g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 30 && !blocked(g.x, g.z, p.pos[0], p.pos[1]));
+        if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } if (!p.heat) this.setHeat(p, 2, 'A Garda caught you cutting a lock!'); }
+        else if (!p.heat) {
+          let others = 0; for (const o of this.players.values()) if (o !== p && o.ready && !o.home && Math.hypot(o.pos[0] - p.pos[0], o.pos[1] - p.pos[1]) < 25) others++;
+          const crowd = crowdAt(p.pos[0], p.pos[1]);
+          let chance = 0.015 + crowd * 0.1 + others * 0.03 + (b && b.L === 4 ? 0.12 : 0);
+          if (secs > 4) chance *= 1 + (secs - 4) * 0.35; // taking too long
+          if (Math.random() < chance) this.setHeat(p, crowd > 0.6 || (b && b.L === 4) ? 2 : 1, crowd > 0.3 ? 'Someone rang the Gardaí about the noise!' : 'The grinder was heard!');
+        }
+      }
+      // riding a hot bike past the Gardai
+      if (p.hot && p.veh === p.hot && !p.heat && now > p.hotT + 2000) {
+        p.hotT = now + 1000;
+        const g = this.gardai.find((q) => q.st !== 2 && Math.hypot(q.x - p.pos[0], q.z - p.pos[1]) < 20 && !blocked(q.x, q.z, p.pos[0], p.pos[1]));
+        if (g && Math.random() < 0.35) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, 1, 'That bike\'s reported stolen!'); }
       }
       // Suspicion cools off slowly, unless you're flashing a Suk-Kon around the post office
       if (now > p.susT) {
