@@ -33,19 +33,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 #money .r{display:flex;justify-content:space-between;align-items:center;font-size:clamp(12px,2.4vw,15px);line-height:1.45;white-space:nowrap}
 #money .r b{color:#7dff9a}#money .r.st b{color:#ffd76a}#money .r.cu b{color:#ff9f5a}
 #money .r.rk{position:relative}#money .r.rk b{color:#ffcf3a;font-size:.95em;letter-spacing:.3px}#mRepUp{position:absolute;right:0;top:-2px;font-style:normal;font-weight:900;font-size:12px;color:#7dff9a;opacity:0;transition:opacity .4s,transform .9s}#mRepUp.on{opacity:1;transform:translateY(-8px)}#rkB{height:3px;background:#ffffff22;border-radius:2px;margin:1px 0 3px;overflow:hidden}#rkF{display:block;height:100%;width:0;background:#ffcf3a;transition:width .4s}
+#money .r.ph b{color:#d9c2ff;font-size:.9em}
 #money .r small{opacity:.75;font-size:.8em}#money .r.gr b{color:#bfe1ff;font-size:.9em}#money .r.hot b{color:#ff7a5a;font-size:.85em}
 #sus{margin-top:4px}
 #sus .l{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.04em;opacity:.9}
 #sus .bar{height:7px;border-radius:4px;background:#ffffff22;overflow:hidden;margin-top:2px}
 #sus .bar i{display:block;height:100%;width:0;background:#f2c22e;transition:width .4s,background .4s}
 #sus.hi .bar i{background:#ef3b3b}
-#stars{margin-top:4px;text-align:center;font-size:17px;letter-spacing:2px;color:#ffffff33;text-shadow:0 1px 2px #000}
+#stars{margin-top:4px;text-align:center;font-size:15px;letter-spacing:1px;color:#ffffff33;text-shadow:0 1px 2px #000}
 #stars .on{color:#fff}
 #stars.flash .on{animation:flash .5s steps(1) infinite}
 @keyframes flash{0%{color:#4d8dff}50%{color:#ff3b3b}}
 #mini{position:absolute;top:calc(186px + var(--st));right:calc(8px + var(--sr));width:min(150px,24vw);height:min(150px,24vw);border-radius:10px;border:2px solid #ffffff40;background:#2b3a2a}
 @media (max-height:450px){#mini{top:calc(182px + var(--st));width:96px;height:96px}}
 #msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(17px,3.8vw,30px);text-shadow:0 2px 0 #000,0 0 14px #000a;opacity:0;transition:opacity .35s;text-align:center;width:min(92vw,720px)}
+#whm{position:fixed;left:50%;bottom:calc(84px + var(--sb));transform:translateX(-50%);width:min(300px,60vw);z-index:7;display:none;pointer-events:none;text-shadow:0 2px 0 #000}#whm.on{display:block}#whm .wl{display:flex;justify-content:space-between;font-weight:900;font-size:14px;margin-bottom:3px}#whm .wl b{color:#ffcf3a}#whm .wb{position:relative;height:12px;border-radius:6px;background:#000a;border:2px solid #fff8;overflow:hidden}#whm .sw{position:absolute;left:43%;width:40%;top:0;bottom:0;background:#3ad15488}#whm #whN{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;background:#fff;left:0}#whm.hot #whN{background:#ff4a3a}
 #msg.on{opacity:1;transition:none}
 #msg small{display:block;font-size:.55em;margin-top:4px;font-weight:800}
 #act{position:absolute;bottom:calc(22px + var(--sb));left:50%;transform:translateX(-50%);padding:12px 18px;border:2px solid #3ad154;font-weight:900;font-size:16px;pointer-events:auto;display:none;white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis;touch-action:none}
@@ -108,6 +110,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 .bal{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .bal span{background:#ffffff14;border-radius:8px;padding:6px 10px;font-weight:900;font-size:14px}
 .bal b{color:#7dff9a}.bal .st b{color:#ffd76a}
+.lane{position:relative;height:30px;border-bottom:1px dashed #ffffff30;font-size:13px;font-weight:800;line-height:30px;padding-left:4px}.lane i{position:absolute;left:0;top:2px;font-style:normal;font-size:22px;transition:left linear}.lane.w{background:#3ad15422}.runner{display:flex;justify-content:space-between;align-items:center;background:#ffffff10;border-radius:10px;padding:8px 10px;margin-top:6px;font-weight:800}.runner.sel{outline:2px solid #3ad154}.stk .mb{font-size:14px}.stk .mb.sel{background:#1f6b32}.up{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff10;border-radius:10px;padding:8px 10px;margin-top:6px}.up p{margin:0;font-size:12px;opacity:.8}.up .mb{width:auto;margin:0;min-height:36px;font-size:13px;white-space:nowrap}
 .items{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .item{background:#ffffff10;border-radius:12px;padding:12px 10px;text-align:center;display:flex;flex-direction:column}
 .item .ic{font-size:40px;line-height:1.1}
@@ -157,9 +160,11 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
     <div class="r st"><span>🏠</span><b id="mStash">€0</b></div>
     <div class="r cu"><span>🔩</span><b id="mKg">0 <small>/ 12 kg</small></b></div>
     <div class="r gr"><span>⚙️</span><b id="mGr">none</b></div>
+    <div class="r pk" id="mPk" style="display:none"><span>📦</span><b id="mPkT">0</b></div>
+    <div class="r ph" id="mPh" style="display:none"><span>📱</span><b id="mPhT">0</b></div>
     <div class="r hot" id="mHot" style="display:none"><span>🔥</span><b id="mHotT">Hot bike</b></div>
     <div id="sus"><div class="l"><span>👀 SUSPICION</span><span id="susN">0</span></div><div class="bar"><i id="susB"></i></div></div>
-    <div id="stars"><span>★</span><span>★</span><span>★</span></div>
+    <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
   </div>
   <canvas id="mini"></canvas>
   <div id="msg"></div>
@@ -168,6 +173,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <button id="rideD" class="gb">🛴 Hop on <small>F</small></button>
   <div id="net" class="gb"></div>
 </div>
+<div id="whm"><div class="wl"><span id="whT">WHEELIE</span><b id="whS">0</b></div><div class="wb"><i class="sw"></i><i id="whN"></i></div></div>
 <div id="tc">
   <div id="tz"></div>
   <div id="stk"><div id="knob"></div></div>
@@ -202,6 +208,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 <div class="ov" id="iv"><div class="card" id="ivC"></div></div>
 <div class="ov" id="gaff"><div class="card" id="gaffC"></div></div>
 <div class="ov" id="shop"><div class="card" id="shopC"></div></div>
+<div class="ov" id="book"><div class="card" id="bookC"></div></div>
 <div id="cells"><div class="cc"><b>🚔 A night in the cells</b><small id="cellsT"></small><i id="cellsN"></i></div></div>
 <script type="module">
 'use strict';
@@ -216,7 +223,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -628,6 +635,13 @@ function bonfire(x, z) {
   BOXES.push([x - 2.6, z - 2.6, x + 2.6, z + 2.6]);
 }
 // ======================= models =======================
+function vanModel(col) {
+  const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.2 }), Tm = MAT.tyre.m;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.6, 4.8), M); b.position.y = 1.15; g.add(b);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 0.1), MAT.glass.m); w.position.set(0, 1.55, 2.42); g.add(w);
+  for (const [wx, wz] of [[-0.92, 1.5], [0.92, 1.5], [-0.92, -1.5], [0.92, -1.5]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.28, 12), Tm); t.rotation.z = Math.PI / 2; t.position.set(wx, 0.4, wz); g.add(t); }
+  return g;
+}
 function carModel(col) {
   const g = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.3 }), G2 = MAT.glass.m, Tm = MAT.tyre.m;
   const b = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.2), M); b.position.y = 0.6; g.add(b);
@@ -669,6 +683,36 @@ function squadCarModel() {
   g.userData.lights = [bl, br];
   return g;
 }
+// the Garda Response Unit: a big navy van, same chequers
+function responseVanModel() {
+  const g = new THREE.Group(), T = gardaTex(), navy = new THREE.MeshStandardMaterial({ color: '#1e2c4e', roughness: 0.5, metalness: 0.3 }), Tm = MAT.tyre.m;
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.7, 5.0), navy); b.position.y = 1.2; g.add(b);
+  const w = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.6, 0.1), MAT.glass.m); w.position.set(0, 1.65, 2.52); g.add(w);
+  for (const sx of [-1.06, 1.06]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 0.8), T.side); st.position.set(sx, 0.95, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
+  for (const [wx, wz] of [[-0.95, 1.6], [0.95, 1.6], [-0.95, -1.6], [0.95, -1.6]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 12), Tm); t.rotation.z = Math.PI / 2; t.position.set(wx, 0.42, wz); g.add(t); }
+  const bl = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 }), br = bl.clone();
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.34), bl); l1.position.set(-0.45, 2.14, 1.6); g.add(l1);
+  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.34), br); l2.position.set(0.45, 2.14, 1.6); g.add(l2);
+  g.userData.lights = [bl, br];
+  return g;
+}
+// the Garda helicopter, with a spotlight that sits on whoever it's after
+function heliModel() {
+  const g = new THREE.Group(), body = new THREE.Group(), C = (c, e) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.2, emissive: e || '#000' });
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 3.2), C('#cdeaa8')); body.add(cab);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.3, 3.0), C('#1c3f9e')); stripe.position.y = -0.3; body.add(stripe);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.6), MAT.glass.m); win.position.set(0, 0.2, 1.5); body.add(win);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 3.4), C('#cdeaa8')); tail.position.set(0, 0.25, -3.1); body.add(tail);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 0.6), C('#1c3f9e')); fin.position.set(0, 0.7, -4.6); body.add(fin);
+  for (const sx of [-0.7, 0.7]) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.6), C('#333')); sk.position.set(sx, -0.95, 0); body.add(sk); }
+  const rotor = new THREE.Group(); rotor.position.y = 0.95;
+  for (const r of [0, Math.PI / 2]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(7, 0.05, 0.3), C('#222')); bl.rotation.y = r; rotor.add(bl); }
+  body.add(rotor); body.position.y = 17; g.add(body);
+  const beam = new THREE.Mesh(new THREE.CircleGeometry(4.5, 24), new THREE.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }));
+  beam.rotation.x = -Math.PI / 2; beam.position.y = 0.15; beam.renderOrder = 3;
+  g.userData = { rotor, body, beam, heli: true };
+  return g;
+}
 function gardaModel() {
   const g = new THREE.Group(), body = new THREE.Group();
   const hv = new THREE.MeshStandardMaterial({ color: '#d8f02a', roughness: 0.6, emissive: '#3a4a00', emissiveIntensity: 0.3 }), navy = new THREE.MeshStandardMaterial({ color: '#1c2740' }), skin = new THREE.MeshStandardMaterial({ color: '#f0c9a0' });
@@ -682,7 +726,60 @@ function gardaModel() {
   g.add(body); g.userData = { legs, arms };
   return g;
 }
+// people walking about the estate
+const PED_COLS = ['#2b2f36', '#8a1d2a', '#1f4e8c', '#3f6b2f', '#c9c9c9', '#5b3a7a', '#a8661c', '#d94f7a'];
+function pedModel(i) {
+  const g = new THREE.Group(), body = new THREE.Group(), C = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+  const top = C(PED_COLS[i % PED_COLS.length]), bot = C(PED_COLS[(i * 3 + 1) % PED_COLS.length]), skin = C(['#f0c9a0', '#d9a47a', '#8d5a3b', '#f5d6b8'][i % 4]), hair = C(['#2a1a10', '#6b4a2a', '#c9a060', '#111'][(i >> 1) % 4]);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.66, 0.34), top); torso.position.y = 1.03; body.add(torso);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), skin); head.position.y = 1.58; body.add(head);
+  const hr = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.44), hair); hr.position.y = 1.8; body.add(hr);
+  const legs = [], arms = [];
+  for (const sx of [-0.15, 0.15]) { const p = new THREE.Group(); p.position.set(sx, 0.7, 0); const l = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 0.3), bot); l.position.y = -0.35; p.add(l); body.add(p); legs.push(p); }
+  for (const sx of [-0.42, 0.42]) { const p = new THREE.Group(); p.position.set(sx, 1.33, 0); const a = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.24), top); a.position.y = -0.3; p.add(a); body.add(p); arms.push(p); }
+  // the phone they're glued to
+  const ph = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.03), new THREE.MeshStandardMaterial({ color: '#111', emissive: '#6fb8ff', emissiveIntensity: 0.5 })); ph.position.set(0.3, 1.25, 0.32); body.add(ph);
+  g.add(body); g.userData = { legs, arms, ph };
+  return g;
+}
+const PEDS = new Map();
+function setPeds(list) {
+  if (!list) return;
+  for (const s of list) {
+    let d = PEDS.get(s[0]);
+    if (!d) { d = { id: s[0], mesh: pedModel(s[0]), walk: 0 }; d.mesh.position.set(s[1], 0, s[2]); scene.add(d.mesh); PEDS.set(s[0], d); }
+    d.tx = s[1]; d.tz = s[2]; d.tyaw = s[3]; d.st = s[4];
+  }
+}
+function pedsFrame(dt) {
+  if (!SUPPLIER_MESH) { SUPPLIER_MESH = pedModel(0); SUPPLIER_MESH.userData.ph.visible = false; SUPPLIER_MESH.position.set(R.SUPPLIER[0], 0, R.SUPPLIER[1]); scene.add(SUPPLIER_MESH); }
+  SUPPLIER_MESH.rotation.y = Math.sin(clock * 0.4) * 0.8;
+  for (const d of PEDS.values()) {
+    const m = d.mesh, ox = m.position.x, oz = m.position.z;
+    if (Math.hypot(ox - d.tx, oz - d.tz) > 12) m.position.set(d.tx, 0, d.tz);
+    m.position.x = lerp(ox, d.tx, Math.min(1, dt * 8)); m.position.z = lerp(oz, d.tz, Math.min(1, dt * 8));
+    const sp = Math.hypot(m.position.x - ox, m.position.z - oz) / Math.max(dt, 1e-3);
+    m.rotation.y = angLerp(m.rotation.y, d.tyaw, Math.min(1, dt * 10));
+    d.walk += dt * Math.min(sp, 7) * 2.4; const sw = Math.sin(d.walk) * Math.min(1, sp / 2) * (d.st === 1 ? 1.1 : 0.6), U = m.userData;
+    U.legs[0].rotation.x = sw; U.legs[1].rotation.x = -sw;
+    if (d.st === 1) { U.arms[0].rotation.x = -2.6; U.arms[1].rotation.x = -2.6; } else { U.arms[0].rotation.x = -sw; U.arms[1].rotation.x = d.st === 0 ? -1.1 : sw; }
+    U.ph.visible = d.st === 0;
+  }
+}
+let TILLS_OK = '1', SUPPLIER_MESH = null;
 function scooterModel(k) {
+  if (R.isCar(k)) { // cars: you're inside, so the car is all anyone sees
+    const V = R.VEH[k], g = k === 5 ? vanModel(V.col) : carModel(V.col);
+    if (k === 6) { // RZ3: low, wide, a spoiler and four squares on the badge
+      g.scale.set(1.05, 0.88, 1.02);
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.4), MAT.black.m); sp.position.set(0, 1.25, -1.95); g.add(sp);
+      for (const sx of [-0.6, 0.6]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.1), MAT.black.m); st.position.set(sx, 1.08, -1.95); g.add(st); }
+      for (let i = 0; i < 4; i++) { const sq = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.03), MAT.steel.m); sq.position.set(-0.24 + i * 0.16, 0.72, 2.12); g.add(sq); }
+    }
+    const hl = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff6d8', emissiveIntensity: 0.6 });
+    for (const sx of [-0.62, 0.62]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.05), hl); h.position.set(sx, k === 5 ? 0.9 : 0.78, k === 5 ? 2.52 : 2.11); g.add(h); }
+    g.userData.seat = 0; g.userData.car = 1; return g;
+  }
   const g = new THREE.Group(), dark = MAT.black.m, col = new THREE.MeshStandardMaterial({ color: k === 2 ? '#e07b12' : '#d9dde2', roughness: 0.4, metalness: 0.3 }), Tm = MAT.tyre.m;
   if (k === 3) { // Suk-Kon: light electric dirt bike
     const fr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 1.2), new THREE.MeshStandardMaterial({ color: '#1d1f22', metalness: 0.4, roughness: 0.4 })); fr.position.set(0, 0.75, 0); g.add(fr);
@@ -783,7 +880,7 @@ function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.posit
 
 // ======================= players =======================
 const G = { state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
-  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0 }, doleAt: 0, wanted: false };
+  copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0 }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
   x.font = '800 50px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -856,14 +953,16 @@ function animatePlayer(a, dt) {
   const sp = Math.hypot(a.vel.x, a.vel.z), Rg = a.rig;
   a.model.position.set(0, 0, 0); a.model.rotation.set(0, 0, 0);
   if (a.veh) {
-    const seat = a.vehObj ? a.vehObj.userData.seat : 0.14;
+    const seat = a.vehObj ? a.vehObj.userData.seat : 0.14; a.model.visible = !R.isCar(a.veh);
     // lean into turns a little
-    a.rideG.rotation.z = lerp(a.rideG.rotation.z, clamp((a.turn || 0) * -0.25, -0.3, 0.3), Math.min(1, dt * 6));
+    a.rideG.rotation.z = lerp(a.rideG.rotation.z, clamp((a.turn || 0) * (R.isCar(a.veh) ? 0.04 : -0.25), -0.3, 0.3), Math.min(1, dt * 6));
+    const pt = a.isMe ? Wheelie.a : a.anim === 5 ? 0.6 : 0; a.pitch = lerp(a.pitch || 0, pt, Math.min(1, dt * (a.isMe ? 30 : 8)));
+    a.rideG.rotation.order = 'YXZ'; a.rideG.rotation.x = -a.pitch; a.rideG.position.y = (a.veh === 3 ? 0.7 : 0.48) * Math.sin(a.pitch);
     if (a.veh === 3) { a.model.position.set(0, seat - 0.55, -0.15); if (Rg.legL) { Rg.legL.rotation.x = -1.3; Rg.legR.rotation.x = -1.3; Rg.legL.rotation.z = -0.25; Rg.legR.rotation.z = 0.25; } }
     else { a.model.position.set(0, seat, -0.15); if (Rg.legL) { Rg.legL.rotation.x = 0.1; Rg.legR.rotation.x = -0.15; Rg.legL.rotation.z = 0; Rg.legR.rotation.z = 0; } }
     if (Rg.armL) { Rg.armL.rotation.x = -1.25; Rg.armR.rotation.x = -1.25; }
   } else {
-    a.rideG.rotation.z = 0;
+    a.model.visible = true; a.rideG.rotation.z = 0; a.rideG.rotation.x = 0; a.rideG.position.y = 0; a.pitch = 0;
     if (Rg.legL) { Rg.legL.rotation.z = 0; Rg.legR.rotation.z = 0; }
     if (a.anim === 3) { // grinding: arms out front, sparks
       if (Rg.armL) { Rg.armL.rotation.x = -1.4 + Math.sin(clock * 40) * 0.04; Rg.armR.rotation.x = -1.4; }
@@ -918,7 +1017,7 @@ function moveInput() {
 function updateMe(dt) {
   const me = G.me; if (!me || me.home || me.cells) { if (me) me.vel.set(0, 0, 0); return; }
   const mv = (me.stun > 0 || anyMenu() || (Chat && Chat.open)) ? { x: 0, z: 0, m: 0 } : moveInput();
-  const busy = Graft.on || Grind.on;
+  const busy = Graft.on || Grind.on || Till.on;
   if (busy) { mv.x = mv.z = mv.m = 0; }
   if (me.veh) {
     const V = R.VEH[me.veh];
@@ -927,12 +1026,12 @@ function updateMe(dt) {
       const rate = (2.2 + 2.2 / (1 + me.spd * 0.15)) * dt;
       const turn = clamp(df, -rate, rate); me.face += turn; me.turn = turn / dt / 3;
       const target = Math.abs(df) > 2.2 ? 0 : V.speed * mv.m * (Math.abs(df) > 1.2 ? 0.4 : 1);
-      me.spd += clamp(target - me.spd, -14 * dt, 7 * dt);
+      me.spd += clamp(target - me.spd, -14 * dt, 7 * Math.max(1, V.speed / 14) * dt);
     } else { me.spd = Math.max(0, me.spd - 9 * dt); me.turn = 0; }
     me.vel.set(Math.sin(me.face) * me.spd, 0, Math.cos(me.face) * me.spd);
   } else {
     const run = (IN.run || IN.keys.shift) && me.stam > 0 && mv.m > 0.2;
-    me.stam = clamp(me.stam + (run ? -24 : 15) * dt, 0, 100);
+    me.stam = clamp(me.stam + (run ? ((G.money.up & 2) && G.money.power > 0 ? -12 : -24) : 15) * dt, 0, 100);
     if (me.stam <= 0) { IN.run = false; $('run').classList.remove('sel'); }
     const top = run ? RUN : WALK;
     me.vel.x = lerp(me.vel.x, mv.x * top, Math.min(1, dt * 12)); me.vel.z = lerp(me.vel.z, mv.z * top, Math.min(1, dt * 12));
@@ -940,8 +1039,8 @@ function updateMe(dt) {
     me.spd = Math.hypot(me.vel.x, me.vel.z);
   }
   me.pos.x += me.vel.x * dt; me.pos.z += me.vel.z * dt;
-  if (collide(me.pos, me.veh ? 0.55 : RAD) && me.veh && me.spd > 7) { me.spd *= 0.45; SFX.burst(0.1, 0.2, 400); }
-  me.anim = Grind.on ? 3 : busy ? 2 : me.veh ? 4 : 0;
+  if (collide(me.pos, R.isCar(me.veh) ? 1.1 : me.veh ? 0.55 : RAD) && me.veh && me.spd > 7) { me.spd *= 0.45; SFX.burst(0.1, 0.2, 400); }
+  me.anim = Grind.on ? 3 : busy ? 2 : me.veh ? (Wheelie.a > 0.25 ? 5 : 4) : 0;
 }
 function toggleRide() {
   const me = G.me; if (!me || me.home || me.cells || G.state !== 'play') return;
@@ -957,6 +1056,7 @@ function toggleRide() {
 }
 function rideLabel() {
   const me = G.me, k = me && me.veh ? me.veh : G.money.hot || (G.money.own & (R.VEH[settings.veh] || {}).bit ? settings.veh : 1), V = R.VEH[k];
+  $('run').textContent = me && me.veh ? (R.isCar(me.veh) ? '📯' : '🤸') : '🏃'; $('run').classList.toggle('sel', !!(me && me.veh) ? false : IN.run);
   $('ride').textContent = me && me.veh ? '🚶' : V.icon; $('ride').classList.toggle('sel', !!(me && me.veh));
   $('rideD').innerHTML = (me && me.veh ? '🚶 Hop off' : V.icon + ' Hop on the ' + V.name) + ' <small>F</small>';
 }
@@ -1020,12 +1120,18 @@ function rainFrame(dt) {
 function updateGardai(dt) {
   let siren = 0;
   for (const g of G.gardai.values()) {
-    if (!g.mesh) { g.mesh = g.kind ? squadCarModel() : gardaModel(); g.mesh.position.set(g.tx, 0, g.tz); g.yaw = g.tyaw; scene.add(g.mesh); g.walk = 0; }
+    if (!g.mesh) { g.mesh = g.kind === 2 ? heliModel() : g.kind === 3 ? responseVanModel() : g.kind ? squadCarModel() : gardaModel(); if (g.kind === 2) scene.add(g.mesh.userData.beam); g.mesh.position.set(g.tx, 0, g.tz); g.yaw = g.tyaw; scene.add(g.mesh); g.walk = 0; }
     const m = g.mesh;
     if (Math.hypot(m.position.x - g.tx, m.position.z - g.tz) > 20) m.position.set(g.tx, 0, g.tz);
     m.position.x = lerp(m.position.x, g.tx + Math.sin(g.tyaw) * g.spd * 0.05, Math.min(1, dt * 9)); m.position.z = lerp(m.position.z, g.tz + Math.cos(g.tyaw) * g.spd * 0.05, Math.min(1, dt * 9));
     g.yaw = angLerp(g.yaw, g.tyaw, Math.min(1, dt * 10)); m.rotation.y = g.yaw;
-    if (g.kind) {
+    if (g.kind === 2) {
+      const U = m.userData; U.rotor.rotation.y += dt * 28; U.body.rotation.z = Math.sin(clock * 1.3) * 0.05;
+      const me = G.me, onMe = me && g.st === 1 && !me.home && Math.hypot(m.position.x - me.pos.x, m.position.z - me.pos.z) < 46;
+      const bx = onMe ? me.pos.x : m.position.x, bz = onMe ? me.pos.z : m.position.z;
+      U.beam.position.x = lerp(U.beam.position.x, bx, Math.min(1, dt * 6)); U.beam.position.z = lerp(U.beam.position.z, bz, Math.min(1, dt * 6));
+      U.beam.visible = g.st !== 2;
+    } else if (g.kind) {
       const L = m.userData.lights, on = g.st === 1, f = Math.floor(clock * 6) % 2;
       L[0].emissiveIntensity = on ? (f ? 3 : 0.1) : 0.2; L[1].emissiveIntensity = on ? (f ? 0.1 : 3) : 0.2;
     } else {
@@ -1045,7 +1151,7 @@ function setGardai(gs) {
     if (!g) { g = { id: s[0], kind: s[1], mesh: null, yaw: s[4] }; G.gardai.set(s[0], g); }
     g.tx = s[2]; g.tz = s[3]; g.tyaw = s[4]; g.st = s[5]; g.spd = s[6];
   }
-  for (const [id, g] of G.gardai) if (!seen.has(id)) { if (g.mesh) scene.remove(g.mesh); G.gardai.delete(id); }
+  for (const [id, g] of G.gardai) if (!seen.has(id)) { if (g.mesh) { scene.remove(g.mesh); if (g.mesh.userData.beam) scene.remove(g.mesh.userData.beam); } G.gardai.delete(id); }
 }
 let trainMesh;
 function trainFrame() {
@@ -1115,7 +1221,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1136,7 +1242,7 @@ const Net = {
           p.face = s[3]; p.anim = s[4]; p.veh = s[5]; p.vel.set(s[6], 0, s[7]); p.home = !!s[9]; p.cells = !!s[10];
           if (p.heat !== s[8]) { p.heat = s[8]; refreshPlate(p); }
         }
-        setGardai(m.gs);
+        setGardai(m.gs); setPeds(m.pd);
         return;
       }
       case 'heat': {
@@ -1144,7 +1250,7 @@ const Net = {
         const was = p.heat; p.heat = m.h; refreshPlate(p);
         if (p.isMe) {
           G.money.heat = m.h;
-          if (m.h > was) { SFX.whistle(); flashMsg('🚨 ' + '★'.repeat(m.h) + ' Wanted!', m.why + ' — lose them or hide in your gaff', 3); }
+          if (m.h > was) { SFX.whistle(); flashMsg('🚨 ' + '★'.repeat(m.h) + ' Wanted!', m.h === 5 ? m.why + ' — the Response Unit\'s out!' : m.h === 4 ? m.why + ' — the helicopter\'s up! You can\'t hide from it' : m.why + ' — lose them or hide in your gaff', 3); }
         } else if (m.h > was && Chat && m.h >= 2) Chat.sys('🚨 The Gardaí are after ' + p.name + ' (' + '★'.repeat(m.h) + ')');
         return;
       }
@@ -1152,7 +1258,7 @@ const Net = {
       case 'caught': {
         const p = P(m.id); if (!p) return;
         if (p.isMe) {
-          Graft.stop(); Grind.stop(); closeAll(); me.veh = 0; rideLabel(); SFX.oof();
+          Graft.stop(); Grind.stop(); Till.stop(true); closeAll(); me.veh = 0; rideLabel(); SFX.oof();
           $('cellsT').textContent = (m.cash || m.kg) ? 'You lost ' + eur(m.cash) + (m.kg ? ' and ' + m.kg + ' kg of copper' : '') + '. The sergeant says hello.' : 'The sergeant says hello.';
           $('cells').classList.add('open'); G.cellsEnd = performance.now() + R.CELLS_MS;
         } else if (Chat) Chat.sys('🚔 ' + p.name + ' got lifted by the Gardaí');
@@ -1171,6 +1277,17 @@ const Net = {
       case 'bikes': setBikes(m.b); if (m.by && m.by === me.id) { Grind.stop(true); me.veh = m.k; rideLabel(); SFX.snap(); flashMsg('🔓 You nicked a ' + R.VEH[m.k].name + '!', 'Sell it out the back of Kujo & Bits 🛴 — or keep it', 3); } else if (m.by && Chat) { const o = G.players.get(m.by); if (o) Chat.sys('🔓 ' + o.name + ' nicked a ' + R.VEH[m.k].name); } return;
       case 'fenced': SFX.cash(); flashMsg('💶 +' + eur(m.got), 'The lad out the back took the ' + R.VEH[m.k].name + '. No questions asked.', 3); setTimeout(() => { Shop.render(); rideLabel(); }, 0); return;
       case 'kept': SFX.ok(); flashMsg(R.VEH[m.k].icon + ' The ' + R.VEH[m.k].name + ' is yours now', 'Fresh plates, new paint job', 3); settings.veh = m.k; saveSettings(); setTimeout(() => { Shop.render(); rideLabel(); }, 0); return;
+      case 'snatched': { const P2 = R.PHONES[m.k]; SFX.cash(); flashMsg('📱 Got a ' + P2[0] + '!', 'Worth about ' + eur(P2[1]) + ' to yer man in the chipper. Leg it!', 2.5); return; }
+      case 'flogged': SFX.cash(); flashMsg('📱 Flogged ' + m.n + ' phone' + (m.n > 1 ? 's' : '') + ' for ' + eur(m.got), 'Yer man says no refunds', 2.5); return;
+      case 'robbed': SFX.cash(); Till.stop(true); flashMsg('💰 You emptied the till: ' + eur(m.got), 'Now get out of there!', 2.5); return;
+      case 'tills': TILLS_OK = m.s; return;
+      case 'race': Book.race(m); return;
+      case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Bleedin\' typical.', '', 1.6); return;
+      case 'upgd': SFX.cash(); flashMsg(R.UPG[m.k][1] + ' sorted', R.UPG[m.k][3], 2.5); return;
+      case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' packages', 'Stand on a corner (📦 on the map) and buyers come to you', 3); return;
+      case 'buyer': Deal.set(m); return;
+      case 'dealt': Deal.set({ gone: 1 }); if (m.u) { SFX.whistle(); flashMsg('🚨 Undercover Garda!', 'Should have trusted your gut', 2.5); } else { SFX.cash(); flashMsg('🤝 +' + eur(m.got), '', 1.4); } return;
+      case 'changed': flashMsg('👕 Fresh tracksuit on', m.h ? 'They\'re still looking, but not for you in that' : 'The description doesn\'t match any more — you\'re grand', 2.5); if (Gaff.isOpen) Gaff.render(); return;
       case 'boughtg': SFX.cash(); flashMsg('⚙️ Bought a ' + R.GRINDERS[m.k].name, 'Look for 🔒 bikes outside the shops and in gardens', 2.5); setTimeout(() => Shop.render(), 0); return;
       case 'copper': setCopper(m.s); if (m.by && m.by === me.id) { SFX.snap(); flashMsg('🔩 +' + m.kg + ' kg of copper', 'Sell it at the scrapyard ⚖️', 2); } return;
       case 'paid': Queue.close(); SFX.cash(); flashMsg('💶 +' + eur(m.amt) + ' dole', 'See you next week. Don\'t spend it all at once.', 3); return;
@@ -1207,14 +1324,15 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0 };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0 };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, stats: m.stats });
+  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, stats: m.stats });
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
   if (!m.hot && G.me && G.me.veh && !(m.own & R.VEH[G.me.veh].bit)) { G.me.veh = 0; rideLabel(); }
   if (Gaff.isOpen) Gaff.render();
   if (Shop.isOpen) Shop.render();
+  if (Book.isOpen) Book.render();
 }
 function addRemote(info) {
   if (G.players.has(info.id)) return;
@@ -1264,6 +1382,32 @@ function findAct() {
     if (G.money.kg <= 0) return { k: 'none', t: '⚖️ Scrap price today: €' + R.priceOn(dayNow()) + '/kg', dis: 1 };
     return { k: 'sell', t: '⚖️ Sell ' + G.money.kg + ' kg for ' + eur(G.money.kg * R.priceOn(dayNow())), key: 'E' };
   }
+  if (near(me.pos, R.BOOKIES[0], R.BOOKIES[1], 4.5)) return { k: 'book', t: '🏇 Lucky Bets — the horses & scratch cards', key: 'E' };
+  if (near(me.pos, R.SUPPLIER[0], R.SUPPLIER[1], 3.5)) {
+    if (R.rankOf(G.money.rep | 0) < R.DEAL_RANK) return { k: 'none', t: '🧥 Yer man doesn\'t know you — be a ' + R.RANKS[R.DEAL_RANK][1] + ' first', dis: 1 };
+    if (G.money.pk >= R.MAX_PK) return { k: 'none', t: '📦 You can\'t carry any more packages', dis: 1 };
+    const n = Math.min(5, R.MAX_PK - G.money.pk); return { k: 'buyp', n, t: '📦 Buy ' + n + ' packages off yer man (' + eur(n * R.PK_COST) + ')', key: 'E' };
+  }
+  if (Deal.buyer && G.money.pk && near(me.pos, R.CORNERS[Deal.buyer.i][0], R.CORNERS[Deal.buyer.i][1], 4)) return { k: 'deal', t: '🤝 Sell them a package', key: 'E', cr: Deal.buyer.hint ? ['Looks a bit too clean-cut…', 3] : ['Sound enough', 0] };
+  if (G.money.pk && !me.veh) for (const c of R.CORNERS) if (near(me.pos, c[0], c[1], 3.5)) return { k: 'none', t: '🧍 On the corner — buyers come to you', dis: 1 };
+  if (near(me.pos, R.FENCE_SPOT[0], R.FENCE_SPOT[1], 4.5) && (G.money.phones || []).length) {
+    const ph = G.money.phones; return { k: 'flog', t: '📱 Flog ' + ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' to yer man for ' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)), key: 'E' };
+  }
+  for (let i = 0; i < R.TILLS.length; i++) {
+    const T = R.TILLS[i]; if (!near(me.pos, T[0], T[1], 3.5)) continue;
+    if (me.veh) return { k: 'none', t: '💰 ' + T[2] + ' — hop off to rob the till', dis: 1 };
+    if (R.rankOf(G.money.rep | 0) < R.TILL_RANK) return { k: 'none', t: '💰 ' + T[2] + ' — you need to be a ' + R.RANKS[R.TILL_RANK][1] + ' to rob it', dis: 1 };
+    if (TILLS_OK[i] !== '1') return { k: 'none', t: '💰 ' + T[2] + ' — still jumpy after the last robbery', dis: 1 };
+    return { k: 'till', i, t: '💰 Rob the till at ' + T[2] + ' (hold)', key: 'hold E', cr: ['Alarm goes off straight away', 3] };
+  }
+  if (!(me.veh === 3)) {
+    let pb = null, pd = 2.4;
+    for (const d of PEDS.values()) { if (d.st !== 0) continue; const dd = Math.hypot(me.pos.x - d.mesh.position.x, me.pos.z - d.mesh.position.z); if (dd < pd) { pd = dd; pb = d; } }
+    if (pb) {
+      if ((G.money.phones || []).length >= R.MAX_PHONES) return { k: 'none', t: '📱 Pockets full — flog them in the chipper', dis: 1 };
+      return { k: 'snatch', i: pb.id, t: '📱 Snatch their phone', key: 'E', cr: R.crowdLabel(R.crowdAt(me.pos.x, me.pos.z)) };
+    }
+  }
   let bb = -1, bbd = 3.2;
   R.BIKE_SPOTS.forEach((b, i) => { if (!BIKES[i] || !BIKES[i][0]) return; const d = Math.hypot(me.pos.x - b[0], me.pos.z - b[1]); if (d < bbd) { bbd = d; bb = i; } });
   if (bb >= 0) {
@@ -1289,16 +1433,17 @@ function findAct() {
 }
 let curAct = null, actKey = '';
 function actFrame(dt) {
-  const a = (Graft.on || Grind.on) ? curAct : findAct(), el = $('act');
+  const a = (Graft.on || Grind.on || Till.on) ? curAct : findAct(), el = $('act');
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt);
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt);
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
   if (a.k === 'graft') { if (down) Graft.start(a.i); else Graft.stop(); return; }
   if (a.k === 'grind') { if (down) Grind.start(a.i, a.ms); else Grind.stop(); return; }
+  if (a.k === 'till') { if (down) Till.start(a.i); else Till.stop(); return; }
   if (!down) return;
   SFX.init();
   if (a.k === 'home') { Net.send({ t: 'home', on: 1 }); G.me.veh = 0; rideLabel(); }
@@ -1306,7 +1451,68 @@ function doAct(down) {
   else if (a.k === 'iv') Interview.open();
   else if (a.k === 'shop') Shop.open();
   else if (a.k === 'sell') Net.send({ t: 'sell' });
+  else if (a.k === 'flog') Net.send({ t: 'flog' });
+  else if (a.k === 'book') Book.open();
+  else if (a.k === 'buyp') Net.send({ t: 'buyp', n: a.n });
+  else if (a.k === 'deal') Net.send({ t: 'deal' });
+  else if (a.k === 'snatch') { Net.send({ t: 'snatch', i: a.i }); SFX.pop(); }
 }
+// ----- robbing a till: hold it, the alarm goes off straight away -----
+const Till = {
+  on: false, i: -1, t: 0, clk: 0,
+  start(i) { if (this.on || Graft.on || Grind.on) return; this.on = true; this.i = i; this.t = 0; Net.send({ t: 'rs', i }); const T = R.TILLS[i]; G.me.face = Math.atan2(T[0] - G.me.pos.x, T[1] - G.me.pos.z); },
+  stop(done) { if (!this.on) return; this.on = false; if (!done) Net.send({ t: 'rx' }); const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = '0'; },
+  frame(dt) {
+    if (!this.on) return;
+    if (TILLS_OK[this.i] !== '1') return this.stop();
+    this.t += dt * 1000; this.clk -= dt;
+    if (this.clk <= 0) { this.clk = 0.5; SFX.tone && SFX.tone('square', 1400, 1400, 0.12, 0.06); }
+    const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / R.TILL_MS * 100) + '%';
+    if (this.t >= R.TILL_MS) { Net.send({ t: 'rob', i: this.i }); this.on = false; }
+  }
+};
+// ======================= wheelies =======================
+// Hold the trick button while riding to pull it up. Keep the needle in the green: too far and you loop it.
+const Wheelie = {
+  a: 0, av: 0, t: 0, sc: 0, sq: false, mult: 1, lastEnd: 0, on: false,
+  frame(dt) {
+    const me = G.me, el = $('whm');
+    const hold = !!(IN.wh || IN.keys[' '] || IN.keys.shift) && me && me.veh && !me.stun && !anyMenu();
+    if (!me || !me.veh || R.isCar(me.veh) || me.home || me.cells) { this.a = this.av = 0; if (this.on) this.end(); el.classList.remove('on'); return; }
+    const can = me.spd > 3.5;
+    if (!this.on && hold && can) { this.on = true; this.t = 0; this.sc = 0; this.sq = false; if (performance.now() - this.lastEnd > 2600) this.mult = 1; }
+    if (this.on) {
+      // pulling up lifts the front; past the balance point it keeps going over
+      const acc = (hold && can ? 5.2 : -4.2) + (this.a - 0.95) * 3.2;
+      this.av = clamp((this.av + acc * dt) * 0.96, -3, 3); this.a += this.av * dt;
+      if (this.a <= 0) { this.a = 0; this.av = 0; this.end(); }
+      else if (this.a > 1.3) return this.loop();
+      else {
+        this.t += dt;
+        const sweet = this.a > 0.55 && this.a < 1.05;
+        this.sc += dt * (8 + me.spd * 1.5) * (sweet ? 2 : 0.6) * (me.veh === 3 ? 1 : 1.25);
+        if (!this.sq && this.a > 0.3) for (const g of G.gardai.values()) if ((g.kind === 1 || g.kind === 3) && g.mesh && Math.hypot(g.mesh.position.x - me.pos.x, g.mesh.position.z - me.pos.z) < 11) { this.sq = true; SFX.cash(); flashMsg('🚔 Wheelie past a squad car!', 'Double points — but they saw that', 1.6); break; }
+        $('whS').textContent = Math.round(this.sc * this.mult * (this.sq ? 2 : 1)) + (this.mult > 1 ? ' ×' + this.mult.toFixed(1) : '');
+        $('whT').textContent = 'WHEELIE ' + this.t.toFixed(1) + 's';
+        $('whN').style.left = clamp(this.a / 1.3 * 100, 0, 100) + '%'; el.classList.toggle('hot', this.a > 1.1);
+      }
+    }
+    el.classList.toggle('on', this.on);
+  },
+  end() {
+    this.on = false; $('whm').classList.remove('on');
+    if (this.t < 0.6) return;
+    const score = Math.round(this.sc * this.mult * (this.sq ? 2 : 1));
+    Net.send({ t: 'trick', s: score, d: Math.round(this.t * 10) / 10, sq: this.sq ? 1 : 0 });
+    flashMsg('🤸 ' + this.t.toFixed(1) + 's wheelie · ' + score, this.mult > 1 ? 'Combo ×' + this.mult.toFixed(1) + ' — go again quick to keep it going' : 'Go again quick for a combo', 2);
+    this.mult = Math.min(4, this.mult + 0.5); this.lastEnd = performance.now();
+  },
+  loop() {
+    const me = G.me; this.on = false; this.a = 0; this.av = 0; this.mult = 1; $('whm').classList.remove('on');
+    me.veh = 0; me.spd = 0; me.vel.set(0, 0, 0); me.stun = 1.6; rideLabel(); SFX.oof ? SFX.oof() : SFX.snap();
+    flashMsg('💥 Looped it!', 'Ease off before the needle hits the red', 2);
+  }
+};
 const Graft = {
   on: false, i: -1, t: 0, ms: 1, clk: 0,
   start(i) { if (this.on || Grind.on) return; const K = R.COPPER_KINDS[R.COPPER[i][2]]; this.on = true; this.i = i; this.t = 0; this.ms = K.ms; Net.send({ t: 'gs', i }); G.me.face = Math.atan2(R.COPPER[i][0] - G.me.pos.x, R.COPPER[i][1] - G.me.pos.z); },
@@ -1433,17 +1639,72 @@ const Gaff = {
   close() { this.isOpen = false; $('gaff').classList.remove('open'); },
   render() {
     const M = G.money, h = R.HOUSES[G.house];
-    const hide = M.heat ? '<p style="color:#ffcf3a">🚨 You\'re lying low. ' + 'The Gardaí lose interest if they didn\'t see you come in — otherwise wait it out.</p>' : '<p>Safe and sound. Nobody can rob you in here.</p>';
+    const hide = M.heat ? '<p style="color:#ffcf3a">🚨 You\'re lying low. ' + 'The Gardaí lose interest if they didn\'t see you come in — otherwise wait it out, or change your tracksuit so the description doesn\'t match.</p><button class="mb gold" id="gTrack">👕 Change your tracksuit (−2 ★)</button>' : '<p>Safe and sound. Nobody can rob you in here.</p>';
     $('gaffC').innerHTML = '<h1>🏠 YOUR <span>GAFF</span></h1><p>No. ' + (G.house + 1) + ', ' + (h ? h.area : '') + '. Council house, damp in the back bedroom, massive telly.</p>' + hide +
       '<div class="bal"><span>💶 Pocket <b>' + eur(M.cash) + '</b></span><span class="st">🏠 Stash <b>' + eur(M.stash) + '</b></span></div>' +
       '<p>Cash in your pocket is lost if the Gardaí lift you. The stash is safe — but a big one makes the dole inspector suspicious.</p>' +
       '<div class="two"><button class="mb gold" data-n="1e9">Stash it all</button><button class="mb" data-n="-100">Take €100</button><button class="mb" data-n="-500">Take €500</button><button class="mb" data-n="-1e9">Take it all</button></div>' +
+      '<div class="shsec">The meter</div><p>' + (M.power > 0 ? '⚡ ' + M.power + ' day' + (M.power > 1 ? 's' : '') + ' of electricity left.' : '⚡ The power\'s gone. No telly, no gym, no shed light.') + '</p><button class="mb" id="gTop"' + (M.power >= R.MAX_POWER ? ' disabled' : '') + '>Top up — ' + eur(R.TOPUP) + ' for ' + R.TOPUP_DAYS + ' days</button>' +
+      ((M.up & 1) ? '<div class="shsec">🛖 The shed</div><p>' + (M.shed || 0) + ' / ' + R.SHED_KG + ' kg of copper in it, ' + M.kg + ' kg on you.</p><div class="two"><button class="mb" id="gIn">Put it all in</button><button class="mb" id="gOut">Take what I can carry</button></div>' : '') +
+      '<div class="shsec">Do the place up</div>' + R.UPG.map((u, k) => '<div class="up"><div><b>' + u[1] + '</b><p>' + esc(u[3]) + '</p></div>' + ((M.up & (1 << k)) ? '<span>✔</span>' : '<button class="mb gold" data-u="' + k + '"' + (M.cash < u[2] ? ' disabled' : '') + '>' + eur(u[2]) + '</button>') + '</div>').join('') +
       '<button class="mb pri" id="gLeave">Head out</button>';
     $('gaffC').querySelectorAll('[data-n]').forEach((b) => b.addEventListener('click', () => { SFX.pop(); Net.send({ t: 'stash', n: +b.dataset.n }); }));
     $('gLeave').addEventListener('click', () => Net.send({ t: 'home', on: 0 }));
+    $('gTop').addEventListener('click', () => { SFX.pop(); Net.send({ t: 'topup' }); });
+    if ($('gIn')) { $('gIn').addEventListener('click', () => Net.send({ t: 'shed', n: 1 })); $('gOut').addEventListener('click', () => Net.send({ t: 'shed', n: -1 })); }
+    $('gaffC').querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => { SFX.pop(); Net.send({ t: 'upg', k: +b.dataset.u }); }));
+    if ($('gTrack')) $('gTrack').addEventListener('click', () => { SFX.pop(); Net.send({ t: 'tracksuit' }); });
   }
 };
 // ----- the bike shop -----
+// ----- Lucky Bets: the horses and scratch cards -----
+const Book = {
+  isOpen: false, h: 0, amt: 10, racing: false,
+  open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
+  close() { this.isOpen = false; $('book').classList.remove('open'); },
+  render() {
+    if (this.racing) return;
+    const M = G.money;
+    $('bookC').innerHTML = '<h1>🏇 LUCKY <span>BETS</span></h1><p>Pick a horse, pick a stake. The price is what you get back if it wins. ' + eur(M.cash) + ' in your pocket.</p>' +
+      R.RUNNERS.map((r, i) => '<div class="runner' + (i === this.h ? ' sel' : '') + '" data-h="' + i + '"><span>' + (i + 1) + '. ' + esc(r[0]) + '</span><b>' + r[1] + '/1</b></div>').join('') +
+      '<div class="two stk" style="grid-template-columns:repeat(4,1fr);margin-top:10px">' + R.STAKES.map((a) => '<button class="mb' + (a === this.amt ? ' sel' : '') + '" data-a="' + a + '">' + eur(a) + '</button>').join('') + '</div>' +
+      '<button class="mb gold" id="bGo"' + (M.cash < this.amt ? ' disabled' : '') + '>Put ' + eur(this.amt) + ' on ' + esc(R.RUNNERS[this.h][0]) + '</button>' +
+      '<button class="mb" id="bScr"' + (M.cash < R.SCRATCH ? ' disabled' : '') + '>🎟️ Scratch card — ' + eur(R.SCRATCH) + '</button><button class="mb" id="bX">Back</button>';
+    const C = $('bookC');
+    C.querySelectorAll('[data-h]').forEach((b) => b.addEventListener('click', () => { this.h = +b.dataset.h; SFX.pop(); this.render(); }));
+    C.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => { this.amt = +b.dataset.a; SFX.pop(); this.render(); }));
+    $('bGo').addEventListener('click', () => { SFX.pop(); Net.send({ t: 'bet', h: this.h, amt: this.amt }); });
+    $('bScr').addEventListener('click', () => Net.send({ t: 'scratch' }));
+    $('bX').addEventListener('click', () => this.close());
+  },
+  race(m) {
+    if (!this.isOpen) this.open();
+    this.racing = true;
+    const T = R.RUNNERS.map((r, i) => i === m.win ? 3.2 : 3.5 + Math.random() * 1.2);
+    $('bookC').innerHTML = '<h1>🏇 THEY\'RE <span>OFF</span></h1><p>' + eur(m.amt) + ' on ' + esc(R.RUNNERS[m.h][0]) + '</p>' +
+      R.RUNNERS.map((r, i) => '<div class="lane" id="ln' + i + '">' + (i + 1) + '. ' + esc(r[0]) + '<i id="hs' + i + '">🏇</i></div>').join('') + '<p id="bRes" style="min-height:24px;font-weight:900"></p>';
+    requestAnimationFrame(() => requestAnimationFrame(() => R.RUNNERS.forEach((r, i) => { const e = $('hs' + i); e.style.transitionDuration = T[i] + 's'; e.style.left = 'calc(100% - 30px)'; })));
+    SFX.tone('square', 660, 660, 0.15, 0.08);
+    setTimeout(() => {
+      $('ln' + m.win).classList.add('w');
+      $('bRes').innerHTML = m.got ? '🎉 ' + esc(R.RUNNERS[m.win][0]) + ' wins! You get ' + eur(m.got) : '😩 ' + esc(R.RUNNERS[m.win][0]) + ' wins. Your horse is still running.';
+      if (m.got) SFX.cash(); else SFX.nope();
+      setTimeout(() => { this.racing = false; if (this.isOpen) this.render(); }, 2200);
+    }, 3400);
+  }
+};
+// ----- dealing on corners: buyers walk up while you're standing there with packages -----
+const Deal = {
+  buyer: null, mesh: null,
+  set(m) {
+    if (m.gone) { this.buyer = null; if (this.mesh) this.mesh.visible = false; return; }
+    this.buyer = { i: m.i, hint: m.hint };
+    if (!this.mesh) { this.mesh = pedModel(5); this.mesh.userData.ph.visible = false; scene.add(this.mesh); }
+    const c = R.CORNERS[m.i], me = G.me; this.mesh.visible = true;
+    this.mesh.position.set(c[0] + 1.6, 0, c[1] + 1.2); this.mesh.rotation.y = Math.atan2(me.pos.x - this.mesh.position.x, me.pos.z - this.mesh.position.z);
+    SFX.pop(); flashMsg('🧍 Someone\'s looking for a package', m.hint ? 'Hmm… they look a bit too clean-cut' : 'Press the button to sort them out', 2);
+  }
+};
 const Shop = {
   isOpen: false,
   open() { this.isOpen = true; this.render(); $('shop').classList.add('open'); },
@@ -1459,6 +1720,7 @@ const Shop = {
     const gcard = (k) => { const Gd = R.GRINDERS[k], n = (M.gr || [])[k] || 0; return '<div class="item"><div class="ic">⚙️</div><h3>' + Gd.name + ' <small>Lv' + k + '</small></h3><p>' + esc(Gd.desc) + '<br><b>Cuts locks up to Lv' + Math.min(4, k + 1) + '</b>' + (n ? '<br>You have ' + n : '') + '</p><button class="mb gold" data-buyg="' + k + '"' + (M.cash < Gd.price || n >= R.MAX_GRINDERS ? ' disabled' : '') + '>Buy ' + eur(Gd.price) + '</button></div>'; };
     $('shopC').innerHTML = '<h1>🛴 KUJO <span>&amp; BITS</span></h1><p>"No questions asked, cash only, bud." You pay with what\'s in your pocket.</p><div class="bal"><span>💶 Pocket <b>' + eur(M.cash) + '</b></span></div>' + hot +
       '<div class="shsec">Rides</div><div class="items">' + card(1) + card(2) + card(3) + '</div>' +
+      '<div class="shsec">Motors — off yer man\'s lot round the back</div><div class="items">' + card(4) + card(5) + card(6) + '</div>' +
       '<div class="shsec">Angle grinders</div><p>Every grinder has 100% charge. Tougher locks burn through more — a Lv' + 2 + ' D-lock eats more than one cheap grinder. Grinding is loud: busy spots and slow cuts bring the Gardaí.</p><div class="items">' + gcard(1) + gcard(2) + gcard(3) + '</div><button class="mb" id="shX">Back</button>';
     $('shopC').querySelectorAll('[data-buyg]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'buyg', k: +b.dataset.buyg })));
     if (M.hot) { $('shFence').addEventListener('click', () => Net.send({ t: 'fence' })); $('shKeep').addEventListener('click', () => Net.send({ t: 'keep' })); }
@@ -1467,8 +1729,8 @@ const Shop = {
     $('shX').addEventListener('click', () => this.close());
   }
 };
-function anyMenu() { return ['menu', 'queue', 'iv', 'gaff', 'shop', 'title'].some((k) => $(k).classList.contains('open')) || $('cells').classList.contains('open'); }
-function closeAll() { Queue.close(); Interview.close(); Shop.close(); $('menu').classList.remove('open'); }
+function anyMenu() { return ['menu', 'queue', 'iv', 'gaff', 'shop', 'book', 'title'].some((k) => $(k).classList.contains('open')) || $('cells').classList.contains('open'); }
+function closeAll() { Queue.close(); Interview.close(); Shop.close(); Book.close(); $('menu').classList.remove('open'); }
 
 // ======================= HUD =======================
 function dayNow() { return Math.floor((G.clkBase + (performance.now() - G.clkAt)) / R.DAY_MS); }
@@ -1476,6 +1738,7 @@ let msgT = 0, hudT = 0;
 function flashMsg(a, b, t = 2) { $('msg').innerHTML = esc(a) + (b ? '<small>' + esc(b) + '</small>' : ''); $('msg').classList.add('on'); msgT = t; }
 function tip() {
   const M = G.money, me = G.me, l = doleLeft();
+  if (M.heat >= 4 && [...G.gardai.values()].some((g) => g.kind === 2 && g.st === 1)) return ['🚁 The helicopter can see you anywhere — keep moving until it runs out of fuel, or change your tracksuit at home', 0];
   if (M.heat) return ['🚨 Lose the Gardaí — break line of sight or hide in your gaff', 0];
   if (M.cut) return ['⛔ Dole suspended — talk to the inspector at An Pósta', 0];
   if (M.hot) return ['🔥 You\'re on a hot ' + R.VEH[M.hot].name + ' — sell it out the back of Kujo & Bits 🛴', 1];
@@ -1503,9 +1766,11 @@ function hudFrame(dt) {
   const gl = R.bestGrinder(M.gr || [0, 0, 0, 0]);
   { const rp = M.rep | 0, rk = R.rankOf(rp), nx = R.RANKS[rk + 1]; $('mRank').textContent = R.RANKS[rk][1]; $('rkF').style.width = (nx ? Math.min(100, (rp - R.RANKS[rk][0]) / (nx[0] - R.RANKS[rk][0]) * 100) : 100) + '%'; }
   $('mGr').innerHTML = gl ? 'Lv' + gl + ' ×' + M.gr[gl] + ' <small>' + Math.round(M.gc[gl]) + '%</small>' : '<small>no grinder</small>';
+  $('mPk').style.display = M.pk ? '' : 'none'; if (M.pk) $('mPkT').textContent = M.pk + ' package' + (M.pk > 1 ? 's' : '');
+  { const ph = M.phones || []; $('mPh').style.display = ph.length ? '' : 'none'; if (ph.length) $('mPhT').innerHTML = ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' <small>' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)) + '</small>'; }
   $('mHot').style.display = M.hot ? '' : 'none'; if (M.hot) $('mHotT').textContent = 'Hot ' + R.VEH[M.hot].name;
   $('susN').textContent = M.cut ? 'CUT OFF' : Math.round(M.susp); $('susB').style.width = Math.min(100, M.susp) + '%'; $('sus').classList.toggle('hi', M.susp >= 70);
-  const st = $('stars').children; for (let i = 0; i < 3; i++) st[i].classList.toggle('on', i < heat); $('stars').classList.toggle('flash', heat > 0);
+  const st = $('stars').children; for (let i = 0; i < 5; i++) st[i].classList.toggle('on', i < heat); $('stars').classList.toggle('flash', heat > 0);
 }
 // ----- minimap (north up) -----
 let miniStatic = null;
@@ -1535,6 +1800,7 @@ function miniFrame() {
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.COPPER.forEach((c, i) => { if (G.copper[i] === '1') dot(c[0], c[1], '#ff9f5a', 2.4); });
   R.BIKE_SPOTS.forEach((b, i) => { if (BIKES[i] && BIKES[i][0]) dot(b[0], b[1], '#bfe1ff', 2.2); });
+  dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
   const h = R.HOUSES[G.house]; if (h) dot(h.door[0], h.door[1], '', 0, '🏠');
   for (const p of G.players.values()) if (!p.isMe && !p.home) dot(p.pos.x, p.pos.z, '#ffffff', 2.4);
@@ -1636,12 +1902,18 @@ function setupChat() {
 
 // ======================= menus =======================
 const HELP = (TOUCH
-  ? '<b>Move:</b> drag on the left · <b>Turn the camera:</b> drag on the right · <b>Zoom:</b> pinch<br><b>🛴</b> hop on/off your ride · <b>🏃</b> sprint · the button at the bottom does whatever\'s nearby (hold it to graft)'
-  : '<b>Move:</b> WASD · <b>Sprint:</b> Shift · <b>Hop on/off:</b> F · <b>Do stuff:</b> E (hold to graft) · <b>Camera:</b> drag + wheel · <b>Chat:</b> Enter · <b>Menu:</b> M') +
+  ? '<b>Move:</b> drag on the left · <b>Turn the camera:</b> drag on the right · <b>Zoom:</b> pinch<br><b>🛴</b> hop on/off your ride · <b>🏃</b> sprint (on a ride it becomes <b>🤸</b>: hold it to pull a wheelie) · the button at the bottom does whatever\'s nearby (hold it to graft)'
+  : '<b>Move:</b> WASD · <b>Sprint:</b> Shift · <b>Wheelie:</b> hold Space on a ride · <b>Hop on/off:</b> F · <b>Do stuff:</b> E (hold to graft) · <b>Camera:</b> drag + wheel · <b>Chat:</b> Enter · <b>Menu:</b> M') +
   '<br><br><b>📮 Dole:</b> once a week (about 10 minutes) at An Pósta. Turning up flashing cash, on a Suk-Kon, or with a huge stash raises <b>Suspicion</b>. Hit 100 and you\'re cut off until you sweet-talk the inspector.' +
   '<br><b>🔩 Copper:</b> building sites, boarded-up houses, phone boxes and the rail line (watch for trains). Sell it at the scrapyard — the price changes every day.' +
-  '<br><b>🚨 Gardaí:</b> get seen grafting and they come after you. Break line of sight, outrun them, or hide in your gaff. Get lifted and you lose everything in your pocket.' +
+  '<br><b>🚨 Gardaí:</b> get seen grafting and they come after you. Break line of sight, outrun them, or hide in your gaff. Keep at it while wanted and it climbs to 5 stars: the helicopter at 4 (it sees you everywhere until it runs out of fuel), the Response Unit van at 5. Changing your tracksuit at home knocks off 2 stars. Get lifted and you lose everything in your pocket.' +
   '<br><b>⚙️ Angle grinders:</b> buy them at Kujo & Bits and cut the locks on 🔒 bikes outside the shops and in gardens. Locks go from Lv1 to Lv4: cheap grinders can\'t cut the toughest ones, and a tough lock can use up more than one grinder. Grinding is loud — the busier the spot and the longer you take, the likelier someone rings the Gardaí. Sell the bike out the back of Kujo & Bits, or keep it.' +
+  '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to yer man round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
+  '<br><b>🚗 Motors:</b> a hatchback or a van carries loads of copper; the Audex RZ3 is the fastest thing on the estate, but only Legends can buy one and the dole inspector goes mental if you pull up in it. You can\'t be knocked off in a car, but they can still box you in.' +
+  '<br><b>📦 Packages:</b> once you\'re a Young Fella, yer man in the hoodie on the green (🧥) sells you packages. Stand on a corner (📦 on the map) and buyers walk up. Some are undercover Gardaí — if they look too clean-cut, leave it.' +
+  '<br><b>🏇 Lucky Bets:</b> bet on the horses or buy scratch cards. The bookies always wins in the end.' +
+  '<br><b>🏠 Doing up the gaff:</b> a shed for copper, a home gym, a garage, a massive telly, an extension. Keep the meter topped up or the power goes.' +
+  '<br><b>🤸 Wheelies:</b> get some speed up and hold the trick button. Keep the needle in the green for double points — let it hit the red and you loop it. Chain them for a combo, and pull one past a squad car for a big bonus (and a chase).' +
   '<br><b>🏷️ Rep:</b> everyone starts as a <b>Scumbag</b>. Signing on, weighing in copper, nicking bikes, getting away from the Gardaí and fooling the inspector build your name: Young Fella, Known, Head, Legend, Kingpin. Getting lifted knocks it back. The Suk-Kon dealer only sells to people who are Known.' +
   '<br><b>🏠 Your gaff:</b> stash cash there so it\'s safe.';
 function toggleMenu(open) {
@@ -1649,7 +1921,7 @@ function toggleMenu(open) {
   if (open) {
     const st = SAVE.stats || {};
     $('mInfo').innerHTML = Net.online ? 'Online on estate ' + Net.world + ' with ' + G.players.size + ' players.' : 'Offline — playing on your own estate.';
-    $('mStats').innerHTML = '<span>📮 Dole days ' + (st.dole | 0) + '</span><span>🔩 Copper sold ' + (st.kg | 0) + ' kg</span><span>😮‍💨 Got away ' + (st.esc | 0) + '</span><span>🚔 Lifted ' + (st.caught | 0) + '</span><span>🔓 Bikes nicked ' + (st.bikes | 0) + '</span><span>🏷️ ' + R.RANKS[R.rankOf(SAVE.rep | 0)][1] + ' · ' + (SAVE.rep | 0) + ' rep</span>';
+    $('mStats').innerHTML = '<span>📮 Dole days ' + (st.dole | 0) + '</span><span>🔩 Copper sold ' + (st.kg | 0) + ' kg</span><span>😮‍💨 Got away ' + (st.esc | 0) + '</span><span>🚔 Lifted ' + (st.caught | 0) + '</span><span>🔓 Bikes nicked ' + (st.bikes | 0) + '</span><span>📱 Phones snatched ' + (st.phones | 0) + '</span><span>💰 Tills robbed ' + (st.robs | 0) + '</span><span>📦 Packages shifted ' + (st.deals | 0) + '</span><span>🏇 Bookies ' + ((st.won | 0) >= 0 ? 'up ' : 'down ') + eur(Math.abs(st.won | 0)) + '</span><span>🤸 Longest wheelie ' + (+st.wh || 0).toFixed(1) + 's</span><span>🏷️ ' + R.RANKS[R.rankOf(SAVE.rep | 0)][1] + ' · ' + (SAVE.rep | 0) + ' rep</span>';
     $('mHelp').innerHTML = HELP;
   }
   m.classList.toggle('open', open);
@@ -1672,7 +1944,7 @@ function bindInput() {
     if (k === 'i' || k === 'o') IN.zoom += k === 'i' ? -300 : 300;
   });
   addEventListener('keyup', (e) => { const k = keyName(e); IN.keys[k] = false; if (k === 'e') doAct(false); });
-  addEventListener('blur', () => { IN.keys = {}; IN.jx = IN.jy = 0; Graft.stop(); Grind.stop(); });
+  addEventListener('blur', () => { IN.keys = {}; IN.jx = IN.jy = 0; Graft.stop(); Grind.stop(); Till.stop(); });
   const cv = $('c');
   let drag = null;
   cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; SFX.init(); drag = { x: e.clientX }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
@@ -1729,7 +2001,7 @@ function bindInput() {
     b.addEventListener('mouseleave', () => { if (!TOUCH && off) off(); });
   };
   hold('ride', () => toggleRide());
-  hold('run', () => { IN.run = !IN.run; $('run').classList.toggle('sel', IN.run); });
+  hold('run', () => { if (G.me && G.me.veh) { if (!R.isCar(G.me.veh)) IN.wh = true; else { SFX.tone('square', 392, 392, 0.35, 0.1); SFX.tone('square', 466, 466, 0.35, 0.08); } return; } IN.run = !IN.run; $('run').classList.toggle('sel', IN.run); }, () => { IN.wh = false; });
   hold('act', () => doAct(true), () => doAct(false));
   $('rideD').addEventListener('click', () => toggleRide());
   $('qoi').addEventListener('click', () => Queue.oi());
@@ -1771,11 +2043,11 @@ function frame(now) {
   let siren = 0;
   if (G.state === 'play') {
     Local.tick(dt); Net.frame(dt);
-    updateMe(dt); actFrame(dt);
+    updateMe(dt); Wheelie.frame(dt); actFrame(dt);
     if (G.me && G.me.ready) animatePlayer(G.me, dt);
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
-    trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); Sparks.frame(dt);
+    trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Sparks.frame(dt);
     hudFrame(dt);
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; miniFrame(); }
   } else { G.cam.yaw += dt * 0.05; horseFrame(dt); }
@@ -1813,7 +2085,7 @@ async function init() {
   $('load').style.display = 'none';
   G.state = 'title';
   requestAnimationFrame(frame);
-  window.__dole = G; G.dbg = { Grind, BIKES: () => BIKES, R, Net, Local, IN, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
+  window.__dole = G; G.dbg = { Grind, Wheelie, Till, PEDS, Book, Deal, IN, BIKES: () => BIKES, R, Net, Local, Graft, Queue, Interview, Gaff, Shop, findAct, doAct, toggleRide, cam: () => cam, BOXES };
   $('tHelp').innerHTML = HELP;
   if (QS.get('play') === '1') { $('title').classList.remove('open'); G.cam.dist = 19; Net.connect(); }
   else $('title').classList.add('open');
