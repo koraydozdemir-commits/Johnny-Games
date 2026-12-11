@@ -652,36 +652,50 @@ function carModel(col) {
   for (const [wx, wz] of [[-0.85, 1.3], [0.85, 1.3], [-0.85, -1.3], [0.85, -1.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.28, 12), Tm); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.36, wz); g.add(w); }
   return g;
 }
-// Garda squad car: light green body, blue-and-lime Battenburg chequers, GARDA lettering, blue light bar
+// Garda squad car (modelled on the real SUV): white body, blue-and-hi-vis chequers under the windows,
+// a hi-vis lower door with GARDA + crest, chequered nose, blue light bar
 let GARDA_TEX = null;
+const GB = '#1c3f9e', GY = '#d7f02a';
 function gardaTex() {
   if (GARDA_TEX) return GARDA_TEX;
+  const chk = (x, x0, y0, w, rows, q) => { for (let r = 0; r < rows; r++) for (let c = 0; c < Math.ceil(w / q); c++) { x.fillStyle = (r + c) % 2 ? GY : GB; x.fillRect(x0 + c * q, y0 + r * q, q, q); } };
   const side = canvasTex(512, (x, w, h) => {
-    x.fillStyle = '#cdeaa8'; x.fillRect(0, 0, w, h);
-    const q = 32, y0 = h - q * 2;
-    for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#c6ef2e' : '#1c3f9e'; x.fillRect(c * q, y0 + r * q, q, q); }
-    x.fillStyle = '#1c3f9e'; x.font = '900 40px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, y0 / 2 + 2);
-  }, 112);
+    x.fillStyle = '#f4f6f4'; x.fillRect(0, 0, w, h);
+    chk(x, 0, 0, w, 2, 16);                                  // chequers under the windows
+    x.fillStyle = GY; x.fillRect(0, 32, w, h - 32 - 8);      // hi-vis lower body
+    x.fillStyle = GB; x.fillRect(0, h - 8, w, 8);            // blue sill strip
+    // crest: a blue roundel with a gold star
+    x.fillStyle = GB; x.beginPath(); x.arc(w * 0.34, 62, 15, 0, 7); x.fill();
+    x.fillStyle = '#f2c22e'; x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 4.5 : 11; x.lineTo(w * 0.34 + Math.cos(a) * r, 62 + Math.sin(a) * r); } x.fill();
+    x.fillStyle = GB; x.font = '900 34px Arial, Helvetica, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('GARDA', w * 0.43, 62);
+  }, 88);
   side.wrapS = side.wrapT = THREE.ClampToEdgeWrapping;
-  const word = canvasTex(256, (x, w, h) => { x.fillStyle = '#cdeaa8'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c3f9e'; x.font = '900 52px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, h / 2 + 3); }, 72);
-  word.wrapS = word.wrapT = THREE.ClampToEdgeWrapping;
-  const back = canvasTex(256, (x, w, h) => { const q = 32; for (let r = 0; r < 2; r++) for (let c = 0; c < w / q; c++) { x.fillStyle = (r + c) % 2 ? '#c6ef2e' : '#1c3f9e'; x.fillRect(c * q, r * q, q, q); } }, 64);
+  const nose = canvasTex(256, (x, w, h) => { x.fillStyle = '#f4f6f4'; x.fillRect(0, 0, w, h); chk(x, 0, 0, w, 2, 20); }, 40);
+  nose.wrapS = nose.wrapT = THREE.ClampToEdgeWrapping;
+  const back = canvasTex(256, (x, w, h) => { x.fillStyle = GY; x.fillRect(0, 0, w, h); chk(x, 0, 0, w, 2, 16); x.fillStyle = GB; x.font = '900 26px Arial, Helvetica, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GARDA', w / 2, 48); }, 64);
   back.wrapS = back.wrapT = THREE.ClampToEdgeWrapping;
-  return (GARDA_TEX = { side: new THREE.MeshStandardMaterial({ map: side, roughness: 0.5 }), word: new THREE.MeshStandardMaterial({ map: word, roughness: 0.5 }), back: new THREE.MeshStandardMaterial({ map: back, roughness: 0.5 }) });
+  const M = (m) => new THREE.MeshStandardMaterial({ map: m, roughness: 0.5 });
+  return (GARDA_TEX = { side: M(side), word: M(nose), back: M(back) });
 }
 function squadCarModel() {
-  const g = carModel('#cdeaa8'), T = gardaTex();
-  for (const sx of [-0.905, 0.905]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.16, 0.66), T.side); st.position.set(sx, 0.6, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
-  const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), T.word); bn.rotation.set(-Math.PI / 2, 0, Math.PI); bn.position.set(0, 0.956, 1.5); g.add(bn);
-  const bk = new THREE.Mesh(new THREE.PlaneGeometry(1.76, 0.36), T.back); bk.rotation.y = Math.PI; bk.position.set(0, 0.5, -2.106); g.add(bk);
+  const g = new THREE.Group(), T = gardaTex(), white = new THREE.MeshStandardMaterial({ color: '#f4f6f4', roughness: 0.4, metalness: 0.2 }), dark = new THREE.MeshStandardMaterial({ color: '#15181c', roughness: 0.5 });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.76, 4.4), white); b.position.y = 0.68; g.add(b);            // lower body
+  const t = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.62, 2.7), MAT.glass.m); t.position.set(0, 1.37, -0.25); g.add(t); // glasshouse
+  const r = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 2.74), white); r.position.set(0, 1.72, -0.25); g.add(r);     // roof
+  for (const sx of [-0.87, 0.87]) for (const sz of [1.4, -1.4]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.1), white); pl.position.set(sx, 1.37, sz - 0.25); g.add(pl); } // pillars
+  for (const [wx, wz] of [[-0.9, 1.4], [0.9, 1.4], [-0.9, -1.4], [0.9, -1.4]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 14), MAT.tyre.m); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.4, wz); g.add(w); }
+  for (const sx of [-0.956, 0.956]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.76), T.side); st.position.set(sx, 0.68, 0); st.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(st); }
+  const nz = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.3), T.word); nz.position.set(0, 0.8, 2.206); g.add(nz);       // chequered nose
+  const bn = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.4), T.word); bn.rotation.set(-Math.PI / 2, 0, Math.PI); bn.position.set(0, 1.066, 1.85); g.add(bn); // chequers across the bonnet front
+  const bk = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.72), T.back); bk.rotation.y = Math.PI; bk.position.set(0, 0.7, -2.206); g.add(bk);
+  const gr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.04), dark); gr.position.set(0, 0.52, 2.21); g.add(gr);    // grille
   // light bar: dark housing, two blue lenses that flash when they're after someone
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.34), new THREE.MeshStandardMaterial({ color: '#22262b' })); bar.position.set(0, 1.66, -0.2); g.add(bar);
-  const bl = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 }), br = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 });
-  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.3), bl); l1.position.set(-0.38, 1.77, -0.2); g.add(l1);
-  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.3), br); l2.position.set(0.38, 1.77, -0.2); g.add(l2);
-  // headlights and tail lights
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.34), dark); bar.position.set(0, 1.81, -0.1); g.add(bar);
+  const bl = new THREE.MeshStandardMaterial({ color: '#2f6fff', emissive: '#2f6fff', emissiveIntensity: 0.3 }), br = bl.clone();
+  const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), bl); l1.position.set(-0.4, 1.92, -0.1); g.add(l1);
+  const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.3), br); l2.position.set(0.4, 1.92, -0.1); g.add(l2);
   const hl = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff6d8', emissiveIntensity: 0.6 }), tl = new THREE.MeshStandardMaterial({ color: '#c81e1e', emissive: '#c81e1e', emissiveIntensity: 0.4 });
-  for (const sx of [-0.62, 0.62]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.05), hl); h.position.set(sx, 0.78, 2.11); g.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.05), tl); t.position.set(sx, 0.8, -2.11); g.add(t); }
+  for (const sx of [-0.7, 0.7]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.14, 0.05), hl); h.position.set(sx, 0.58, 2.21); g.add(h); const q = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.05), tl); q.position.set(sx, 0.98, -2.21); g.add(q); }
   g.userData.lights = [bl, br];
   return g;
 }
