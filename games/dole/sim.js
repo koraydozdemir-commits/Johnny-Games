@@ -357,6 +357,92 @@ export const GANG_HQ = [-26, -34];
 export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats'];
 export const TURF_R = 12, TURF_NEED = 45, TURF_PAY = 60;
 export const MUG_PCT = 0.25, MUG_MAX = 400, MUG_COOL = 20000, MUG_IMMUNE = 90000;
+// ----- emblems: little badges players design for themselves and their gang -----
+// Swear words are fine on an emblem (it's a gang badge, not the school chat), but slurs are not.
+export const EMB_SHAPES = 6, EMB_GLYPHS = 18, EMB_MAX = 10, EMB_TEXT = 16;
+const unrot = (s) => s.replace(/[a-z]/g, (c) => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97));
+const SLUR_STEMS = unrot('avtt sntt jrgonpx gbjryurnq enturnq genaal genaavr furznyr avtabt xlxr wvtnobb').split(' ');
+const SLUR_WORDS = new Set(unrot('xvxr xvxrf fcvp fcvpx fcvpf puvax puvaxf puvaxl tbbx tbbxf pbba pbbaf qnexvr qnexl qnexvrf cnxv cnxvf cvxrl cvxrlf tlccb tlcb tlcbf tlccbf xanpxre xanpxref snt sntf snttvg qlxr qlxrf gneq gneqf ergneq ergneqf ergneqrq zbat zbatf zbatbybvq fcnm fcnfgvp lvq lvqf urro urrof fnzob arteb artebrf pbbyvr jbc jbcf qntb qntbf cbynpx gnvt gnvtf ornare ornaref avten avtenf anmv anmvf urvy xxx').split(' '));
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g', '@': 'a', '$': 's', '!': 'i', '|': 'i', '+': 't' };
+export function hasSlur(t) {
+  const raw = String(t || '');
+  if (/1\s*4\s*8\s*8/.test(raw)) return true;
+  const s = raw.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[013457989@$!|+]/g, (c) => LEET[c] || c);
+  const words = s.split(/[^a-z]+/).filter(Boolean).map((w) => w.replace(/(.)\1{2,}/g, '$1$1'));
+  const flat = s.replace(/[^a-z]/g, '').replace(/(.)\1{2,}/g, '$1$1');
+  return words.some((w) => SLUR_WORDS.has(w)) || SLUR_WORDS.has(flat) || SLUR_STEMS.some((x) => flat.includes(x));
+}
+const HEXC = /^#[0-9a-f]{6}$/i;
+// [glyph, x, y, size, rotation, colour] — or [99, x, y, size, rotation, colour, 'TEXT'] for letters and numbers
+export function cleanEmblem(e) {
+  if (!e || typeof e !== 'object') return null;
+  const col = (c, d) => (typeof c === 'string' && HEXC.test(c) ? c.toLowerCase() : d);
+  const out = { b: num(e.b, 0, EMB_SHAPES - 1) | 0, c1: col(e.c1, '#222222'), c2: col(e.c2, '#ffffff'), l: [] };
+  for (const q of (Array.isArray(e.l) ? e.l.slice(0, EMB_MAX) : [])) {
+    if (!Array.isArray(q)) continue;
+    const k = q[0] === 99 ? 99 : num(q[0], 0, EMB_GLYPHS - 1) | 0;
+    const row = [k, Math.round(num(q[1], -60, 60) * 10) / 10, Math.round(num(q[2], -60, 60) * 10) / 10, Math.round(num(q[3], 6, 120)), Math.round(num(q[4], -360, 360)), col(q[5], '#ffffff')];
+    if (k === 99) {
+      const t = String(q[6] || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 !?&.'*+#-]/g, '').replace(/\s+/g, ' ').trim().slice(0, EMB_TEXT);
+      if (!t) continue; row.push(t);
+    }
+    out.l.push(row);
+  }
+  return out;
+}
+// true if any slur shows up in the letters on the emblem, even when it's split over several text layers
+export function emblemSlur(e) {
+  if (!e || !Array.isArray(e.l)) return false;
+  const tx = e.l.filter((q) => q[0] === 99 && q[6]);
+  const byX = tx.slice().sort((a, b) => a[1] - b[1] || a[2] - b[2]), byY = tx.slice().sort((a, b) => a[2] - b[2] || a[1] - b[1]);
+  const c = [...tx.map((q) => q[6]), tx.map((q) => q[6]).join(''), byX.map((q) => q[6]).join(''), byY.map((q) => q[6]).join(''), tx.map((q) => q[6]).join(' ')];
+  return c.some(hasSlur);
+}
+
+// ----- knocks (one-on-one fights) and the MMA gym -----
+export const GYM = [-10, -33];
+export const MMA_XP = [0, 20, 50, 90, 140, 200, 280, 380, 500, 650, 830];
+export const MMA_BELT = ['No belt', 'White belt', 'White belt', 'Blue belt', 'Blue belt', 'Purple belt', 'Purple belt', 'Brown belt', 'Brown belt', 'Black belt', 'Black belt'];
+export const mmaLvl = (xp) => { let l = 0; for (let i = 0; i < MMA_XP.length; i++) if (xp >= MMA_XP[i]) l = i; return l; };
+export const classFee = (lvl) => 20 + 12 * lvl;
+export const KN = { HP: 100, PICK: 6000, ANIM: 2000, ROUNDS: 14, REACH: 4, WATCH: 26, ASK: 15000, COOL: 30000, CLASS_COOL: 20000, REP: 8 };
+// 0 jab, 1 haymaker, 2 kick, 3 takedown, 4 guard, 5 slip.  d = damage, c = stamina it costs (guard and slip give some back), k = kind
+export const MOVES = [
+  { n: 'Jab', ic: '👊', d: 8, c: 6, k: 'strike', tip: 'Fast. Stuffs takedowns' },
+  { n: 'Haymaker', ic: '💥', d: 19, c: 17, k: 'strike', tip: 'Huge. Breaks guards. Dodge it and you pay' },
+  { n: 'Kick', ic: '🦵', d: 13, c: 11, k: 'strike', tip: 'Catches people slipping' },
+  { n: 'Takedown', ic: '🤼', d: 13, c: 15, k: 'grapple', tip: 'Beats guards. A jab stuffs it' },
+  { n: 'Guard', ic: '🛡️', d: 0, c: -14, k: 'defend', tip: 'Soaks strikes, wins stamina back' },
+  { n: 'Slip', ic: '💨', d: 0, c: -5, k: 'defend', tip: 'Dodges punches. Counters a haymaker' }
+];
+// DMG[mine][theirs] = how much of my move lands when they throw that one
+export const DMG = [
+  [1, 1, 1, 1.6, 0.3, 0],
+  [0.5, 1, 1, 1, 0.7, 0],
+  [1, 1, 1, 0.5, 0.35, 1],
+  [0, 0.8, 1.1, 0.6, 1.3, 0.5],
+  [0, 0, 0, 0, 0, 0],
+  [0, 0, 0, 0, 0, 0]
+];
+export const COUNTER = 12;
+// one round: fa/fb = { lvl, st }, ma/mb = the moves.  Returns the damage each fighter takes.
+export function knRound(fa, fb, ma, mb, rng = Math.random) {
+  const f = [fa, fb], mv = [ma, mb], out = { dmg: [0, 0], crit: [0, 0], ctr: -1, gas: [0, 0], whiff: [0, 0] };
+  for (let i = 0; i < 2; i++) {
+    const me = f[i], you = f[1 - i], M = MOVES[mv[i]], their = mv[1 - i];
+    let dmg = 0;
+    if (M.d > 0) {
+      const mult = DMG[mv[i]][their];
+      if (mult > 0) {
+        const gas = me.st < M.c ? 0.5 : 1; if (gas < 1) out.gas[i] = 1;
+        dmg = M.d * mult * gas * (1 + 0.045 * me.lvl) * (1 - 0.03 * you.lvl) * (0.88 + rng() * 0.24);
+        if (rng() < 0.03 + 0.012 * me.lvl) { dmg *= 1.5; out.crit[i] = 1; }
+      } else out.whiff[i] = 1;
+    } else if (mv[i] === 5 && their === 1) { dmg = COUNTER * (1 + 0.045 * me.lvl) * (1 - 0.03 * you.lvl) * (0.9 + rng() * 0.2); out.ctr = i; }
+    out.dmg[1 - i] += dmg >= 0.5 ? Math.max(1, Math.round(dmg)) : 0;
+  }
+  return out;
+}
 // ----- the dole diary: little goals that pay out, checked on the server when claimed -----
 const rk = (p) => rankOf(p.rep);
 export const GOALS = [
@@ -463,6 +549,7 @@ export class Sim {
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
     this.tills = TILLS.map(() => 0);
     this.feed = []; this.feedN = 1;
+    this.fights = new Map(); this.fightN = 1; this.kreq = new Map(); this.gemb = {};
     this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
     this.turf = CORNERS.map(() => ({ own: '', prog: {} })); this.turfT = 0;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
@@ -515,14 +602,15 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, emb: null, mma: 0, fight: 0, knT: 0, clsT: 0, rec: false, embT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0, kw: 0 } };
     this.players.set(p.id, p);
     return p;
   }
   dn(p) { return p.gang ? '[' + p.gang + '] ' + p.name : p.name; }
-  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home, pa: p.parka && p.pw ? 1 : 0 }; }
+  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home, pa: p.parka && p.pw ? 1 : 0, em: p.emb, rc: p.rec ? 1 : 0 }; }
   leave(id) {
     const p = this.players.get(id); if (!p) return;
+    this.kLeave(p); if (p.rec) this.recOff(p); this.kreq.delete(id); for (const [k, r] of this.kreq) if (r.from === id) this.kreq.delete(k);
     this.players.delete(id);
     for (const g of this.gardai) if (g.tgt === id) this.release(g);
     if (p.ready) this.out.all({ t: 'leave', id });
@@ -534,7 +622,7 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
@@ -686,6 +774,143 @@ export class Sim {
     for (const o of this.gardai) if (o.tgt === p.id) this.release(o);
     this.me(p);
   }
+  // ---------- gangs' emblems ----------
+  gembList() { const o = {}; for (const k in this.gemb) o[k] = this.gemb[k].e; return o; }
+  // ---------- knocks and the gym ----------
+  fightOf(p) { return p.fight ? this.fights.get(p.fight) : null; }
+  fsend(f, m) {
+    for (const id of f.ids) if (id) this.out.send(id, m);
+    const spec = [];
+    for (const q of this.players.values()) if (q.ready && !f.ids.includes(q.id) && !q.home && near(q.pos, f.at, KN.WATCH)) spec.push(q);
+    for (const q of spec) {
+      if (!f.seen.has(q.id)) { f.seen.add(q.id); this.out.send(q.id, Object.assign(this.fhead(f), { t: 'kspec' })); }
+      this.out.send(q.id, m);
+    }
+    return spec;
+  }
+  fhead(f) {
+    const P = f.ids.map((id) => (id ? this.players.get(id) : null));
+    return { f: f.id, kind: f.kind, ids: f.ids, names: P.map((q, i) => (q ? this.dn(q) : 'Coach Dessie')), lvl: f.lvl, hp: f.hp, st: f.st, mx: f.mx, em: P.map((q) => (q ? q.emb : null)), at: f.at, pos: f.pos, rd: f.rd, rec: f.rec.size + f.film };
+  }
+  startFight(a, b, kind) {
+    const now = Date.now(), id = this.fightN++;
+    const la = mmaLvl(a.mma), lb = b ? mmaLvl(b.mma) : la;
+    const at = kind === 'class' ? [GYM[0], GYM[1] + 3.4] : [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
+    const mx = [100 + 4 * la, 100 + 4 * lb];
+    let film = 0, nearPeds = 0;
+    if (kind === 'knock') for (const d of this.peds) if (Math.hypot(d.x - at[0], d.z - at[1]) < 20) { nearPeds++; if (Math.random() < 0.2) film++; }
+    const f = { id, kind, ids: [a.id, b ? b.id : 0], hp: [KN.HP, KN.HP], mx, st: mx.slice(), lvl: [la, lb], rd: 0, rec: new Set(), film: Math.min(3, film), nearPeds, at, pos: [[at[0] - 1.1, at[1]], [at[0] + 1.1, at[1]]], ch: [null, null], lk: [false, false], start: 0, dl: 0, last: [-1, -1], afk: [0, 0], seen: new Set(), done: false, t0: now };
+    this.fights.set(id, f);
+    for (const [i, q] of [a, b].entries()) if (q) { q.fight = id; q.pos = [f.pos[i][0], f.pos[i][1]]; q.v = [0, 0]; q.veh = 0; q.graft = null; q.grind = null; if (q.rec) this.recOff(q); }
+    this.fsend(f, Object.assign(this.fhead(f), { t: 'kstart' }));
+    for (const id of f.ids) if (id) f.seen.add(id);
+    if (kind === 'knock' && (f.film || nearPeds > 3)) this.out.all({ t: 'chat', id: 0, n: '🥊', m: this.dn(a) + ' and ' + this.dn(b) + ' are having a knock' + (f.film ? ' — and people are filming it' : '') + '!' });
+    this.kRound(f, now);
+    return f;
+  }
+  kRound(f, now) {
+    f.rd++; f.start = now + (f.rd === 1 ? 2200 : KN.ANIM + 300); f.dl = f.start + KN.PICK; f.ch = [null, null]; f.lk = [false, false];
+    if (!f.ids[1]) { f.ch[1] = this.coachPick(f); f.lk[1] = true; }
+    this.fsend(f, { t: 'kround', f: f.id, n: f.rd, in: f.start - now, ms: KN.PICK, hp: f.hp, st: f.st });
+    for (let i = 0; i < 2; i++) if (f.ids[i] && Math.random() < 0.07 * f.lvl[i] && f.ids[1 - i] === 0) this.out.send(f.ids[i], { t: 'kread', f: f.id, k: MOVES[f.ch[1 - i]].k });
+  }
+  coachPick(f) {
+    const st = f.st[1], hp = f.hp[1], last = f.last[0], r = Math.random();
+    if (st < 18) return r < 0.6 ? 4 : r < 0.8 ? 5 : 0;
+    if (last >= 0 && r < 0.12 + 0.03 * f.lvl[1]) { // read your last move and punish it
+      return [5, 5, 3, 0, 3, 2][last];   // the best answer to what you did last
+    }
+    const w = [3, 2, 2.4, 1.6, 1.8, 1.4]; let t = w.reduce((a, b) => a + b), x = Math.random() * t;
+    for (let i = 0; i < 6; i++) { x -= w[i]; if (x <= 0) return i; }
+    return 0;
+  }
+  kMove(p, m) {
+    const f = this.fightOf(p); if (!f || f.done) return;
+    const i = f.ids.indexOf(p.id), now = Date.now(); if (i < 0 || f.lk[i] || now < f.start - 150 || now > f.dl + 300) return;
+    const mv = m.mv | 0; if (mv < 0 || mv > 5) return;
+    f.ch[i] = mv; f.lk[i] = true; f.afk[i] = 0;
+    // a skilled fighter sometimes clocks what the other one is about to do
+    const o = f.ids[1 - i];
+    if (o && !f.lk[1 - i] && Math.random() < 0.07 * f.lvl[1 - i]) this.out.send(o, { t: 'kread', f: f.id, k: MOVES[mv].k });
+    this.out.send(p.id, { t: 'klock', f: f.id });
+    if (f.lk[0] && f.lk[1]) this.kResolve(f, now);
+  }
+  kResolve(f, now) {
+    if (f.done) return;
+    for (let i = 0; i < 2; i++) if (f.ch[i] == null) { f.ch[i] = 4; f.afk[i]++; }
+    const A = { lvl: f.lvl[0], st: f.st[0] }, B = { lvl: f.lvl[1], st: f.st[1] };
+    const r = knRound(A, B, f.ch[0], f.ch[1]);
+    for (let i = 0; i < 2; i++) {
+      f.hp[i] = Math.max(0, f.hp[i] - r.dmg[i]);
+      f.st[i] = Math.max(0, Math.min(f.mx[i], f.st[i] - MOVES[f.ch[i]].c + 4 + 0.4 * f.lvl[i]));
+    }
+    f.last = f.ch.slice();
+    const m = { t: 'kres', f: f.id, n: f.rd, mv: f.ch.slice(), dmg: r.dmg, crit: r.crit, ctr: r.ctr, gas: r.gas, hp: f.hp, st: f.st.map(Math.round) };
+    this.fsend(f, m);
+    let end = null;
+    if (f.hp[0] <= 0 || f.hp[1] <= 0) end = f.hp[0] <= 0 && f.hp[1] <= 0 ? (r.dmg[0] === r.dmg[1] ? ['draw', -1] : ['ko', r.dmg[0] < r.dmg[1] ? 0 : 1]) : ['ko', f.hp[0] <= 0 ? 1 : 0];
+    else if (f.afk[0] >= 3 || f.afk[1] >= 3) end = ['forfeit', f.afk[0] >= 3 ? 1 : 0];
+    else if (f.rd >= KN.ROUNDS) end = f.hp[0] === f.hp[1] ? ['draw', -1] : ['dec', f.hp[0] > f.hp[1] ? 0 : 1];
+    if (end) { f.done = true; f.endAt = now + KN.ANIM + 100; f.endHow = end; }
+    else this.kRound(f, now);
+  }
+  kEnd(f, how, win) {
+    if (f.endFinal) return; f.endFinal = true; f.done = true;
+    const now = Date.now(), P = f.ids.map((id) => (id ? this.players.get(id) : null));
+    const lose = win < 0 ? -1 : 1 - win;
+    const res = { t: 'kend', f: f.id, how, win, rd: f.rd, rep: [0, 0], xp: [0, 0], lv: [0, 0], w: 0, r: 0, mult: 1, hp: f.hp };
+    if (how !== 'abort') {
+      for (let i = 0; i < 2; i++) {
+        const q = P[i]; if (!q) continue;
+        const gain = f.kind === 'class' ? (win === i ? 16 : win < 0 ? 12 : 9) : (win === i ? 8 : win < 0 ? 6 : 5);
+        const was = mmaLvl(q.mma); q.mma = Math.min(MMA_XP[10], q.mma + gain); res.xp[i] = gain; res.lv[i] = mmaLvl(q.mma);
+        if (res.lv[i] > was) this.out.send(q.id, { t: 'mmaup', lv: res.lv[i], belt: MMA_BELT[res.lv[i]] });
+      }
+    }
+    if (f.kind === 'knock' && how !== 'abort') {
+      // the crowd decides how much this is worth: everyone watching, and especially anyone filming
+      let w = 0; for (const q of this.players.values()) if (q.ready && !f.ids.includes(q.id) && !q.home && near(q.pos, f.at, KN.WATCH)) w++;
+      w += Math.min(6, Math.floor(f.nearPeds / 2));
+      const r = f.rec.size + f.film;
+      const mult = 1 + 0.18 * Math.min(w, 12) + 0.7 * Math.min(r, 6);
+      res.w = w; res.r = r; res.mult = Math.round(mult * 100) / 100;
+      if (win >= 0) {
+        const under = f.lvl[win] < f.lvl[lose] ? 1.25 : 1;
+        let amt = Math.round(KN.REP * mult * under * (how === 'dec' ? 0.7 : how === 'forfeit' ? 0.6 : 1));
+        amt = Math.max(2, Math.min(80, amt));
+        res.rep[win] = amt; res.rep[lose] = -amt;
+        if (P[win]) { this.addRep(P[win], amt, 'won a knock'); P[win].stats.kw = (P[win].stats.kw || 0) + 1; }
+        if (P[lose]) this.addRep(P[lose], -amt, 'lost a knock');
+        if (r >= 1) {
+          const f2 = { i: this.feedN++, n: '🎥 Footage', m: (P[win] ? this.dn(P[win]) : '?') + (how === 'ko' ? ' knocked out ' : ' beat ') + (P[lose] ? this.dn(P[lose]) : '?') + ' — ' + r + ' filming, ' + w + ' watching', by: new Set(), at: now };
+          this.feed.push(f2); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f2.i, f2.n, f2.m, 0, f2.at] });
+        }
+        if (w + r >= 2) this.out.all({ t: 'chat', id: 0, n: '🥊', m: (P[win] ? this.dn(P[win]) : '?') + (how === 'ko' ? ' put ' : ' beat ') + (P[lose] ? this.dn(P[lose]) : '?') + (how === 'ko' ? ' on the deck' : ' on points') + ' — ' + (w + r) + ' saw it' + (r ? ', ' + r + ' filming' : '') + '.' });
+      } else for (const q of P) if (q) this.addRep(q, 1, 'a draw');
+      if (w + r >= 3 && Math.random() < Math.min(0.6, 0.1 * w + 0.2 * r)) for (const q of P) if (q) this.setHeat(q, Math.max(1, q.heat), 'Someone rang the Gards on the knock!');
+    }
+    for (const q of P) if (q) { q.fight = 0; q.knT = now + KN.COOL; }
+    for (const id of f.rec) { const q = this.players.get(id); if (q) { q.rec = false; this.out.all({ t: 'krec', id, on: 0 }); } }
+    this.fsend(f, res);
+    for (const q of P) if (q) this.me(q);
+    this.fights.delete(f.id);
+  }
+  recOff(p) { p.rec = false; for (const f of this.fights.values()) f.rec.delete(p.id); this.out.all({ t: 'krec', id: p.id, on: 0 }); }
+  tickFights(now) {
+    for (const [id, r] of this.kreq) if (now > r.at + KN.ASK) { this.kreq.delete(id); this.out.send(r.from, { t: 'kno', why: 'nobody answered' }); this.out.send(id, { t: 'kgone' }); }
+    for (const f of [...this.fights.values()]) {
+      if (f.endFinal) continue;
+      if (f.done) { if (now >= f.endAt) this.kEnd(f, f.endHow[0], f.endHow[1]); continue; }
+      const P = f.ids.map((id) => (id ? this.players.get(id) : null));
+      if (!P[0] || !P[0].ready || P[0].cells > now || (f.ids[1] && (!P[1] || !P[1].ready || P[1].cells > now))) { this.kEnd(f, 'abort', -1); continue; }
+      if (now >= f.dl) this.kResolve(f, now);
+    }
+  }
+  kLeave(p) {
+    const f = this.fightOf(p); if (!f || f.done) return;
+    const i = f.ids.indexOf(p.id); f.done = true; f.endAt = 0; f.endHow = ['forfeit', 1 - i];
+    this.kEnd(f, 'forfeit', 1 - i);
+  }
   // ---------- messages ----------
   msg(id, m) {
     const p = this.players.get(id); if (!p || !m || typeof m.t !== 'string') return;
@@ -701,13 +926,15 @@ export class Sim {
       p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 63) | 0) | 1;
       p.kg = Math.min(carryOf(p.own), num(s.kg, 0, 60)); p.susp = num(s.susp, 0, 100); p.cut = !!s.cut && p.susp >= 100;
       p.doleAt = now + num(s.dole, 0, WEEK_MS);
-      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0, phones: num(st.phones, 0, 1e6) | 0, robs: num(st.robs, 0, 1e6) | 0, deals: num(st.deals, 0, 1e6) | 0, jobs: num(st.jobs, 0, 1e6) | 0, won: num(st.won, 0, 1e9) | 0, wh: num(st.wh, 0, 60) };
+      const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0, phones: num(st.phones, 0, 1e6) | 0, robs: num(st.robs, 0, 1e6) | 0, deals: num(st.deals, 0, 1e6) | 0, jobs: num(st.jobs, 0, 1e6) | 0, won: num(st.won, 0, 1e9) | 0, wh: num(st.wh, 0, 60), kw: num(st.kw, 0, 1e6) | 0 };
       const gr = Array.isArray(s.gr) ? s.gr : [], gc = Array.isArray(s.gc) ? s.gc : [];
       p.gr = [0, 1, 2, 3].map((i) => (i ? num(gr[i], 0, MAX_GRINDERS) | 0 : 0));
       p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
       p.hot = num(s.hot, 0, 3) | 0;
       p.up = num(s.up, 0, 31) | 0; p.shed = num(s.shed, 0, SHED_KG); p.power = num(s.power == null ? 7 : s.power, 0, MAX_POWER) | 0; p.pk = num(s.pk, 0, MAX_PK) | 0;
-      p.gang = cleanTag(s.gang); p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1; p.goals = num(s.goals, 0, 65535) | 0;
+      p.gang = cleanTag(s.gang); p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1; p.goals = num(s.goals, 0, 65535) | 0; p.mma = num(s.mma, 0, MMA_XP[10]) | 0;
+      p.emb = cleanEmblem(s.emb); if (p.emb && (!p.emb.l.length || emblemSlur(p.emb))) p.emb = null;
+      if (p.gang && s.gemb && !this.gemb[p.gang]) { const ge = cleanEmblem(s.gemb); if (ge && ge.l.length && !emblemSlur(ge)) this.gemb[p.gang] = { e: ge, by: 0 }; }
       p.debt = Math.ceil(num(s.debt, 0, DEBT_MAX)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
       p.phones = (Array.isArray(s.phones) ? s.phones : []).slice(0, MAX_PHONES).map((k) => num(k, 1, PHONES.length - 1) | 0);
       p.rep = num(s.rep, 0, 1e6);
@@ -715,13 +942,14 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
+      if (p.gang && this.gemb[p.gang]) this.out.all({ t: 'gemb', g: p.gang, e: this.gemb[p.gang].e }, p.id);
       return;
     }
     if (!p.ready) return;
-    const busy = p.cells > now;
+    const busy = p.cells > now || !!p.fight;
     switch (m.t) {
       case 's': {
         if (busy) return;
@@ -1067,6 +1295,71 @@ export class Sim {
         this.me(p); this.me(q);
         return;
       }
+      case 'emb': {
+        if (busy || now - (p.embT || 0) < 2500) return;
+        const e = cleanEmblem(m.e); if (!e || !e.l.length) return;
+        if (emblemSlur(e)) return this.note(p, 'That text isn\'t allowed on an emblem', 1);
+        p.embT = now;
+        if (m.g) {
+          if (!p.gang) return this.note(p, 'Join a gang first', 1);
+          const cur = this.gemb[p.gang], owner = cur && cur.by ? this.players.get(cur.by) : null;
+          if (cur && owner && owner !== p && owner.ready && owner.gang === p.gang) return this.note(p, owner.name + ' made your gang\'s emblem — ask them to change it', 1);
+          this.gemb[p.gang] = { e, by: p.id };
+          this.out.all({ t: 'gemb', g: p.gang, e });
+        } else { p.emb = e; this.out.all({ t: 'emb', id: p.id, e }); this.me(p); }
+        return;
+      }
+      case 'knock': {
+        const q = this.players.get(m.id | 0);
+        if (!q || q === p || !q.ready || busy || p.home || q.home || q.cells > now || q.fight) return;
+        if (p.veh || q.veh) return this.note(p, 'Get off the bike first', 1);
+        if (!near(p.pos, q.pos, KN.REACH)) return;
+        if (p.gang && p.gang === q.gang) return this.note(p, 'That\'s one of your own', 1);
+        if (p.heat > 0 || q.heat > 0) return this.note(p, 'Not with the Gards about', 1);
+        if (now < (p.knT || 0) || now < (q.knT || 0)) return this.note(p, 'Catch your breath first', 1);
+        if (this.kreq.has(q.id)) return this.note(p, 'They\'ve already been asked', 1);
+        for (const r of this.kreq.values()) if (r.from === p.id) return this.note(p, 'Wait for an answer first', 1);
+        this.kreq.set(q.id, { from: p.id, at: now });
+        this.out.send(q.id, { t: 'kreq', from: p.id, n: this.dn(p), lvl: mmaLvl(p.mma), rep: Math.floor(p.rep) });
+        this.out.send(p.id, { t: 'kwait', n: this.dn(q), lvl: mmaLvl(q.mma) });
+        return;
+      }
+      case 'kans': {
+        const r = this.kreq.get(p.id); if (!r) return;
+        this.kreq.delete(p.id);
+        const a = this.players.get(r.from);
+        if (!m.yes) { if (a) this.out.send(a.id, { t: 'kno', why: p.name + ' isn\'t up for it' }); return; }
+        if (!a || !a.ready || a.fight || p.fight || busy || a.cells > now || a.home || p.home || !near(a.pos, p.pos, KN.REACH + 2) || a.heat > 0 || p.heat > 0) { if (a) this.out.send(a.id, { t: 'kno', why: 'it fell through' }); return; }
+        this.startFight(a, p, 'knock');
+        return;
+      }
+      case 'kmove': return this.kMove(p, m);
+      case 'kquit': {
+        const f = this.fightOf(p); if (!f || f.done) return;
+        const i = f.ids.indexOf(p.id); if (i < 0) return;
+        f.done = true; f.endAt = 0; this.kEnd(f, 'forfeit', 1 - i);
+        return;
+      }
+      case 'krec': {
+        if (busy || p.home || p.fight) return;
+        if (!m.on) { if (p.rec) this.recOff(p); return; }
+        let f = null; for (const x of this.fights.values()) if (x.kind === 'knock' && !x.done && near(p.pos, x.at, KN.WATCH)) f = x;
+        if (!f) return this.note(p, 'Nothing to film', 1);
+        if (f.rec.size >= 8) return;
+        f.rec.add(p.id); p.rec = true; this.out.all({ t: 'krec', id: p.id, on: 1 });
+        return;
+      }
+      case 'train': {
+        if (busy || p.home || p.fight || p.veh || !near(p.pos, GYM, 5)) return;
+        const lv = mmaLvl(p.mma), fee = classFee(lv);
+        if (lv >= 10) return this.note(p, 'Nothing left to teach you — you\'re a black belt');
+        if (p.heat > 0) return this.note(p, 'Not with the Gards on you', 1);
+        if (now < (p.clsT || 0)) return this.note(p, 'Coach Dessie\'s getting his breath back', 1);
+        if (p.cash < fee) return this.note(p, 'A class costs ' + fee + ' — you\'re short', 1);
+        p.cash -= fee; p.clsT = now + KN.CLASS_COOL; this.me(p);
+        this.startFight(p, null, 'class');
+        return;
+      }
       case 'pallet': {
         const i = m.i | 0, P = PALLETS[i];
         if (!P || busy || p.pallet || p.veh || now < this.pallets[i] || !near(p.pos, P, 3.5)) return;
@@ -1163,6 +1456,7 @@ export class Sim {
   }
   tick(now = Date.now()) {
     const dt = Math.min(0.25, (now - this.lastTick) / 1000) || 0.1; this.lastTick = now;
+    this.tickFights(now);
     // trains
     if (now > this.train.at + TRAIN_MS) { this.train = { at: now + TRAIN_GAP - TRAIN_MS, dir: -this.train.dir }; this.out.all({ t: 'train', in: this.train.at - now, dir: this.train.dir }); }
     if (now > this.train.at) {
