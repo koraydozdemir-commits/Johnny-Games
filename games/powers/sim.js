@@ -19,7 +19,7 @@ export const SPOTS = [
   { id: 'ice', t: 'pool', stat: 'grit', name: 'Ice Bath', x: 40, z: 0, y: 0, r: 6, req: 0, m: 2 },
   { id: 'sea', t: 'pool', stat: 'grit', name: 'Freezing Cove', x: 112, z: 28, y: 0, r: 11, req: 150, m: 8 },
   { id: 'fryer', t: 'pool', stat: 'grit', name: 'Chipper Vat', x: 82, z: -72, y: 0, r: 8, req: 4000, m: 35 },
-  { id: 'reactor', t: 'pool', stat: 'grit', name: 'Reactor Pit', x: 112, z: -108, y: 0, r: 9, req: 80000, m: 140 },
+  { id: 'reactor', t: 'pool', stat: 'grit', name: 'Lava Crater', x: 112, z: -108, y: 0, r: 9, req: 80000, m: 140 },
   { id: 'garden', t: 'mind', stat: 'mind', name: 'Quiet Garden', x: 0, z: 42, y: 0, r: 8, req: 0, m: 2 },
   { id: 'hill', t: 'mind', stat: 'mind', name: 'Lookout Hill', x: -84, z: 82, y: 6, r: 8, req: 150, m: 8 },
   { id: 'roof', t: 'mind', stat: 'mind', name: 'Tower Roof', x: 74, z: 82, y: 26, r: 8, req: 4000, m: 35 },
@@ -54,7 +54,7 @@ export const QUESTS = [
   { text: 'Become strong enough for the Big Spike', stat: 'fists', n: 5000, spot: 'tyres', give: 1500 },
   { text: 'Take on the Big Spike', stat: 'fists', n: 25000, spot: 'spike', give: 5000 },
   { text: 'Reach the Tower Roof and focus', stat: 'mind', n: 50000, spot: 'roof', give: 10000 },
-  { text: 'Survive the Reactor Pit', stat: 'grit', n: 200000, spot: 'reactor', give: 40000 }
+  { text: 'Survive the Lava Crater', stat: 'grit', n: 200000, spot: 'reactor', give: 40000 }
 ];
 // Game passes, bought with Johnny Bucks
 export const PASSES = {
