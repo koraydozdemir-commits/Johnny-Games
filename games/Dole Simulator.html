@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fmap{display:none;position:fixed;inset:0;z-index:70;background:#0b0d10ee;align-items:center;justify-content:center;gap:12px;padding:10px;box-sizing:border-box;color:#fff;font-family:system-ui,Arial,sans-serif}#fmap.open{display:flex}
 #fmC{border-radius:12px;border:2px solid #ffffff40;touch-action:manipulation;max-width:62vw}#fmL{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 24px);overflow:auto;width:min(230px,34vw)}
 #fmL button{border:0;border-radius:9px;background:#ffffff1c;color:#fff;font:700 14px system-ui;padding:9px 10px;text-align:left}#fmL button.on{background:#ffd23a;color:#222}#fmL h2{margin:0 0 2px;font-size:17px}
+#goalC{position:absolute;top:calc(62px + var(--st));left:50%;transform:translateX(-50%);max-width:52vw;padding:5px 12px;border:0;color:#fff;font:700 13px system-ui;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#goalC.rdy{background:#e8a317;color:#222}
 #diaryB{position:absolute;top:calc(60px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:21px;padding:0}#diaryN{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e8412f;font:900 12px/18px Arial;font-style:normal;text-align:center}
 #menuB{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:22px;font-weight:900;display:grid;place-items:center;padding:0}
 #money{position:absolute;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:min(186px,30vw);padding:6px 9px;font-weight:900}
@@ -159,6 +160,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 <div id="hud">
   <button id="menuB" class="gb" aria-label="Menu">☰</button>
   <button id="diaryB" class="gb" aria-label="Dole Diary" style="display:none">📓<i id="diaryN"></i></button>
+  <button id="goalC" class="gb" style="display:none"></button>
   <div id="clock" class="gb"><span id="clT">Wednesday</span><span id="clS"></span></div>
   <div id="money" class="gb">
     <div class="r rk" id="mRk"><span>🏷️</span><b id="mRank">Scumbag</b><i id="mRepUp"></i></div>
@@ -1948,9 +1950,10 @@ const Book = {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
     const M = SAVE, p = { stats: M.stats || {}, gr: M.gr || [0, 0, 0, 0], up: M.up | 0, gang: M.gang, rep: M.rep | 0 }, done = G.goals | 0;
     const rows = R.GOALS.map((g, i) => { const d = done >> i & 1, ok = !d && g[1](p);
-      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2;text-align:left"><span style="flex:1">' + (d ? '✅ ' : ok ? '⭐ ' : '⬜ ') + esc(g[0]) + '<br><small style="opacity:.7">€' + g[2] + (g[3] ? ' · +' + g[3] + ' rep' : '') + '</small></span>' + (ok ? '<button class="mb pri" data-g="' + i + '" style="width:auto;margin:0;padding:6px 12px">Claim</button>' : '') + '</div>'; }).join('');
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2;text-align:left"><span style="flex:1">' + (d ? '✅ ' : ok ? '⭐ ' : '⬜ ') + esc(g[0]) + '<br><small style="opacity:.7">€' + g[2] + (g[3] ? ' · +' + g[3] + ' rep' : '') + '</small></span>' + (ok ? '<button class="mb pri" data-g="' + i + '" style="width:auto;margin:0;padding:6px 12px">Claim</button>' : (!d && GOAL_DEST[i] ? '<button class="mb" data-go="' + i + '" style="width:auto;margin:0;padding:6px 12px">📍 Go</button>' : '')) + '</div>'; }).join('');
     $('bookC').innerHTML = '<h1>📓 THE DOLE <span>DIARY</span></h1><p>' + R.GOALS.filter((g, i) => done >> i & 1).length + ' of ' + R.GOALS.length + ' ticked off. Do them, then claim the reward.</p><div style="max-height:190px;overflow:auto">' + rows + '</div><button class="mb" id="bX">Close</button>';
     $('bookC').querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'goal', i: +b.dataset.g })));
+    $('bookC').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const d = goalDest(+b.dataset.go); if (d) { setGps(d); this.racing = false; this.close(); } }));
     $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
   feed() {
@@ -2045,7 +2048,17 @@ let msgT = 0, hudT = 0;
 function buzz(ms) { try { if (navigator.vibrate && TOUCH) navigator.vibrate(ms); } catch (e) {} }
 for (const [k, ms] of [['cash', 25], ['oof', 70], ['whistle', 50]]) { const o = SFX[k]; SFX[k] = function () { buzz(ms); return o.apply(this, arguments); }; }
 let diaryPrev = 0;
+function goalChip(m) {
+  const p = { stats: m.stats || {}, gr: m.gr || [0, 0, 0, 0], up: m.up | 0, gang: m.gang, rep: m.rep | 0 }, done = m.goals | 0, rd = R.goalsReady(p, done), c = $('goalC');
+  let i = R.GOALS.findIndex((g, k) => rd >> k & 1), ready = i >= 0;
+  if (!ready) i = R.GOALS.findIndex((g, k) => !(done >> k & 1));
+  G.goalI = i; G.goalReady = ready;
+  if (i < 0) { c.style.display = 'none'; return; }
+  c.style.display = ''; c.classList.toggle('rdy', ready);
+  c.textContent = ready ? '⭐ Claim: ' + R.GOALS[i][0] : '🎯 ' + R.GOALS[i][0] + (GOAL_DEST[i] ? '  📍' : GOAL_HINT[i] ? ' — ' + GOAL_HINT[i] : '');
+}
 function diaryBadge(m) {
+  goalChip(m);
   const p = { stats: m.stats || {}, gr: m.gr || [0, 0, 0, 0], up: m.up | 0, gang: m.gang, rep: m.rep | 0 };
   const rd = R.goalsReady(p, m.goals | 0), n = R.GOALS.filter((g, i) => rd >> i & 1).length;
   $('diaryB').style.display = ''; $('diaryN').style.display = n ? '' : 'none'; $('diaryN').textContent = n;
@@ -2129,9 +2142,24 @@ function destinations() {
   const h = R.HOUSES[G.house], D = [];
   if (h) D.push(['🏠', 'Your gaff', h.door[0], h.door[1]]);
   D.push(['📮', 'An Pósta', R.POST[0], R.POST[1] + 3], ['⚖️', 'Scrapyard', R.SCRAP[0], R.SCRAP[1]], ['🛴', 'Kujo & Bits', R.BIKE[0], R.BIKE[1] + 3], ['🍟', 'Charlie\'s Chipper', R.SHOPS[1][0], R.POST[1] + 3], ['🏇', 'Lucky Bets', R.BOOKIES[0], R.BOOKIES[1] + 3], ['🍺', 'The Offie', R.TILLS[0][0], R.TILLS[0][1] + 3],
-    ['🏴', 'The Lock-up', R.GANG_HQ[0], R.GANG_HQ[1]], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'Yer man', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
+    ['📱', 'Yer man out the back', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ['🏴', 'The Lock-up', R.GANG_HQ[0], R.GANG_HQ[1]], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'Yer man', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
   R.JOBS.forEach((j) => D.push([j[3], j[2].replace(/ for the community scheme$/, ''), j[0], j[1]]));
   return D;
+}
+const GOAL_DEST = { 0: 'An Pósta', 1: 'Scrapyard', 2: 'Kujo & Bits', 6: 'Litter-picking', 7: 'The Lock-up', 8: 'Yer man out the back', 9: 'Yer man', 10: 'The Offie', 12: 'Your gaff', 13: 'Lucky Bets' };
+const GOAL_HINT = { 3: 'Find a scooter and cut its lock', 4: 'Get wanted, then shake the Gardaí', 5: 'Earn rep by grafting', 11: 'Rob a till when the shop is quiet', 14: 'Keep earning rep', 15: 'Keep earning rep' };
+function goalDest(i) { const n = GOAL_DEST[i]; return n ? destinations().find((d) => d[1].startsWith(n)) : null; }
+let POI = null;
+function poiFrame() {
+  if (!G.me) return;
+  if (!POI) {
+    POI = [];
+    for (const d of destinations()) { if (d[1] === 'Your gaff' || d[0] === '🧹' || d[0] === '🌱' || d[0] === '🎨') continue;
+      const t = canvasTex(96, (x, n) => { x.font = '64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#0006'; x.beginPath(); x.arc(n / 2, n / 2, 44, 0, 7); x.fill(); x.fillText(d[0], n / 2, n / 2 + 4); });
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, transparent: true, depthWrite: false })); sp.scale.set(3.6, 3.6, 1); sp.position.set(d[2], 5.5, d[3]); sp.userData.x = d[2]; sp.userData.z = d[3]; scene.add(sp); POI.push(sp); }
+  }
+  const me = G.me.pos;
+  for (const sp of POI) { const dd = Math.hypot(sp.userData.x - me.x, sp.userData.z - me.z); sp.material.opacity = clamp((dd - 10) / 12, 0, 0.95); sp.visible = sp.material.opacity > 0.02; sp.position.y = 5.5 + Math.sin(clock * 2 + sp.userData.x) * 0.3; }
 }
 let gpsObj = null;
 function setGps(d) {
@@ -2380,6 +2408,7 @@ function bindInput() {
   $('mini').addEventListener('click', () => { if (G.state === 'play' && !anyMenu()) FMap.open(); });
   $('fmC').addEventListener('click', (e) => { const cv = $('fmC'), r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height; let best = null, bd = 30 * FMap.dpr; FMap.D.forEach((d) => { const p = FMap.P(d[2], d[3]), dd = Math.hypot(p[0] - px, p[1] - py); if (dd < bd) { bd = dd; best = d; } }); if (best) { setGps(best); FMap.close(); } });
   addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && G.state === 'play' && !e.repeat && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { if (FMap.isOpen) FMap.close(); else if (!anyMenu()) FMap.open(); } });
+  $('goalC').addEventListener('click', () => { if (G.goalReady) { Net.send({ t: 'goal', i: G.goalI }); return; } const d = goalDest(G.goalI); if (d) { setGps(d); flashMsg('📍 ' + d[1], 'Follow the arrow', 2.5); } else Book.diary(); });
   $('mDiary').addEventListener('click', () => { toggleMenu(false); Book.diary(); });
   $('diaryB').addEventListener('click', () => Book.diary());
   $('mFeed').addEventListener('click', () => { toggleMenu(false); Book.feed(); });
@@ -2423,7 +2452,7 @@ function frame(now) {
     if (G.me && G.me.ready) animatePlayer(G.me, dt);
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
-    gpsFrame(); trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
+    gpsFrame(); poiFrame(); trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
     hudFrame(dt);
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; miniFrame(); }
   } else { G.cam.yaw += dt * 0.05; horseFrame(dt); }
