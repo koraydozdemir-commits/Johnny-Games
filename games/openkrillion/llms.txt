@@ -10,7 +10,7 @@ Seven open-answer prompts, a 3-second preview, and 25 seconds per answer. Prepar
 
 Choose Begin Descent, read the category, type an answer, press Enter or Dive, confirm a proposed correction if shown, then continue. After round seven, Surface opens the score report and accepted-answer review.
 
-Daily resets at midnight America/New_York. Practice is separate. Settings, scores and current progress stay in your browser. This edition uses the sample question bank and has no shared score comparisons.
+Daily resets at midnight Europe/Dublin. Practice is separate. Settings, scores and current progress stay in your browser. This edition uses a rotating Irish question bank and has no shared score comparisons.
 
 ## Pages
 - [Play and expandable guide](https://www.johnnystudy.online/games/openkrillion/)

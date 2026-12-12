@@ -19,13 +19,13 @@ export const ROUNDS = 7;
 export const bandFor = score => [...BANDS].reverse().find(b => score >= b.min) || BANDS[0];
 export const normalize = value => String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
 export function etDate(now = Date.now()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
 export function resetAt(date) {
   const next = new Date(date + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
   const day = next.toISOString().slice(0, 10);
-  const probe = new Date(day + 'T04:00:00Z');
-  return etDate(probe) === day ? probe.getTime() : Date.parse(day + 'T05:00:00Z');
+  const summer = Date.parse(day + 'T00:00:00Z') - 3600000;
+  return etDate(summer) === day ? summer : summer + 3600000;
 }
 export function distance(a, b, limit = Infinity) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
