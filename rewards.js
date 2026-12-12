@@ -155,6 +155,19 @@
           function (n) { return n === 1 ? 'Arrest someone' : 'Make ' + n + ' arrests'; }]
       ]
     },
+    'Johnny Powers': {
+      icon: '⚡',
+      snap: function () {
+        var d = null; try { d = JSON.parse(ls('jg_powers_v1') || 'null'); } catch (e) {}
+        return d && typeof d === 'object' ? { q: num(d.quest) || 0, a: num(d.awaken) || 0 } : null;
+      },
+      tracks: [
+        ['q', 'Training goals', function (s) { return s.q; }, [[3, 10], [8, 20], [12, 40]],
+          function (n) { return 'Finish ' + n + ' goals'; }],
+        ['a', 'Awakenings', function (s) { return s.a; }, [[1, 30]],
+          function () { return 'Awaken once'; }]
+      ]
+    },
     'Dole Simulator': {
       icon: '📮',
       snap: function () {
