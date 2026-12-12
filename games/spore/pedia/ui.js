@@ -6,6 +6,7 @@
  */
 import { CATEGORIES, compareRows, counts, duplicateEntry, exportEntry, isLooseCreation, markViewed, nameOf, query, removeEntry, rename, toggleFav } from "./model.js";
 import { creatureTurntable } from "./preview.js";
+import { designOf } from "./friends.js";
 import { CREATION_KINDS, wrapCreation } from "../creations/format.js";
 import { planetImage, plantImage } from "../galaxy/planet-art.js";
 import { STAR_KINDS } from "../galaxy/gen.js";
@@ -20,6 +21,8 @@ const COMPARABLE = new Set(["creature", "species", "cell", "planet", "plant", "s
 const EXPORTABLE = new Set(["creature", "species", "cell", "planet", "plant", "tribal", "star", "building", "vehicle", "ship"]);
 /** In the Global Sporepedia: only creations, across every universe. */
 const GLOBAL_CATS = new Set(["creature", "cell", "building", "vehicle", "ship", "favourites", "recent"]);
+/** Friends share designs only. */
+const FRIEND_CATS = new Set(["creature", "cell", "plant", "building", "vehicle", "ship"]);
 const dateOf = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 
 /**
@@ -33,17 +36,20 @@ const dateOf = (t) => (t ? new Date(t).toLocaleDateString(undefined, { day: "num
  * @param {string} [o.open]   an entry id to open straight away
  * @param {boolean} [o.reducedMotion]
  * @param {{ load:() => Promise<object>, save:(pedia:object) => Promise<void> }} [o.global]  the Global Sporepedia
+ * @param {ReturnType<import("./friends.js").createFriends>} [o.friends]  the friends' Sporepedia
  * @param {(text:string) => Promise<string>} [o.onImport]   import a creation file; resolves to its new entry id
  * @param {(entry:object) => void} [o.onCopyHere]            copy a global creation into this universe
  * @param {(kind:string, data:object) => string|null} [o.thumb]  a portrait for a design (cells)
  */
 export function openPedia(o) {
   const S = o.session;
-  // Two scopes: this universe's Sporepedia, or the Global Sporepedia of every universe's creations.
+  // Three scopes: this universe's Sporepedia, every universe's creations, or your friends' shared creations.
   let scope = "local",
-    globalP = null;
-  const P = () => (scope === "global" ? globalP : S.pedia);
-  const save = () => (scope === "global" ? o.global?.save(globalP) : S.save());
+    globalP = null,
+    friendsP = null,
+    friendCount = 0;
+  const P = () => (scope === "global" ? globalP : scope === "friends" ? friendsP : S.pedia);
+  const save = () => (scope === "global" ? o.global?.save(globalP) : scope === "local" ? S.save() : undefined);
   const el = document.createElement("div");
   el.className = "pd";
   el.setAttribute("role", "dialog");
@@ -51,7 +57,7 @@ export function openPedia(o) {
   el.setAttribute("aria-labelledby", "pdTitle");
   el.innerHTML = `
     <div class="pdPanel">
-      <div class="pdTop"><div><small id="pdScopeName">${esc(S.meta.name)}</small><h2 id="pdTitle">Sporepedia</h2></div>${o.global ? `<div class="pdScope" role="radiogroup" aria-label="Collection"><button role="radio" aria-checked="true" data-scope="local">This universe</button><button role="radio" aria-checked="false" data-scope="global">All universes</button></div>` : ""}${o.onLibrary ? `<button class="pdBtn sm" id="pdLibrary" title="Browse every plant, rock and creature planets are built from">Ecosystem Library</button>` : ""}<button class="pdBtn" id="pdClose" aria-label="Close the Sporepedia">✕</button></div>
+      <div class="pdTop"><div><small id="pdScopeName">${esc(S.meta.name)}</small><h2 id="pdTitle">Sporepedia</h2></div>${o.global ? `<div class="pdScope" role="radiogroup" aria-label="Collection"><button role="radio" aria-checked="true" data-scope="local">This universe</button><button role="radio" aria-checked="false" data-scope="global">All universes</button>${o.friends ? `<button role="radio" aria-checked="false" data-scope="friends">Friends</button>` : ""}</div>` : ""}${o.onLibrary ? `<button class="pdBtn sm" id="pdLibrary" title="Browse every plant, rock and creature planets are built from">Ecosystem Library</button>` : ""}<button class="pdBtn" id="pdClose" aria-label="Close the Sporepedia">✕</button></div>
       <div class="pdBar">
         <label class="pdSearch"><span class="sr">Search</span><input type="search" id="pdQ" placeholder="Search names, planets, diets…" autocomplete="off" spellcheck="false"></label>
         <label><span class="sr">Sort by</span><select id="pdSort"><option value="recent">Newest</option><option value="oldest">Oldest</option><option value="name">Name</option><option value="rarity">Rarity</option><option value="danger">Danger</option></select></label>
@@ -59,6 +65,7 @@ export function openPedia(o) {
         ${o.onImport ? `<label class="pdSecondary pdImport" title="Import a creation file">⤒ Import<input type="file" id="pdFile" accept=".json,application/json" hidden></label>` : ""}
       </div>
       <p class="pdMsg" id="pdMsg" role="status" aria-live="polite"></p>
+      <button class="pdBtn sm" id="pdShareAll" hidden>Share all my creations with friends</button>
       <nav class="pdTabs" role="tablist" aria-label="Categories" id="pdTabs"></nav>
       <div class="pdCompareBar" id="pdCmpBar" hidden role="status"><span id="pdCmpText"></span><button class="pdBtn sm" id="pdCmpCancel">Cancel</button></div>
       <div class="pdGrid" id="pdGrid" role="list"></div>
@@ -139,7 +146,7 @@ export function openPedia(o) {
   /* ---- the list ---- */
   function renderTabs() {
     const c = counts(P());
-    $("#pdTabs").innerHTML = CATEGORIES.filter((k) => scope === "local" || GLOBAL_CATS.has(k.id)).map(
+    $("#pdTabs").innerHTML = CATEGORIES.filter((k) => scope === "local" || (scope === "global" ? GLOBAL_CATS : FRIEND_CATS).has(k.id)).map(
       (k) =>
         `<button role="tab" aria-selected="${k.id === cat}" data-cat="${k.id}"><span aria-hidden="true">${k.icon}</span>${k.name}<em>${k.id === "discovery" ? (c.discovery || 0) + (c.landmark || 0) : c[k.id] || 0}</em></button>`,
     ).join("");
@@ -156,7 +163,7 @@ export function openPedia(o) {
     const list = query(P(), { cat, text: $("#pdQ").value, sort: $("#pdSort").value, rarity: $("#pdRarity").value });
     const grid = $("#pdGrid");
     if (!list.length) {
-      const empty = {
+      const empty = scope === "friends" ? (friendCount ? "Your friends haven't shared one of these yet." : "Add friends on the Johnny Games home page to see their creations here.") : {
         creature: "Your creatures appear here as you design them. Discovered creatures are under Species.",
         species: "Explore planets in the galaxy to discover species.",
         cell: scope === "global" ? "Cell designs from every universe appear here." : "Your cell designs appear here, one per generation.",
@@ -176,7 +183,7 @@ export function openPedia(o) {
       .slice(0, 400)
       .map(
         (e) =>
-          `<button class="pdCard ${e.rarity === "Rare" || e.rarity === "Unique" ? "rare" : ""} ${e.kind}" role="listitem" data-id="${esc(e.id)}">${picture(e)}<span class="pdCardText"><b>${esc(nameOf(e))}</b><small>${esc(scope === "global" ? e.universe : cardSub(e))}</small></span>${e.fav ? `<i class="pdFav" aria-label="Favourite">★</i>` : ""}${e.owned ? `<i class="pdMine" title="Your creation">✦</i>` : ""}</button>`,
+          `<button class="pdCard ${e.rarity === "Rare" || e.rarity === "Unique" ? "rare" : ""} ${e.kind}" role="listitem" data-id="${esc(e.id)}">${picture(e)}<span class="pdCardText"><b>${esc(nameOf(e))}</b><small>${esc(scope === "local" ? cardSub(e) : scope === "friends" ? e.sub : e.universe)}</small></span>${e.fav ? `<i class="pdFav" aria-label="Favourite">★</i>` : ""}${e.owned ? `<i class="pdMine" title="Your creation">✦</i>` : ""}</button>`,
       )
       .join("");
     grid.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => (comparing ? finishCompare(b.dataset.id) : openDetail(b.dataset.id))));
@@ -241,10 +248,11 @@ export function openPedia(o) {
       ["Equipment", "equipment"],
       ["Outcome", "outcome"],
       ["Universe", "universe"],
+      ["Shared by", "from"],
     ])
       if (!((e.kind === "creature" || e.kind === "cell") && f === "sub")) add(e.owned && f === "place" ? "Made on" : k, e[f]);
     if (e.kind === "planet") add("Status", { discovered: "Discovered", explored: "Explored", catalogued: "Fully catalogued" }[e.status] || "Discovered");
-    add(e.owned ? "Created" : e.kind === "history" ? "When" : "Discovered", dateOf(e.discoveredAt || e.at));
+    add(e.owned ? "Created" : e.kind === "history" ? "When" : e.from ? "Shared" : "Discovered", dateOf(e.discoveredAt || e.at));
     if (e.owned && e.updatedAt && dateOf(e.updatedAt) !== dateOf(e.discoveredAt || e.at)) add("Last changed", dateOf(e.updatedAt));
     if (e.copiedFrom && P().entries[e.copiedFrom]) add("Copied from", nameOf(P().entries[e.copiedFrom]));
     if (e.by && !e.owned) add("First discovered by", e.by);
@@ -253,6 +261,20 @@ export function openPedia(o) {
   function openDetail(id) {
     const e = P().entries[id];
     if (!e) return;
+    // A friend's design is fetched the first time it's opened.
+    if (scope === "friends" && !designOf(e)) {
+      msg("Fetching " + nameOf(e) + "…");
+      o.friends.open(e).then(
+        () => {
+          if (!el.isConnected || scope !== "friends" || P().entries[id] !== e) return;
+          msg("");
+          openDetail(id);
+        },
+        (err) => msg(err.message, true),
+      );
+      return;
+    }
+    const mine = scope !== "friends";
     detailId = id;
     markViewed(P(), id);
     save();
@@ -266,7 +288,7 @@ export function openPedia(o) {
     d.hidden = false;
     d.innerHTML = `
       <div class="pdDHead"><button class="pdBtn" id="pdDBack" aria-label="Back to the list">←</button><div><h3 id="pdDName">${esc(nameOf(e))}</h3><small>${ICON[e.kind] || ""} ${esc([e.kind === "landmark" ? "Landmark" : e.sub, e.owned ? "Your creation" : null].filter(Boolean).join(" · "))}</small></div>
-        <button class="pdBtn" id="pdFavBtn" aria-pressed="${!!e.fav}" aria-label="${e.fav ? "Remove from favourites" : "Add to favourites"}">${e.fav ? "★" : "☆"}</button></div>
+        <button class="pdBtn" id="pdFavBtn" aria-pressed="${!!e.fav}" ${mine ? "" : "hidden "}aria-label="${e.fav ? "Remove from favourites" : "Add to favourites"}">${e.fav ? "★" : "☆"}</button></div>
       <div class="pdHero" id="pdHero">${rec ? "" : scope === "local" && e.kind === "planet" && S.planet(e.planetId) ? `<img src="${planetImage(S.planet(e.planetId), 220)}" alt="" width="220">` : scope === "local" && e.kind === "plant" && S.resolve(e) ? `<img src="${plantImage(S.resolve(e), 160)}" alt="" width="160">` : picture(e, "big")}</div>
       ${e.description || e.text ? `<p class="pdDesc">${esc(e.description || e.text)}</p>` : e.kind === "discovery" ? `<p class="pdDesc">${esc(e.name)}</p>` : ""}
       <form class="pdRename" id="pdRenameForm" hidden><label><span class="sr">New name</span><input maxlength="32" value="${esc(nameOf(e))}" autocomplete="off" spellcheck="false"></label><button class="pdPrimary">Save</button></form>
@@ -278,11 +300,12 @@ export function openPedia(o) {
       ${e.generations?.length ? `<h4>Generations</h4><div class="pdGens">${e.generations.map((g) => `<button data-go="${esc(g.id)}">${g.thumb ? `<img src="${g.thumb}" alt="" width="64" height="64">` : ""}<small>${esc(g.label)}</small></button>`).join("")}</div>` : ""}
       ${e.ref && P().entries[e.ref] ? `<div class="pdChips"><button data-go="${esc(e.ref)}">Open ${esc(nameOf(P().entries[e.ref]))}</button></div>` : ""}
       <div class="pdActions">
-        ${RENAMEABLE.has(e.kind) ? `<button class="pdSecondary" id="pdRename">✎ Rename</button>` : ""}
-        ${COMPARABLE.has(e.kind) ? `<button class="pdSecondary" id="pdCompare">⇄ Compare</button>` : ""}
-        ${EXPORTABLE.has(e.kind) ? `<button class="pdSecondary" id="pdExport">⤓ Export</button>` : ""}
+        ${mine && RENAMEABLE.has(e.kind) ? `<button class="pdSecondary" id="pdRename">✎ Rename</button>` : ""}
+        ${mine && COMPARABLE.has(e.kind) ? `<button class="pdSecondary" id="pdCompare">⇄ Compare</button>` : ""}
+        ${mine && EXPORTABLE.has(e.kind) ? `<button class="pdSecondary" id="pdExport">⤓ Export</button>` : ""}
         ${scope === "local" && (e.planetId || e.starId !== undefined) ? `<button class="pdSecondary" id="pdGalaxy">🌌 Show in galaxy</button>` : ""}
-        ${scope === "global" && o.onCopyHere ? `<button class="pdSecondary" id="pdCopyHere">⇣ Copy into this universe</button>` : ""}
+        ${o.friends && mine && o.friends.canShare(e) ? (o.friends.isShared(e) ? `<button class="pdSecondary" id="pdUnshare">✓ Shared · Stop sharing</button>` : `<button class="pdPrimary" id="pdShare">👥 Share with friends</button>`) : ""}
+        ${scope !== "local" && o.onCopyHere ? `<button class="pdSecondary" id="pdCopyHere">⇣ Copy into this universe</button>` : ""}
         ${e.owned && (e.record || e.design) ? `<button class="pdSecondary" id="pdDup">⧉ Duplicate</button>` : ""}
         ${(scope === "global" && e.owned) || isLooseCreation(e) ? `<button class="pdSecondary pdDanger" id="pdDelete">🗑 Delete</button>` : ""}
         ${e.owned && (e.record || e.design) && o.onEdit ? `<button class="pdPrimary" id="pdEdit">✏ Open in editor</button>` : ""}
@@ -303,6 +326,19 @@ export function openPedia(o) {
       o.onCopyHere(e);
       msg("Copied " + nameOf(e) + " into " + S.meta.name + ".");
     });
+    const sharing = async (btn, work, done) => {
+      btn.disabled = true;
+      try {
+        await work();
+        msg(done);
+        o.sfx?.("click");
+      } catch (err) {
+        msg(err.message, true);
+      }
+      if (el.isConnected && detailId === id && !d.hidden) openDetail(id);
+    };
+    on("#pdShare", () => sharing($("#pdShare"), () => o.friends.share(e), nameOf(e) + " is now in your friends' Sporepedias."));
+    on("#pdUnshare", () => sharing($("#pdUnshare"), () => o.friends.unshare(e), nameOf(e) + " is no longer shared."));
     on("#pdFavBtn", () => {
       toggleFav(P(), id);
       save();
@@ -338,7 +374,9 @@ export function openPedia(o) {
     });
     on("#pdNo", () => ($("#pdConfirm").hidden = true));
     on("#pdYes", () => {
+      const shared = o.friends?.isShared(e);
       if (!removeEntry(P(), id, scope === "global")) return;
+      if (shared) o.friends.unshare(e).catch((err) => msg(err.message, true));
       save();
       o.sfx?.("click");
       msg(nameOf(e) + " deleted.");
@@ -418,11 +456,13 @@ export function openPedia(o) {
     m.textContent = t;
     m.classList.toggle("bad", bad);
   };
+  const TITLES = { local: "Sporepedia", global: "Global Sporepedia", friends: "Friends' Sporepedia" };
   el.querySelectorAll("[data-scope]").forEach(
     (b) =>
       (b.onclick = async () => {
-        if (b.dataset.scope === scope) return;
-        if (b.dataset.scope === "global") {
+        const next = b.dataset.scope;
+        if (next === scope) return;
+        if (next === "global") {
           msg("Opening every universe's creations…");
           try {
             globalP = await o.global.load();
@@ -430,19 +470,49 @@ export function openPedia(o) {
             return msg("The Global Sporepedia couldn't be opened.", true);
           }
           msg("");
+        } else if (next === "friends") {
+          msg("Fetching your friends' creations…");
+          try {
+            const got = await o.friends.load();
+            friendsP = got.pedia;
+            friendCount = got.friends;
+          } catch (err) {
+            return msg(err.message, true);
+          }
+          msg("");
         }
-        scope = b.dataset.scope;
+        scope = next;
+        comparing = null;
+        $("#pdCmpBar").hidden = true;
         el.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.scope === scope)));
-        $("#pdScopeName").textContent = scope === "global" ? "Every universe" : S.meta.name;
-        $("#pdTitle").textContent = scope === "global" ? "Global Sporepedia" : "Sporepedia";
+        $("#pdScopeName").textContent = scope === "global" ? "Every universe" : scope === "friends" ? "Shared by your friends" : S.meta.name;
+        $("#pdTitle").textContent = TITLES[scope];
         thumbCache.clear();
         if (scope === "global" && !GLOBAL_CATS.has(cat)) cat = "creature";
+        if (scope === "friends") {
+          const have = counts(friendsP);
+          if (!FRIEND_CATS.has(cat) || !have[cat]) cat = [...FRIEND_CATS].find((k) => have[k]) || "creature";
+        }
+        // Sharing everything is offered while looking at what friends share.
+        $("#pdShareAll").hidden = scope !== "friends";
         if (!$("#pdDetail").hidden) closeDetail();
         renderTabs();
         renderGrid();
         o.sfx?.("click");
       }),
   );
+  if (o.friends) {
+    $("#pdShareAll").onclick = async () => {
+      const b = $("#pdShareAll");
+      b.disabled = true;
+      msg("Sharing your creations…");
+      const r = await o.friends.shareAll(Object.values(S.pedia.entries));
+      b.disabled = false;
+      if (r.error) msg((r.n ? "Shared " + r.n + ", then stopped: " : "") + r.error, true);
+      else msg(r.n ? "Shared " + r.n + " creation" + (r.n === 1 ? "" : "s") + " with your friends." : "Everything in this universe is already shared.");
+    };
+    o.friends.sync(Object.values(S.pedia.entries)).catch(() => {});
+  }
   const file = $("#pdFile");
   if (file)
     file.onchange = async () => {
@@ -452,7 +522,7 @@ export function openPedia(o) {
       if (f.size > 400_000) return msg("That file is too big to be a creation.", true);
       try {
         const id = await o.onImport(await f.text());
-        if (scope === "global") el.querySelector('[data-scope="local"]').click();
+        if (scope !== "local") el.querySelector('[data-scope="local"]').click();
         cat = P().entries[id]?.kind || cat;
         renderTabs();
         renderGrid();

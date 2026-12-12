@@ -42,6 +42,7 @@ import { openUniverses } from "./universe/ui.js";
 import { openGalaxy } from "./galaxy/ui.js";
 import { createGalaxyStart } from "./galaxy/start.js";
 import { openPedia } from "./pedia/ui.js";
+import { createFriends } from "./pedia/friends.js";
 import { openEcoLibrary } from "./ecolib/ui.js";
 import { setHomeworld } from "./ecolib/homeworld.js";
 import { asPedia, listGlobal, putGlobal, updateGlobal } from "./universe/global.js";
@@ -6619,6 +6620,10 @@ function openUniverseScreen(screen, arg, over = null) {
       reducedMotion: settings.reducedMotion,
       portrait: (rec) => creatureSnapshot(rec, { width: 120, height: 120 }),
       thumb: (kind, data) => (kind === "cell" ? cellThumb(data) : null),
+      friends: createFriends({
+        universeId: universe.meta.id,
+        thumb: (e) => e.thumb || (e.kind === "creature" ? creatureSnapshot(e.record, { width: 120, height: 120 }) : e.kind === "cell" ? cellThumb(e.record) : null),
+      }),
       global: {
         load: async () => asPedia(await listGlobal(universe.store)),
         save: async (p) => {
@@ -6633,7 +6638,7 @@ function openUniverseScreen(screen, arg, over = null) {
         return id;
       },
       onCopyHere: (g) => {
-        session.record({ id: "copy:" + Date.now().toString(36), kind: g.kind, owned: true, name: g.customName || g.name, sub: "From " + g.universe, stage: g.stage, diet: g.diet, record: g.record, design: g.design, thumb: g.thumb });
+        session.record({ id: "copy:" + Date.now().toString(36), kind: g.kind, owned: true, name: g.customName || g.name, sub: "From " + (g.from || g.universe), stage: g.stage, diet: g.diet, record: g.record, design: g.design, thumb: g.thumb });
       },
       onEdit: (entry) => {
         ui.close();

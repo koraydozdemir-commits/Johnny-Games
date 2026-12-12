@@ -1176,6 +1176,7 @@ html body.tribeMode.creatureMode .mobileControls,html body.tribeMode.creatureMod
 .pdScope{display:flex;padding:3px;border-radius:14px;background:#0006;border:1px solid #ffffff22;margin-left:auto}
 .pdScope button{min-height:38px;padding:0 12px;border-radius:11px;border:0;background:none;color:#cfe0e6;font:700 12.5px "Trebuchet MS",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
 .pdScope button[aria-checked=true]{background:#3fc26e;color:#062310}
+#pdShareAll{margin-top:8px;align-self:flex-start;width:auto}#pdShareAll[hidden]{display:none}
 @media (max-width:520px){.pdTop{flex-wrap:wrap}.pdScope{order:3;width:100%;margin:0}.pdScope button{flex:1}}
 body.cellSandbox #editorAccept::after{content:" · save copy"}.pd select{width:auto;padding-right:8px}
 @media (max-width:520px){.pdBar{grid-template-columns:1fr 1fr 1fr}.pdSearch{grid-column:1/-1}}
@@ -1601,7 +1602,7 @@ body.cellEditorMode #partsPanel .catalog{overflow-y:auto;overflow-x:hidden;min-h
 .gsFade p{margin:0;text-align:center;font-size:30px;font-weight:900;letter-spacing:.12em;color:#fff;text-shadow:0 2px 20px #000a;opacity:0;transition:opacity 1s}
 .gsFade p.show{opacity:1}.gsFade small{display:block;font-size:11px;letter-spacing:.4em;color:#ffffffc0}
 body.galaxyStart:not(.gsReady) #scene{visibility:hidden}
-body.galaxyStart>:not(#scene):not(.gs):not(.uv):not(.settingsScreen):not(.homeArrive):not(script){visibility:hidden!important}
+body.galaxyStart>:not(#scene):not(.gs):not(.uv):not(.pd):not(.gx):not(.ecl):not(.settingsScreen):not(.homeArrive):not(script){visibility:hidden!important}
 .homeArrive{position:fixed;inset:0;z-index:80;pointer-events:none;display:grid;place-items:center;transition:opacity 1.6s}
 .homeArrive p{margin:0;text-align:center;font-size:30px;font-weight:900;letter-spacing:.12em;color:#fff;text-shadow:0 2px 20px #000a}.homeArrive small{display:block;font-size:11px;letter-spacing:.4em;color:#ffffffc0}
 .gsBtn.gsSmall{min-height:40px;font-size:13px;opacity:.9}
