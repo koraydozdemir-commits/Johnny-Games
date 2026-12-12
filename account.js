@@ -5,7 +5,7 @@
   'use strict';
   var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
   var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
-  var doc = document, isPlay = /play\.html/i.test(location.pathname);
+  var doc = document, isPlay = /(play|chess)\.html/i.test(location.pathname);
   var SKIP_LS = /^(jg_account|jg_cfg_themes_events$)/;
   // Caches and chat sign-in data aren't save data, so they stay out of the backup.
   var SKIP_DB = /^(UnityCache|CachedXMLHttpRequest|firebase|\/idbfs-test)/;

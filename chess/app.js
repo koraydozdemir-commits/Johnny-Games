@@ -17,7 +17,10 @@ const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 const write = (key, value) => { try { value === null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} };
 
 const engine = new Engine();
-let account = read("jg_chess_account");
+let account = null;      // {player} for the signed-in Johnny Games account
+let token = "";
+const prefs = read("jg_chess_prefs") || {};
+const CLOCKS = { none: null, "3+2": [180000, 2000], "5+0": [300000, 0], "10+0": [600000, 0] };
 let game = new Chess();
 let session = null;      // {mode:"ranked"|"friend"|"bot", color, id, token, level, info, result, reason}
 let orientation = "white";
@@ -28,6 +31,7 @@ let reviewing = 0;       // generation counter, so a stale review can be dropped
 let busy = false;
 let searching = 0;       // generation of the active matchmaking loop
 let clockStamp = 0;
+let localStamp = 0;      // when the running local clock was last charged
 let soundOn = read("jg_chess_sound") !== false;
 let audio = null;
 
@@ -48,12 +52,14 @@ function sound(capture) {
     osc.connect(gain).connect(audio.destination); osc.start(t); osc.stop(t + 0.13);
   } catch (_) {}
 }
+const jg = () => read("jg_account") || {};
 async function api(body) {
+  if (jg().token) body = { jg_token: jg().token, ...body };
   let response;
   try { response = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   catch (_) { throw new Error("Can't reach the chess server. Check your connection."); }
   const data = await response.json().catch(() => ({ error: "The chess server sent an unreadable reply." }));
-  if (!response.ok) { const error = new Error(data.error || "Chess request failed."); error.data = data; error.status = response.status; throw error; }
+  if (!response.ok) { if (data.banned) window.JGBanned?.(data); const error = new Error(data.error || "Chess request failed."); error.data = data; error.status = response.status; throw error; }
   return data;
 }
 
@@ -63,15 +69,19 @@ const shownPly = () => viewPly ?? history().length;
 const over = () => !!session?.result;
 const live = () => !!session && !over();
 const waiting = () => session?.info?.status === "waiting";
-const myTurn = () => live() && !waiting() && viewPly === null && game.turn() === session.color[0];
+const online = () => !!session && (session.mode === "ranked" || session.mode === "friend");
+const isLocal = () => session?.mode === "local";
+const mySide = () => (isLocal() ? game.turn() : session.color[0]);
+const myTurn = () => live() && !waiting() && viewPly === null && game.turn() === mySide();
 function fenAt(ply) { const h = history(); return ply === 0 ? (h[0]?.before || game.fen()) : h[ply - 1].after; }
 function save() {
   if (!session) return write("jg_chess_session", null);
-  const { mode, color, id, token, level, result, reason } = session;
-  write("jg_chess_session", { mode, color, id, token, level, result, reason, pgn: game.pgn() });
+  chargeClock();
+  const { info, ...rest } = session;
+  write("jg_chess_session", { ...rest, pgn: game.pgn() });
 }
 function names() {
-  if (!session) return { white: "White", black: "Black" };
+  if (!session || isLocal()) return { white: "White", black: "Black" };
   if (session.mode === "bot") {
     const you = account?.player.name || "You", bot = BOTS[session.level].name;
     return session.color === "white" ? { white: you, black: bot } : { white: bot, black: you };
@@ -103,6 +113,7 @@ function renderBoard(animate) {
   const targets = selected ? position.moves({ square: selected, verbose: true }) : [];
   const board = $("board");
   board.replaceChildren();
+  $("board").classList.toggle("face", isLocal() && session.view === "face");
   for (const sq of squareOrder()) {
     const node = el("div", "sq " + (sq.light ? "light" : "dark")), p = position.get(sq.name);
     node.dataset.square = sq.name;
@@ -113,7 +124,7 @@ function renderBoard(animate) {
     if (sq.c === 0) node.append(el("span", "coord rank", sq.name[1]));
     if (sq.r === 7) node.append(el("span", "coord file", sq.name[0]));
     if (p) {
-      const img = el("img"); img.src = piece(p); img.alt = (p.color === "w" ? "white " : "black ") + p.type; img.draggable = false;
+      const img = el("img"); img.src = piece(p); img.alt = (p.color === "w" ? "white " : "black ") + p.type; img.draggable = false; img.dataset.color = p.color;
       node.append(img);
       if (animate && last && last.to === sq.name && img.animate) {
         const a = coords(last.from), b = coords(last.to), size = board.clientWidth / 8;
@@ -152,7 +163,18 @@ function formatClock(ms) {
   if (total < 20) return total.toFixed(1);
   return Math.floor(total / 60) + ":" + String(Math.floor(total % 60)).padStart(2, "0");
 }
+// Local games keep their own clock. It starts once White has moved.
+function chargeClock() {
+  if (!isLocal() || !session.clock) return;
+  const now = performance.now();
+  if (live() && history().length) session.clock[game.turn()] -= now - localStamp;
+  localStamp = now;
+}
 function clockFor(color) {
+  if (isLocal() && session.clock) {
+    const running = live() && history().length > 0 && game.turn() === color[0];
+    return { ms: session.clock[color[0]] - (running ? performance.now() - localStamp : 0), running };
+  }
   const info = session?.info;
   if (!info?.timed) return null;
   let ms = info[color + "_ms"];
@@ -183,6 +205,13 @@ function renderPlayers() {
   tickClocks();
 }
 function tickClocks() {
+  if (isLocal() && session.clock && live() && history().length && clockFor(game.turn() === "w" ? "white" : "black").ms <= 0) {
+    chargeClock();
+    const winner = game.turn() === "w" ? "b" : "w";
+    const material = game.board().flat().filter((p) => p && p.color === winner && p.type !== "k");
+    const canWin = material.length > 1 || material.some((p) => "pqr".includes(p.type));
+    finishGame(canWin ? (winner === "w" ? "1-0" : "0-1") : "1/2-1/2", "timeout");
+  }
   document.querySelectorAll(".clock").forEach((node) => {
     const clock = clockFor(node.dataset.color);
     if (!clock) return;
@@ -195,37 +224,42 @@ function tickClocks() {
 const REASONS = { checkmate: "by checkmate", resignation: "by resignation", timeout: "on time", stalemate: "by stalemate", repetition: "by repetition", agreement: "by agreement", "insufficient material": "by insufficient material", "fifty-move rule": "by the fifty-move rule" };
 function outcome() {
   if (!over()) return null;
-  if (session.result === "aborted") return { title: "Game aborted", detail: "No rating change." };
+  if (session.result === "aborted") return { title: "Game aborted", detail: session.reason === "declined" ? "Challenge declined." : "No rating change." };
   const how = REASONS[session.reason] || "";
   if (session.result === "1/2-1/2") return { title: "Draw", detail: how };
   const winner = session.result === "1-0" ? "white" : "black";
   const delta = session.info?.[session.color + "_delta"];
-  return { title: winner === session.color ? "You won!" : "You lost", detail: `${winner === "white" ? "White" : "Black"} wins ${how}` + (delta !== null && delta !== undefined ? ` · Elo ${delta >= 0 ? "+" : ""}${delta}` : "") };
+  const who = winner === "white" ? "White" : "Black";
+  return { title: isLocal() ? who + " wins!" : winner === session.color ? "You won!" : "You lost", detail: `${winner === "white" ? "White" : "Black"} wins ${how}` + (delta !== null && delta !== undefined ? ` · Elo ${delta >= 0 ? "+" : ""}${delta}` : "") };
 }
 function renderStatus() {
   const status = $("status"), done = outcome(), info = session?.info;
   let title = "No game yet.", detail = "Start one from the Play tab.";
   if (done) ({ title, detail } = done);
-  else if (waiting()) { title = "Waiting for your friend"; detail = "Send them the room code " + info.code + "."; }
+  else if (waiting()) { title = "Waiting for your friend"; detail = info.challenge ? "Challenge sent. They have 10 minutes to accept." : "Send them the room code " + info.code + "."; }
   else if (session) {
-    title = game.turn() === session.color[0] ? "Your move" : session.mode === "bot" ? "Computer is thinking…" : "Opponent's move";
-    detail = session.mode === "ranked" ? "Ranked · 10 minutes each" : session.mode === "friend" ? "Friendly game · no clock" : BOTS[session.level].name;
+    title = isLocal() ? (game.turn() === "w" ? "White to move" : "Black to move") : game.turn() === session.color[0] ? "Your move" : session.mode === "bot" ? "Computer is thinking…" : "Opponent's move";
+    const speed = info?.base_ms ? info.base_ms / 60000 + " min" + (info.inc_ms ? " + " + info.inc_ms / 1000 + "s" : "") : "no clock";
+    detail = session.mode === "ranked" ? "Ranked · " + speed : session.mode === "friend" ? "Friendly game · " + speed : isLocal() ? "Two players on this device" : BOTS[session.level].name;
     if (info?.first_move_ms != null) detail += " · first move needed within 60s";
     if (info?.draw_offer) detail = info.draw_offer === session.color ? "Draw offer sent." : "Your opponent offers a draw.";
   }
   status.replaceChildren(document.createTextNode(title), el("small", "", detail));
   const offered = live() && info?.draw_offer && info.draw_offer !== session.color;
   $("live-actions").classList.toggle("hidden", !live());
-  $("resign").textContent = history().length < 2 && session?.mode !== "bot" ? "Abort" : "Resign";
-  $("draw").classList.toggle("hidden", session?.mode === "bot");
-  $("draw").textContent = offered ? "Accept draw" : "Offer draw";
-  $("draw").disabled = waiting() || history().length < 2 || info?.draw_offer === session?.color;
+  $("resign").textContent = online() && history().length < 2 ? (waiting() ? "Cancel game" : "Abort") : "Resign";
+  $("draw").classList.toggle("hidden", session?.mode === "bot" || waiting());
+  $("draw").textContent = isLocal() ? "Agree draw" : offered ? "Accept draw" : "Offer draw";
+  $("draw").disabled = history().length < 2 || (online() && info?.draw_offer === session?.color);
+  $("undo").classList.toggle("hidden", online());
+  $("undo").disabled = !history().length || (session?.mode === "bot" && history().length < (session.color === "black" ? 2 : 1));
   $("decline").classList.toggle("hidden", !offered);
   $("review").classList.toggle("hidden", !(over() && history().length >= 2 && !review));
-  $("share").classList.toggle("hidden", !(waiting() && live()));
+  $("share").classList.toggle("hidden", !(waiting() && live() && info.code));
   $("code").textContent = info?.code || "";
-  const locked = live();
-  ["find", "create", "join", "bot", "signout"].forEach((id) => { $(id).disabled = locked; });
+  // Only an online game has to be finished first. Computer and local games can be replaced.
+  const locked = live() && online();
+  ["find", "create", "join", "bot", "local"].forEach((id) => { $(id).disabled = locked; });
 }
 function renderMoves() {
   const list = $("moves"), moves = history(), ply = shownPly();
@@ -314,6 +348,8 @@ function renderSummary() {
   box.append(acc, holder.firstChild, key, table);
 }
 function render(animate = false) {
+  // On phones the menu sits above the board until there is a game.
+  document.querySelector(".layout").classList.toggle("idle", !session);
   renderBoard(animate); renderPlayers(); renderStatus(); renderMoves(); renderReview();
   const done = outcome();
   if (!done) $("banner").classList.add("hidden");
@@ -331,11 +367,15 @@ function showBanner() {
   const done = outcome(), banner = $("banner");
   banner.replaceChildren(el("h3", "", done.title), el("p", "", done.detail));
   if (history().length >= 2) { const b = el("button", "btn primary wide", "★ Game Review"); b.onclick = runReview; banner.append(b); }
-  if (session.mode === "ranked") { const b = el("button", "btn wide", "New ranked match"); b.onclick = () => { reset(); tab("play"); findMatch(); }; banner.append(b); }
+  const again = session.mode === "ranked" ? ["New ranked match", () => { reset(); tab("play"); findMatch(); }]
+    : session.mode === "bot" ? ["Rematch", () => startBot(session.level, session.color)]
+    : isLocal() ? ["Rematch", () => startLocal(session.view, session.tc)] : null;
+  if (again) { const b = el("button", "btn wide", again[0]); b.onclick = again[1]; banner.append(b); }
   const close = el("button", "btn wide", "Close"); close.onclick = () => banner.classList.add("hidden"); banner.append(close);
   banner.classList.remove("hidden");
 }
 function finishGame(result, reason) {
+  chargeClock();
   session.result = result; session.reason = reason;
   selected = null; $("promotion").classList.add("hidden");
   save(); render(); showBanner(); refreshAccount();
@@ -348,11 +388,12 @@ function reset() {
   save(); say(); render();
 }
 function applyServer(info) {
-  if (!session || session.mode === "bot" || info.id !== session.id) return;
+  if (!online() || info.id !== session.id) return;
   if (session.info && info.version < session.info.version) return;
   const wasOver = over(), before = history().length, wasWaiting = waiting();
   session.info = info; clockStamp = performance.now();
   if (wasWaiting && info.status === "playing") { tab("game"); say("Your friend joined.", "success"); }
+  if (info.status === "playing" && !session.counted) { session.counted = true; countGame(); save(); }
   const next = new Chess(); if (info.pgn) next.loadPgn(info.pgn);
   const changed = next.history().length !== before;
   if (changed) { game = next; selected = null; }
@@ -366,17 +407,18 @@ function applyServer(info) {
 }
 async function poll() {
   const s = session;
-  if (s && s.mode !== "bot" && !s.result && !busy) {
+  if (online() && !s.result && !busy) {
     try { const data = await api({ action: "state", game_id: s.id }); if (session === s && !busy) applyServer(data.game); }
     catch (e) { if (session === s) { if (e.status === 404) reset(); say(e.message, "error"); } }
   }
   setTimeout(poll, document.hidden ? 5000 : 1100);
 }
+const showBoard = () => window.scrollTo({ top: 0 });
 function enterOnline(mode, data) {
   reset();
   session = { mode, color: data.color, id: data.game.id, token: data.token };
   orientation = data.color;
-  applyServer(data.game); save(); tab("game");
+  applyServer(data.game); save(); tab("game"); showBoard();
 }
 async function act(action, extra = {}) {
   if (busy || !live()) return;
@@ -387,10 +429,17 @@ async function act(action, extra = {}) {
 }
 function play(from, to, promotion) {
   const version = session.info?.version;
+  chargeClock();
+  const mover = game.turn();
   const move = game.move({ from, to, promotion: promotion || "q" });
   selected = null; sound(!!move.captured); render(!dragged);
-  if (session.mode === "bot") { save(); if (!checkLocalEnd()) botMove(); }
-  else act("move", { from, to, promotion: move.promotion, version });
+  if (online()) return act("move", { from, to, promotion: move.promotion, version });
+  if (isLocal()) {
+    if (session.clock && history().length > 1) session.clock[mover] += CLOCKS[session.tc][1];
+    if (session.view === "turn") { orientation = game.turn() === "w" ? "white" : "black"; render(); }
+  }
+  save();
+  if (!checkLocalEnd() && session.mode === "bot") botMove();
 }
 function checkLocalEnd() {
   if (!game.isGameOver()) return false;
@@ -437,7 +486,7 @@ $("board").addEventListener("pointerdown", (e) => {
   e.preventDefault(); dragged = false;
   if (selected && selected !== square && tryMove(selected, square)) return;
   const p = game.get(square);
-  if (!p || p.color !== session.color[0]) { selected = null; renderBoard(); return; }
+  if (!p || p.color !== mySide()) { selected = null; renderBoard(); return; }
   drag = { from: square, x: e.clientX, y: e.clientY, was: selected === square, p, ghost: null };
   selected = square; renderBoard();
 });
@@ -445,7 +494,7 @@ window.addEventListener("pointermove", (e) => {
   if (!drag) return;
   if (!drag.ghost) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-    drag.ghost = el("img", "ghost"); drag.ghost.src = piece(drag.p);
+    drag.ghost = el("img", "ghost" + (isLocal() && session.view === "face" && drag.p.color === "b" ? " upside" : "")); drag.ghost.src = piece(drag.p);
     drag.ghost.style.width = $("board").clientWidth / 7 + "px"; document.body.append(drag.ghost);
     $("board").querySelector(`[data-square="${drag.from}"] img`)?.classList.add("lifted");
   }
@@ -491,48 +540,97 @@ async function runReview() {
 function renderAccount() {
   $("signin").classList.toggle("hidden", !!account);
   $("signed").classList.toggle("hidden", !account);
-  $("account-chip").textContent = account ? `${account.player.name} · ${account.player.rating}` : "Not signed in";
-  if (!account) return;
-  const p = account.player;
-  $("rating").replaceChildren(el("strong", "", p.rating), el("span", "", `${p.wins}W ${p.losses}L ${p.draws}D${p.games < 10 ? " · provisional" : ""}`));
+  const p = account?.player;
+  $("account-chip").textContent = p ? `${p.name} · ${p.rating}` : jg().u || "Log in";
+  if (p) $("rating").replaceChildren(el("strong", "", p.rating), el("span", "", `${p.wins}W ${p.losses}L ${p.draws}D${p.games < 10 ? " · provisional" : ""}`));
+  const tc = prefs.ranked || "10+0";
+  $("ranked-tc").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === tc));
 }
-function setAccount(value) { account = value; write("jg_chess_account", value); renderAccount(); render(); }
+function setAccount(player) { account = player ? { player } : null; renderAccount(); render(); }
 async function refreshAccount() {
-  if (!account) return;
-  const secret = account.secret;
-  try { const data = await api({ action: "me", secret }); if (account?.secret === secret) setAccount({ secret, player: data.player }); }
-  catch (e) { if (e.status === 401) setAccount(null); }
+  const used = (token = jg().token || "");
+  if (!used) { setAccount(null); return renderFriends(); }
+  try {
+    const old = read("jg_chess_account");
+    const data = await api({ action: "me", ...(old?.secret ? { link_secret: old.secret } : {}) });
+    if (used !== token) return;
+    write("jg_chess_account", null);
+    setAccount(data.player);
+    // Rewards are only claimed once the site's coin wallet is there to receive them.
+    if (data.rewards && window.JGL?.earn) {
+      const { amount } = await api({ action: "claim" });
+      if (amount) { window.JGL.earn(amount, "♟️ Chess wins"); window.JGAccount?.sync(); }
+    }
+  } catch (e) { if (e.status === 401 || e.status === 403) setAccount(null); }
+}
+// Logging in or out happens in the site's account box, or in another tab.
+function watchLogin() {
+  if ((jg().token || "") === token) return;
+  stopSearch(); account = null; refreshAccount().then(loadFriends);
+}
+let friendData = null;
+function renderFriends() {
+  const list = $("friends"), box = $("challenges");
+  list.replaceChildren(); box.replaceChildren();
+  const data = token ? friendData : null;
+  box.classList.toggle("hidden", !data?.challenges.length);
+  if (!data) return;
+  const busyOnline = live() && online();
+  if (data.challenges.length) box.append(el("h2", "", "♟️ You've been challenged"));
+  for (const c of data.challenges) {
+    const row = el("div", "friend"), yes = el("button", "btn primary", "Accept"), no = el("button", "btn", "Decline");
+    row.append(el("b", "", c.from), el("span", "", c.base_ms ? c.base_ms / 60000 + " min" : "no clock"), yes, no);
+    yes.disabled = busyOnline;
+    yes.onclick = () => guard(yes, async () => { stopSearch(); enterOnline("friend", await api({ action: "accept", game_id: c.id })); await loadFriends(); });
+    no.onclick = () => guard(no, async () => { await api({ action: "refuse", game_id: c.id }); await loadFriends(); });
+    box.append(row);
+  }
+  if (!data.friends.length) return list.append(el("p", "hint", "Add friends on the Johnny Games home page to challenge them here."));
+  for (const f of data.friends) {
+    const row = el("div", "friend"), go = el("button", "btn", "Challenge");
+    row.append(el("i", f.online ? "dot on" : "dot"), el("b", "", f.username), go);
+    go.disabled = busyOnline;
+    go.onclick = () => guard(go, async () => {
+      stopSearch();
+      enterOnline("friend", await api({ action: "challenge", username: f.username, tc: $("friend-tc").value }));
+      say(`Challenge sent to ${f.username}.`, "success");
+    });
+    list.append(row);
+  }
+}
+let friendsStamp = "";
+async function loadFriends() {
+  if (!token) { friendData = null; friendsStamp = ""; return renderFriends(); }
+  try {
+    const data = await api({ action: "friends" }), stamp = JSON.stringify(data) + (live() && online());
+    if (stamp === friendsStamp) return;
+    const fresh = data.challenges.find((c) => !friendData?.challenges.some((old) => old.id === c.id));
+    friendData = data; friendsStamp = stamp; renderFriends();
+    if (fresh) { sound(); say(`${fresh.from} challenged you. Open the Play tab.`, "success"); }
+  } catch (_) {}
 }
 async function guard(button, work) {
   button.disabled = true;
   try { await work(); } catch (e) { say(e.message, "error"); }
   finally { button.disabled = false; renderStatus(); }
 }
-$("register").onclick = () => guard($("register"), async () => {
-  const data = await api({ action: "register", name: $("name").value });
-  setAccount({ secret: data.secret, player: data.player });
-  say("Account created. Copy your account key to use it on another device.", "success");
-});
-$("restore").onclick = () => guard($("restore"), async () => {
-  const secret = $("key").value.trim(), data = await api({ action: "me", secret });
-  setAccount({ secret, player: data.player }); say("Signed in.", "success");
-});
-$("copy-key").onclick = async () => {
-  try { await navigator.clipboard.writeText(account.secret); say("Account key copied. Keep it private.", "success"); }
-  catch (_) { prompt("Your account key (keep it private):", account.secret); }
+$("login").onclick = () => window.JGAccount ? window.JGAccount.open("login") : say("Log in on the Johnny Games home page first.", "error");
+$("ranked-tc").onclick = (e) => {
+  const value = e.target.dataset.v;
+  if (!value || searching) return;
+  prefs.ranked = value; write("jg_chess_prefs", prefs); renderAccount();
 };
-$("signout").onclick = () => { if (confirm("Sign out? You need your account key to get this rating back.")) { stopSearch(); setAccount(null); } };
 function searchUi(on) { $("find").classList.toggle("hidden", on); $("cancel").classList.toggle("hidden", !on); }
 function stopSearch() { searching = 0; searchUi(false); }
 let searches = 0;
 async function findMatch() {
-  if (!account) return say("Pick a player name first.", "error");
-  if (live() || searching) return;
-  const mine = (searching = ++searches), secret = account.secret, since = Date.now();
+  if (!account) return say("Log in first.", "error");
+  if ((live() && online()) || searching) return;
+  const mine = (searching = ++searches), since = Date.now(), tc = prefs.ranked || "10+0";
   searchUi(true);
   while (searching === mine) {
     try {
-      const data = await api({ action: "queue", secret });
+      const data = await api({ action: "queue", tc });
       if (data.game) {
         // A match found after cancelling is still ours; open it so it is not forfeited.
         stopSearch(); enterOnline("ranked", data); sound(); say("Opponent found.", "success"); return;
@@ -546,16 +644,16 @@ async function findMatch() {
 $("find").onclick = findMatch;
 $("cancel").onclick = async () => {
   stopSearch(); say("Search cancelled.");
-  try { const data = await api({ action: "cancel", secret: account.secret }); if (data.game) enterOnline("ranked", data); } catch (_) {}
+  try { const data = await api({ action: "cancel" }); if (data.game) enterOnline("ranked", data); } catch (_) {}
 };
 $("create").onclick = () => guard($("create"), async () => {
   stopSearch();
-  enterOnline("friend", await api({ action: "create", name: account?.player.name || "Player" }));
+  enterOnline("friend", await api({ action: "create", name: "Player", tc: $("friend-tc").value }));
   tab("play"); say("Room created. Send your friend the code.", "success");
 });
 $("join").onclick = () => guard($("join"), async () => {
   stopSearch();
-  enterOnline("friend", await api({ action: "join", code: $("room").value, name: account?.player.name || "Guest" }));
+  enterOnline("friend", await api({ action: "join", code: $("room").value, name: "Guest" }));
 });
 $("copy-link").onclick = async () => {
   const link = `${location.origin}${location.pathname}?room=${session.info.code}`;
@@ -563,14 +661,60 @@ $("copy-link").onclick = async () => {
   catch (_) { say("Copy isn't available here. Read out the room code instead.", "error"); }
 };
 $("room").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); });
-$("bot").onclick = () => {
+
+/* ---------- computer and same-device games ---------- */
+const replaceOk = () => !live() || !history().length || confirm("Leave the current game?");
+function startBot(level, side) {
   stopSearch(); reset();
-  session = { mode: "bot", color: $("side").value, level: $("level").value };
+  session = { mode: "bot", color: side === "random" ? (Math.random() < 0.5 ? "white" : "black") : side, level };
   orientation = session.color;
-  save(); render(); tab("game");
+  save(); render(); tab("game"); showBoard(); countGame();
   if (session.color === "black") botMove();
   else engine.start().catch((e) => say(e.message, "error"));
+}
+function startLocal(view, tc) {
+  stopSearch(); reset();
+  const time = CLOCKS[tc];
+  session = { mode: "local", color: "white", view, tc, clock: time ? { w: time[0], b: time[0] } : null };
+  orientation = "white"; localStamp = performance.now();
+  prefs.view = view; prefs.localTc = tc; write("jg_chess_prefs", prefs);
+  save(); render(); tab("game"); showBoard(); countGame();
+}
+$("bot").onclick = () => { if (replaceOk()) startBot($("level").value, $("side").value); };
+$("local").onclick = () => { if (replaceOk()) startLocal($("local-view").value, $("local-tc").value); };
+$("undo").onclick = () => {
+  if (!live() || online() || !history().length) return;
+  chargeClock(); game.undo();
+  // Against the computer, go back to your own turn.
+  if (session.mode === "bot" && game.turn() !== session.color[0] && history().length) game.undo();
+  if (isLocal() && session.view === "turn") orientation = game.turn() === "w" ? "white" : "black";
+  selected = null; viewPly = null; save(); render();
+  if (session.mode === "bot" && game.turn() !== session.color[0]) botMove();
 };
+
+/* ---------- player count ---------- */
+function visitorId() {
+  let id = "";
+  try {
+    id = localStorage.getItem("jg_analytics_visitor") || "";
+    if (!id) { id = crypto.randomUUID?.() || "v" + Date.now().toString(36) + Math.random().toString(36).slice(2); localStorage.setItem("jg_analytics_visitor", id); }
+  } catch (_) {}
+  return id;
+}
+async function countGame(started = true) {
+  try {
+    const { people, games } = await api({ action: "visit", visitor: visitorId(), started });
+    if (people) $("players").textContent = `♟️ ${people.toLocaleString()} ${people === 1 ? "person has" : "people have"} played · ${games.toLocaleString()} games`;
+  } catch (_) {}
+}
+// The home page's play count, recorded the same way as for every other game.
+function recordPlay() {
+  fetch("https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/site-analytics", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json", apikey: "sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV" },
+    body: JSON.stringify({ type: "play", game: "Johnny Chess", visitor: visitorId() }),
+  }).catch(() => {});
+}
 async function loadRanks() {
   const box = $("ranks");
   try {
@@ -590,7 +734,7 @@ async function loadRanks() {
 
 /* ---------- controls ---------- */
 document.querySelectorAll(".tabs button").forEach((b) => { b.onclick = () => tab(b.dataset.tab); });
-$("account-chip").onclick = () => tab("play");
+$("account-chip").onclick = () => { tab("play"); window.JGAccount?.open(); };
 $("first").onclick = () => go(0);
 $("prev").onclick = () => go(shownPly() - 1);
 $("next").onclick = () => go(shownPly() + 1);
@@ -604,11 +748,15 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") go(shownPly() + 1);
 });
 $("resign").onclick = () => {
-  if (!live() || !confirm($("resign").textContent + " this game?")) return;
-  if (session.mode === "bot") finishGame(session.color === "white" ? "0-1" : "1-0", "resignation");
-  else act("resign");
+  const question = isLocal() ? (game.turn() === "w" ? "White" : "Black") + " resigns?" : $("resign").textContent + "?";
+  if (!live() || !confirm(question)) return;
+  if (online()) act("resign");
+  else finishGame(mySide() === "w" ? "0-1" : "1-0", "resignation");
 };
-$("draw").onclick = () => act("draw");
+$("draw").onclick = () => {
+  if (!isLocal()) return act("draw");
+  if (confirm("Do both players agree to a draw?")) finishGame("1/2-1/2", "agreement");
+};
 $("decline").onclick = () => act("decline");
 $("review").onclick = runReview;
 
@@ -620,8 +768,11 @@ function restore() {
     const next = new Chess(); if (saved.pgn) next.loadPgn(saved.pgn);
     const { pgn, ...rest } = saved;
     session = rest; game = next; orientation = session.color;
+    // A local clock was saved with the time already used, so it simply carries on.
+    localStamp = performance.now();
+    if (session.mode === "local" && session.view === "turn") orientation = game.turn() === "w" ? "white" : "black";
     if (session.mode === "bot" && !BOTS[session.level]) throw new Error("unknown level");
-    if (session.mode !== "bot" && session.result) {
+    if (online() && session.result) {
       api({ action: "state", game_id: session.id }).then((d) => { if (session?.id === d.game.id) { session.info = d.game; render(); } }).catch(() => {});
     }
     if (live() && session.mode === "bot" && game.turn() !== session.color[0]) botMove();
@@ -630,9 +781,17 @@ function restore() {
 }
 const invite = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
 const restored = restore();
+if (prefs.view) $("local-view").value = prefs.view;
+if (prefs.localTc) $("local-tc").value = prefs.localTc;
 renderAccount(); soundIcon(); render();
 tab(restored && live() ? "game" : "play");
 if (/^[A-Z]{4}$/.test(invite)) { $("room").value = invite; if (!live()) { tab("play"); say("Press Join to play your friend."); } }
-refreshAccount();
+refreshAccount().then(loadFriends);
+countGame(false);
+recordPlay();
+setInterval(watchLogin, 1000);
+setInterval(() => { if (!document.hidden && !$("tab-play").classList.contains("hidden")) loadFriends(); }, 5000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+window.addEventListener("pagehide", save);
 poll();
 setInterval(tickClocks, 100);

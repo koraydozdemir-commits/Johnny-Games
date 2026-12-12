@@ -69,3 +69,13 @@ details{margin-top:9px;color:var(--muted);font-size:12px}
 .promos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.promos button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:#d9bd8a}.promos img{width:100%}
 footer{text-align:center;color:#8d806b;font-size:10px;padding:0 0 20px}footer a{color:inherit}
 @media(max-width:860px){.layout{--board:min(calc(100vw - 20px),680px,calc(100vh - 150px));grid-template-columns:minmax(0,var(--board));gap:10px}.stage{min-width:0;width:100%}.panel{max-width:none}}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.seg button{min-height:38px;border:1px solid var(--line);border-radius:9px;background:#17110d;font-weight:800;font-size:13px;color:var(--muted)}.seg button.on{background:#f4e5c2;color:#241706}
+.hint.small{margin-top:9px;font-size:11px}
+.challenges{border-color:#f0c66d}
+.friends{margin-top:10px}.friend{display:flex;align-items:center;gap:8px;padding:5px 0}.friend b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.friend span{color:var(--muted);font-size:11px}.friend .btn{min-height:34px}
+.dot{width:8px;height:8px;border-radius:50%;background:#6b6257}.dot.on{background:#43e97b}
+.board.face img[data-color="b"],.ghost.upside{rotate:180deg}
+.stage:has(.board.face) #top-player{rotate:180deg}
+.players{text-align:center;color:var(--muted);font-size:12px;margin:0 0 6px;min-height:18px}
+#live-actions{flex-wrap:wrap}
+@media(max-width:860px){.layout.idle .panel{order:-1}}

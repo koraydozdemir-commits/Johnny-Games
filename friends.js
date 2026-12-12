@@ -6,7 +6,7 @@
   'use strict';
   var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
   var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
-  var doc = document, isPlay = /play\.html/i.test(location.pathname);
+  var doc = document, isChess = /chess\.html/i.test(location.pathname), isPlay = isChess || /play\.html/i.test(location.pathname);
   var data = { friends: [], incoming: [], outgoing: [], groups: [] }, counts = { requests: 0, unread: 0 };
   var btn, m, view = 'list', tab = 'friends', chatWith = null, msgs = [], chatTimer = null, menuOpen = false, listeners = [];
   // group chat state: groupId is the open group, gInfo its name/members, panel = 'members' when the members sheet is open
@@ -41,7 +41,7 @@
   var lastUnread = -1, lastReq = -1;
   function presence() {
     if (!acct() || doc.visibilityState === 'hidden') return;
-    var body = { action: 'presence', playing: isPlay ? (new URLSearchParams(location.search).get('g') || '').slice(0, 60) : '' };
+    var body = { action: 'presence', playing: isChess ? 'Johnny Chess' : isPlay ? (new URLSearchParams(location.search).get('g') || '').slice(0, 60) : '' };
     if (window.JGAvatar && JGAvatar.wear) body.avatar = JGAvatar.wear();
     api(body).then(function (r) {
       if (r._status === 401 || r.error) return;

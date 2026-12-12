@@ -5,7 +5,7 @@
   'use strict';
   var API = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/site-analytics';
   var KEY = 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV';
-  var isPlay = /play\.html/i.test(location.pathname);
+  var isChess = /chess\.html/i.test(location.pathname), isPlay = isChess || /play\.html/i.test(location.pathname);
   var doc = document, root = doc.documentElement;
 
   // ---------- saved state ----------
@@ -538,7 +538,7 @@ html.jgl-party body{animation:jglHue 2s linear infinite}
     }
     if (!eventOn()) { applyTheme(equipped()); watchGrid(); }
     if (isPlay) {
-      var g = new URLSearchParams(location.search).get('g');
+      var g = isChess ? 'Johnny Chess' : new URLSearchParams(location.search).get('g');
       if (g) setTimeout(function () { recordLaunch(g); }, 1500);
       return;
     }

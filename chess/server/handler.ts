@@ -9,6 +9,12 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: cors });
 const FIRST_MOVE_MS = 60000;
+// Ranked is 5 or 10 minutes, to keep a small queue together. Friend games can also be 3+2 or untimed.
+const CLOCKS: Record<string, [number | null, number]> = {
+  none: [null, 0], "3+2": [180000, 2000], "5+0": [300000, 0], "10+0": [600000, 0],
+};
+const RANKED = ["5+0", "10+0"];
+const CHALLENGE_MS = 10 * 60000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 class Fail extends Error {
@@ -56,7 +62,8 @@ function publicGame(row: any) {
     white_name: row.white_name, black_name: row.black_name,
     white_rating: row.white_rating, black_rating: row.black_rating,
     white_delta: row.white_delta, black_delta: row.black_delta,
-    timed: !!row.base_ms,
+    timed: !!row.base_ms, base_ms: row.base_ms, inc_ms: row.inc_ms,
+    challenge: !!row.invited_id,
     white_ms: row.base_ms ? Math.max(0, time.white) : null,
     black_ms: row.base_ms ? Math.max(0, time.black) : null,
     first_move_ms: row.status === "playing" && row.base_ms && plies < 2
@@ -99,12 +106,85 @@ async function settle(db: any, row: any) {
     white_ms: Math.max(0, time.white), black_ms: Math.max(0, time.black),
   })).row;
 }
-async function requirePlayer(db: any, secret: unknown) {
-  const s = String(secret ?? "");
-  if (!/^[0-9a-f]{48}$/.test(s)) throw new Fail("Sign in to play rated games.", 401);
-  const player = unwrap<any>(await db.from("chess_players").select("*").eq("secret_hash", await sha256(s)).maybeSingle());
-  if (!player) throw new Fail("That account key was not recognised.", 401);
-  return player;
+// The signed-in Johnny Games account for a session token, or null. Banned accounts are refused.
+async function siteAccount(db: any, token: unknown) {
+  const t = String(token ?? "");
+  if (!/^[0-9a-f]{64}$/.test(t)) return null;
+  const session = unwrap<any>(await db.from("jg_sessions").select("account_id").eq("token_hash", await sha256(t)).maybeSingle());
+  if (!session) return null;
+  const acc = unwrap<any>(await db.from("jg_accounts").select("id,username,banned_at,ban_until,ban_reason")
+    .eq("id", session.account_id).maybeSingle());
+  if (!acc) return null;
+  // koray is a permanent admin and can't be banned (same rule as the accounts service).
+  if (acc.username !== "koray" && acc.banned_at && (!acc.ban_until || Date.parse(acc.ban_until) > Date.now())) {
+    throw new Fail("This account is banned.", 403, { banned: true, reason: acc.ban_reason, until: acc.ban_until });
+  }
+  return acc as { id: string; username: string };
+}
+async function requireAccount(db: any, body: any) {
+  const acc = await siteAccount(db, body.jg_token);
+  if (!acc) throw new Fail("Log in to your Johnny Games account first.", 401);
+  return acc;
+}
+// The chess rating attached to a site account, made on first use.
+// link_secret is an old chess account key: it moves that rating onto the site account.
+async function requirePlayer(db: any, body: any) {
+  const acc = await requireAccount(db, body);
+  const find = async () => unwrap<any>(await db.from("chess_players").select("*").eq("account_id", acc.id).maybeSingle());
+  const found = await find();
+  if (found) return found;
+  const secret = String(body.link_secret ?? "");
+  if (/^[0-9a-f]{48}$/.test(secret)) {
+    const linked = unwrap<any>(await db.from("chess_players").update({ account_id: acc.id })
+      .eq("secret_hash", await sha256(secret)).is("account_id", null).select("*").maybeSingle());
+    if (linked) return linked;
+  }
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const name = attempt ? `${acc.username} ${attempt + 1}` : acc.username;
+    const { data, error } = await db.from("chess_players")
+      .insert({ name, name_key: name.toLowerCase(), account_id: acc.id, secret_hash: await sha256(randomHex(24)) })
+      .select("*").single();
+    if (!error) return data;
+    if (error.code !== "23505") throw error;
+    const raced = await find();
+    if (raced) return raced;
+  }
+  throw new Fail("Could not set up your chess rating. Please try again.", 500);
+}
+async function unclaimed(db: any, playerId: string) {
+  const rows = unwrap<any[]>(await db.from("chess_rewards").select("amount").eq("player_id", playerId).is("claimed_at", null));
+  return rows.reduce((sum, r) => sum + r.amount, 0);
+}
+async function friendIds(db: any, me: string) {
+  const rows = unwrap<any[]>(await db.from("jg_friends").select("requester,addressee")
+    .or(`requester.eq.${me},addressee.eq.${me}`).eq("status", "accepted").limit(500));
+  const blocks = unwrap<any[]>(await db.from("jg_blocks").select("blocker,blocked")
+    .or(`blocker.eq.${me},blocked.eq.${me}`));
+  const blocked = new Set(blocks.flatMap((b) => [b.blocker, b.blocked]));
+  return rows.map((r) => (r.requester === me ? r.addressee : r.requester)).filter((id) => !blocked.has(id));
+}
+async function createGame(db: any, values: any, withCode: boolean) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { data, error } = await db.from("chess_games")
+      .insert({ ...values, code: withCode ? roomCode() : null }).select("*").single();
+    if (!error) return data;
+    if (error.code !== "23505") throw error;
+  }
+  throw new Fail("Could not create a game. Please try again.", 500);
+}
+function clockValues(tc: unknown) {
+  const [base, inc] = CLOCKS[String(tc)] ?? CLOCKS.none;
+  return { base_ms: base, inc_ms: inc, white_ms: base, black_ms: base };
+}
+// Seats the second player of a waiting game and starts it.
+async function sit(db: any, row: any, name: string) {
+  const token = randomHex(24), now = new Date().toISOString();
+  const data = unwrap<any>(await db.from("chess_games").update({
+    black_name: name, black_token: token, status: "playing",
+    version: row.version + 1, updated_at: now, turn_started_at: now,
+  }).eq("id", row.id).eq("version", row.version).eq("status", "waiting").select("*").maybeSingle());
+  if (!data) throw new Fail("That game is no longer open.", 409);
+  return { game: publicGame(data), token, color: "black" };
 }
 async function activeRatedGame(db: any, playerId: string) {
   for (const side of ["white_id", "black_id"]) {
@@ -123,63 +203,103 @@ const seat = (row: any, playerId: string) => {
 
 async function run(db: any, body: any) {
   const action = String(body.action ?? "");
-  if (action === "register") {
-    const name = cleanName(body.name);
-    if (name.length < 3) throw new Fail("Names need at least 3 letters or numbers.");
-    const secret = randomHex(24);
-    const { data, error } = await db.from("chess_players")
-      .insert({ name, name_key: name.toLowerCase(), secret_hash: await sha256(secret) }).select("*").single();
-    if (error?.code === "23505") throw new Fail("That name is taken. Try another.", 409);
-    if (error) throw error;
-    return { secret, player: publicPlayer(data) };
+  if (action === "me") {
+    const player = await requirePlayer(db, body);
+    return { player: publicPlayer(player), rewards: await unclaimed(db, player.id) };
   }
-  if (action === "me") return { player: publicPlayer(await requirePlayer(db, body.secret)) };
+  if (action === "claim") {
+    // Marking and reading in one update means a reward can only be handed out once.
+    const player = await requirePlayer(db, body);
+    const rows = unwrap<any[]>(await db.from("chess_rewards").update({ claimed_at: new Date().toISOString() })
+      .eq("player_id", player.id).is("claimed_at", null).select("amount"));
+    return { amount: rows.reduce((sum, r) => sum + r.amount, 0) };
+  }
+  if (action === "visit") {
+    return unwrap(await db.rpc("chess_visit", { p_visitor: String(body.visitor ?? ""), p_started: body.started === true }));
+  }
   if (action === "leaderboard") {
     const rows = unwrap<any[]>(await db.from("chess_players").select("*").gt("games", 0)
       .order("rating", { ascending: false }).order("games", { ascending: false }).limit(50));
     return { players: rows.map(publicPlayer) };
   }
   if (action === "queue") {
-    const player = await requirePlayer(db, body.secret);
+    const player = await requirePlayer(db, body);
     const active = await activeRatedGame(db, player.id);
     if (active) {
       unwrap(await db.from("chess_queue").delete().eq("player_id", player.id));
       return seat(active, player.id);
     }
-    const id = unwrap<string | null>(await db.rpc("chess_match", { p_player: player.id }));
+    const tc = RANKED.includes(body.tc) ? body.tc : "10+0";
+    const [base, inc] = CLOCKS[tc];
+    const id = unwrap<string | null>(await db.rpc("chess_match", { p_player: player.id, p_base: base, p_inc: inc }));
     if (!id) return { waiting: true };
     return seat(await fetchGame(db, id), player.id);
   }
   if (action === "cancel") {
-    const player = await requirePlayer(db, body.secret);
+    const player = await requirePlayer(db, body);
     unwrap(await db.from("chess_queue").delete().eq("player_id", player.id).is("game_id", null));
     // A pairing may already have happened; hand it back so it is not silently abandoned.
     const active = await activeRatedGame(db, player.id);
     return active ? seat(active, player.id) : { cancelled: true };
   }
   if (action === "create") {
-    const token = randomHex(24), name = cleanName(body.name) || "Player";
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const { data, error } = await db.from("chess_games")
-        .insert({ code: roomCode(), white_name: name, white_token: token }).select("*").single();
-      if (!error) return { game: publicGame(data), token, color: "white" };
-      if (error.code !== "23505") throw error;
-    }
-    throw new Fail("Could not create a room. Please try again.", 500);
+    const acc = await siteAccount(db, body.jg_token);
+    const token = randomHex(24), name = acc?.username ?? (cleanName(body.name) || "Player");
+    const data = await createGame(db, { white_name: name, white_token: token, ...clockValues(body.tc) }, true);
+    return { game: publicGame(data), token, color: "white" };
   }
   if (action === "join") {
     const code = String(body.code ?? "").toUpperCase();
     if (!/^[A-Z]{4}$/.test(code)) throw new Fail("Enter a 4-letter room code.");
+    const acc = await siteAccount(db, body.jg_token);
     const row = unwrap<any>(await db.from("chess_games").select("*").eq("code", code).maybeSingle());
     if (!row) throw new Fail("Room not found. Check the code.", 404);
     if (row.status !== "waiting") throw new Fail("That room is no longer open.", 409);
+    return sit(db, row, acc?.username ?? (cleanName(body.name) || "Guest"));
+  }
+  if (action === "friends") {
+    const me = await requireAccount(db, body);
+    const ids = await friendIds(db, me.id);
+    const people = ids.length ? unwrap<any[]>(await db.from("jg_accounts").select("id,username,last_seen").in("id", ids)) : [];
+    const friends = people.map((p) => ({ username: p.username, online: !!p.last_seen && Date.now() - Date.parse(p.last_seen) < 120000 }))
+      .sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username));
+    const waiting = unwrap<any[]>(await db.from("chess_games").select("*").eq("invited_id", me.id).eq("status", "waiting")
+      .gt("created_at", new Date(Date.now() - CHALLENGE_MS).toISOString()));
+    const challenges = waiting.filter((g) => ids.includes(g.white_account))
+      .map((g) => ({ id: g.id, from: g.white_name, base_ms: g.base_ms, inc_ms: g.inc_ms }));
+    return { friends, challenges };
+  }
+  if (action === "challenge") {
+    const me = await requireAccount(db, body);
+    const them = unwrap<any>(await db.from("jg_accounts").select("id,username")
+      .eq("username", String(body.username ?? "").toLowerCase()).maybeSingle());
+    if (!them || !(await friendIds(db, me.id)).includes(them.id)) throw new Fail("You can only challenge your friends.", 403);
+    const open = unwrap<any[]>(await db.from("chess_games").select("*").eq("white_account", me.id).eq("status", "waiting"));
+    // Don't message the same friend again while an earlier challenge to them is fresh.
+    const recent = open.some((g) => g.invited_id === them.id && Date.now() - Date.parse(g.created_at) < 60000);
+    for (const g of open) if (g.invited_id) await finish(db, g, "aborted", null, "replaced");
     const token = randomHex(24);
-    const data = unwrap<any>(await db.from("chess_games").update({
-      black_name: cleanName(body.name) || "Player", black_token: token, status: "playing",
-      version: row.version + 1, updated_at: new Date().toISOString(),
-    }).eq("id", row.id).eq("version", row.version).select("*").maybeSingle());
-    if (!data) throw new Fail("Someone else just joined that room.", 409);
-    return { game: publicGame(data), token, color: "black" };
+    const data = await createGame(db, {
+      white_name: me.username, white_token: token, white_account: me.id, invited_id: them.id, ...clockValues(body.tc),
+    }, false);
+    if (!recent) {
+      unwrap(await db.from("jg_messages").insert({
+        sender: me.id, recipient: them.id, body: "♟️ I challenged you to chess! Open Johnny Chess to accept.",
+      }));
+    }
+    return { game: publicGame(data), token, color: "white" };
+  }
+  if (action === "accept" || action === "refuse") {
+    const me = await requireAccount(db, body);
+    if (!UUID.test(String(body.game_id ?? ""))) throw new Fail("Unknown challenge.");
+    const row = await fetchGame(db, String(body.game_id));
+    if (row.invited_id !== me.id) throw new Fail("That challenge isn't for you.", 403);
+    if (row.status !== "waiting" || Date.now() - Date.parse(row.created_at) > CHALLENGE_MS) {
+      throw new Fail("That challenge has expired.", 409);
+    }
+    if (action === "accept") return sit(db, row, me.username);
+    await finish(db, row, "aborted", null, "declined");
+    return { declined: true };
   }
 
   const id = String(body.game_id ?? "");
