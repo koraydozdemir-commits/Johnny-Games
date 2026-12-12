@@ -1390,8 +1390,8 @@ const Net = {
       case 'bikes': setBikes(m.b); if (m.by && m.by === me.id) { Grind.stop(true); me.veh = m.k; rideLabel(); SFX.snap(); flashMsg('🔓 You nicked a ' + R.VEH[m.k].name + '!', 'Sell it out the back of Kujo & Bits 🛴 — or keep it', 3); } else if (m.by && Chat) { const o = G.players.get(m.by); if (o) Chat.sys('🔓 ' + o.name + ' nicked a ' + R.VEH[m.k].name); } return;
       case 'fenced': SFX.cash(); flashMsg('💶 +' + eur(m.got), 'The lad out the back took the ' + R.VEH[m.k].name + '. No questions asked.', 3); setTimeout(() => { Shop.render(); rideLabel(); }, 0); return;
       case 'kept': SFX.ok(); flashMsg(R.VEH[m.k].icon + ' The ' + R.VEH[m.k].name + ' is yours now', 'Fresh plates, new paint job', 3); settings.veh = m.k; saveSettings(); setTimeout(() => { Shop.render(); rideLabel(); }, 0); return;
-      case 'snatched': { const P2 = R.PHONES[m.k]; SFX.cash(); flashMsg('📱 Got a ' + P2[0] + '!', 'Worth about ' + eur(P2[1]) + ' to yer man in the chipper. Leg it!', 2.5); return; }
-      case 'flogged': SFX.cash(); flashMsg('📱 Flogged ' + m.n + ' phone' + (m.n > 1 ? 's' : '') + ' for ' + eur(m.got), 'Yer man says no refunds', 2.5); return;
+      case 'snatched': { const P2 = R.PHONES[m.k]; SFX.cash(); flashMsg('📱 Got a ' + P2[0] + '!', 'Worth about ' + eur(P2[1]) + ' to the fixer in the chipper. Leg it!', 2.5); return; }
+      case 'flogged': SFX.cash(); flashMsg('📱 Flogged ' + m.n + ' phone' + (m.n > 1 ? 's' : '') + ' for ' + eur(m.got), 'No refunds, says the fixer', 2.5); return;
       case 'sk': Sulky.set(m); return;
       case 'skok': Sulky.bet = m.h; SFX.pop(); if (Book.isOpen) { Book.racing = false; Book.close(); } flashMsg('🎟️ ' + eur(m.amt) + ' on ' + R.RUNNERS[m.h][0], 'Good luck', 2); return;
       case 'skres': if (m.got) { SFX.cash(); flashMsg('🏇 ' + R.RUNNERS[m.win][0] + ' won! You got ' + eur(m.got), '', 3.5); } else { SFX.nope(); flashMsg('🏇 ' + R.RUNNERS[m.win][0] + ' won', 'Not your horse', 3); } return;
@@ -1421,9 +1421,9 @@ const Net = {
       case 'loaned': SFX.cash(); flashMsg('💸 Mags gave you ' + eur(m.amt), 'You owe her ' + eur(m.owe) + ' within 2 days. Don\'t be late.', 3); return;
       case 'repaid': SFX.cash(); flashMsg(m.left ? '💸 Paid ' + eur(m.n) + ' — still owe ' + eur(m.left) : '💸 All square with Mags', '', 2); return;
       case 'mags': SFX.whistle(); flashMsg('💢 Mags\'s lads paid you a visit', (m.took ? 'They took ' + eur(m.took) + '. ' : 'You had nothing on you. ') + (m.left ? 'You still owe ' + eur(m.left) + ' and it\'s going up.' : 'You\'re square now.'), 3.5); return;
-      case 'lookout': SFX.cash(); flashMsg('👦 The young lads are watching out for you', 'They\'ll shout "Shades!" when the Gardaí are coming — for one day', 3); return;
-      case 'shades': SFX.whistle(); flashMsg('👦 "SHADES!"', (m.k === 2 ? 'The chopper' : m.k ? 'A squad car' : 'A Garda on foot') + ' is coming ' + Estate.dirTo(m.x, m.z), 2.5); return;
-      case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Bleedin\' typical.', '', 1.6); return;
+      case 'lookout': SFX.cash(); flashMsg('👦 The young lads are watching out for you', 'They\'ll shout "Gards!" when the Gardaí are coming — for one day', 3); return;
+      case 'shades': SFX.whistle(); flashMsg('👦 "GARDS!"', (m.k === 2 ? 'The chopper' : m.k ? 'A squad car' : 'A Garda on foot') + ' is coming ' + Estate.dirTo(m.x, m.z), 2.5); return;
+      case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Absolutely robbed.', '', 1.6); return;
       case 'upgd': SFX.cash(); flashMsg(R.UPG[m.k][1] + ' sorted', R.UPG[m.k][3], 2.5); return;
       case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' packages', 'Stand on a corner (📦 on the map) and buyers come to you', 3); return;
       case 'buyer': Deal.set(m); return;
@@ -1534,14 +1534,14 @@ function findAct() {
   if (near(me.pos, R.LOOKOUT[0], R.LOOKOUT[1], 4.5)) return G.money.look > 0 ? { k: 'none', t: '👦 The young lads are already watching out for you', dis: 1 } : { k: 'look', t: '👦 Pay the young lads to keep sketch (' + eur(R.LOOKOUT_COST) + '/day)', key: 'E' };
   if (near(me.pos, R.BOOKIES[0], R.BOOKIES[1], 4.5)) return { k: 'book', t: '🏇 Lucky Bets — the horses & scratch cards', key: 'E' };
   if (near(me.pos, R.SUPPLIER[0], R.SUPPLIER[1], 3.5)) {
-    if (R.rankOf(G.money.rep | 0) < R.DEAL_RANK) return { k: 'none', t: '🧥 Yer man doesn\'t know you — be a ' + R.RANKS[R.DEAL_RANK][1] + ' first', dis: 1 };
+    if (R.rankOf(G.money.rep | 0) < R.DEAL_RANK) return { k: 'none', t: '🧥 The plug doesn\'t know you — be a ' + R.RANKS[R.DEAL_RANK][1] + ' first', dis: 1 };
     if (G.money.pk >= R.MAX_PK) return { k: 'none', t: '📦 You can\'t carry any more packages', dis: 1 };
-    const n = Math.min(5, R.MAX_PK - G.money.pk); return { k: 'buyp', n, t: '📦 Buy ' + n + ' packages off yer man (' + eur(n * R.PK_COST) + ')', key: 'E' };
+    const n = Math.min(5, R.MAX_PK - G.money.pk); return { k: 'buyp', n, t: '📦 Buy ' + n + ' packages off the plug (' + eur(n * R.PK_COST) + ')', key: 'E' };
   }
   if (Deal.buyer && G.money.pk && near(me.pos, R.CORNERS[Deal.buyer.i][0], R.CORNERS[Deal.buyer.i][1], 4)) return { k: 'deal', t: '🤝 Sell them a package', key: 'E', cr: Deal.buyer.hint ? ['Looks a bit too clean-cut…', 3] : ['Sound enough', 0] };
   if (G.money.pk && !me.veh) for (const c of R.CORNERS) if (near(me.pos, c[0], c[1], 3.5)) return { k: 'none', t: '🧍 On the corner — buyers come to you', dis: 1 };
   if (near(me.pos, R.FENCE_SPOT[0], R.FENCE_SPOT[1], 4.5) && (G.money.phones || []).length) {
-    const ph = G.money.phones; return { k: 'flog', t: '📱 Flog ' + ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' to yer man for ' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)), key: 'E' };
+    const ph = G.money.phones; return { k: 'flog', t: '📱 Flog ' + ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' to the fixer for ' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)), key: 'E' };
   }
   for (let i = 0; i < R.TILLS.length; i++) {
     const T = R.TILLS[i]; if (!near(me.pos, T[0], T[1], 3.5)) continue;
@@ -1784,7 +1784,7 @@ const Sparks = {
   }
 };
 // ----- the post office queue -----
-const QLINES = ['"Story bud, long day?"', '"Yer one at the counter\'s been there twenty minutes."', '"Bleedin\' freezin\' out here."', '"Me cousin says the inspector\'s in today…"', '"Ah here, the machine\'s broke again."', '"Did ye see the horses on the green?"'];
+const QLINES = ['"Story bud, long day?"', '"Yer one at the counter\'s been there twenty minutes."', '"It's baltic out here."', '"Me cousin says the inspector\'s in today…"', '"Ah here, the machine\'s broke again."', '"Did ye see the horses on the green?"'];
 const Queue = {
   isOpen: false, t: 0, pos: 4, auld: 0, oiT: 0, timer: null,
   open() {
@@ -1830,7 +1830,7 @@ const Interview = {
     if (this.k >= 3) { C.innerHTML = '<h1>🕵️ THE <span>INSPECTOR</span></h1><p>Hmm. Let me have a think about that…</p>'; Net.send({ t: 'iv', q: this.q, a: this.a }); return; }
     const Q = R.QUESTIONS[this.q[this.k]];
     this.order = [0, 1, 2].sort(() => Math.random() - 0.5);
-    C.innerHTML = '<h1>🕵️ THE <span>INSPECTOR</span></h1><p>Your payment is suspended. Convince the Social Protekshun inspector you\'re genuinely skint. Question ' + (this.k + 1) + ' of 3.</p>' +
+    C.innerHTML = '<h1>🕵️ THE <span>INSPECTOR</span></h1><p>Your payment is suspended. Convince the Social Protekshun inspector you\'re genuinely broke. Question ' + (this.k + 1) + ' of 3.</p>' +
       '<div class="insp"><span class="f">🕵️</span><q>' + esc(Q[0]) + '</q></div>' + this.order.map((o) => '<button class="ans" data-o="' + o + '">' + esc(Q[1][o][0]) + '</button>').join('') +
       '<button class="mb" id="ivX" style="margin-top:12px">Walk out</button>';
     C.querySelectorAll('.ans').forEach((b) => b.addEventListener('click', () => { SFX.pop(); this.a.push(+b.dataset.o); this.k++; this.render(); }));
@@ -1839,7 +1839,7 @@ const Interview = {
   result(m) {
     const C = $('ivC');
     if (m.pass) { SFX.cash(); C.innerHTML = '<h1>✅ PAYMENT <span>RESTORED</span></h1><p>"Fine. But we\'ll be watching you." Your dole is back on and Suspicion is down to 45. Collect your payment at the counter if it\'s due.</p><button class="mb pri" id="ivOk">Grand</button>'; }
-    else { SFX.nope(); C.innerHTML = '<h1>❌ NOT <span>CONVINCED</span></h1><p>"I don\'t believe a word of it." Your payment stays suspended. You can try again tomorrow (in-game).</p><p>Tip: the more skint and innocent you sound, the better.</p><button class="mb" id="ivOk">Grand</button>'; }
+    else { SFX.nope(); C.innerHTML = '<h1>❌ NOT <span>CONVINCED</span></h1><p>"I don\'t believe a word of it." Your payment stays suspended. You can try again tomorrow (in-game).</p><p>Tip: the more broke and innocent you sound, the better.</p><button class="mb" id="ivOk">Grand</button>'; }
     $('ivOk').addEventListener('click', () => this.close());
   },
   close() { $('iv').classList.remove('open'); }
@@ -2030,7 +2030,7 @@ const Shop = {
     const gcard = (k) => { const Gd = R.GRINDERS[k], n = (M.gr || [])[k] || 0; return '<div class="item"><div class="ic">⚙️</div><h3>' + Gd.name + ' <small>Lv' + k + '</small></h3><p>' + esc(Gd.desc) + '<br><b>Cuts locks up to Lv' + Math.min(4, k + 1) + '</b>' + (n ? '<br>You have ' + n : '') + '</p><button class="mb gold" data-buyg="' + k + '"' + (M.cash < Gd.price || n >= R.MAX_GRINDERS ? ' disabled' : '') + '>Buy ' + eur(Gd.price) + '</button></div>'; };
     $('shopC').innerHTML = '<h1>🛴 KUJO <span>&amp; BITS</span></h1><p>"No questions asked, cash only, bud." You pay with what\'s in your pocket.</p><div class="bal"><span>💶 Pocket <b>' + eur(M.cash) + '</b></span></div>' + hot +
       '<div class="shsec">Rides</div><div class="items">' + card(1) + card(2) + card(3) + '</div>' +
-      '<div class="shsec">Motors — off yer man\'s lot round the back</div><div class="items">' + card(4) + card(5) + card(6) + '</div>' +
+      '<div class="shsec">Motors — off the lot round the back</div><div class="items">' + card(4) + card(5) + card(6) + '</div>' +
       '<div class="shsec">Angle grinders</div><p>Every grinder has 100% charge. Tougher locks burn through more — a Lv' + 2 + ' D-lock eats more than one cheap grinder. Grinding is loud: busy spots and slow cuts bring the Gardaí.</p><div class="items">' + gcard(1) + gcard(2) + gcard(3) + '</div><button class="mb" id="shX">Back</button>';
     $('shopC').querySelectorAll('[data-buyg]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'buyg', k: +b.dataset.buyg })));
     if (M.hot) { $('shFence').addEventListener('click', () => Net.send({ t: 'fence' })); $('shKeep').addEventListener('click', () => Net.send({ t: 'keep' })); }
@@ -2142,11 +2142,11 @@ function destinations() {
   const h = R.HOUSES[G.house], D = [];
   if (h) D.push(['🏠', 'Your gaff', h.door[0], h.door[1]]);
   D.push(['📮', 'An Pósta', R.POST[0], R.POST[1] + 3], ['⚖️', 'Scrapyard', R.SCRAP[0], R.SCRAP[1]], ['🛴', 'Kujo & Bits', R.BIKE[0], R.BIKE[1] + 3], ['🍟', 'Charlie\'s Chipper', R.SHOPS[1][0], R.POST[1] + 3], ['🏇', 'Lucky Bets', R.BOOKIES[0], R.BOOKIES[1] + 3], ['🍺', 'The Offie', R.TILLS[0][0], R.TILLS[0][1] + 3],
-    ['📱', 'Yer man out the back', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ['🏴', 'The Lock-up', R.GANG_HQ[0], R.GANG_HQ[1]], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'Yer man', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
+    ['📱', 'The Fixer', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ['🏴', 'The Lock-up', R.GANG_HQ[0], R.GANG_HQ[1]], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'The Plug', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
   R.JOBS.forEach((j) => D.push([j[3], j[2].replace(/ for the community scheme$/, ''), j[0], j[1]]));
   return D;
 }
-const GOAL_DEST = { 0: 'An Pósta', 1: 'Scrapyard', 2: 'Kujo & Bits', 6: 'Litter-picking', 7: 'The Lock-up', 8: 'Yer man out the back', 9: 'Yer man', 10: 'The Offie', 12: 'Your gaff', 13: 'Lucky Bets' };
+const GOAL_DEST = { 0: 'An Pósta', 1: 'Scrapyard', 2: 'Kujo & Bits', 6: 'Litter-picking', 7: 'The Lock-up', 8: 'The Fixer', 9: 'The Plug', 10: 'The Offie', 12: 'Your gaff', 13: 'Lucky Bets' };
 const GOAL_HINT = { 3: 'Find a scooter and cut its lock', 4: 'Get wanted, then shake the Gardaí', 5: 'Earn rep by grafting', 11: 'Rob a till when the shop is quiet', 14: 'Keep earning rep', 15: 'Keep earning rep' };
 function goalDest(i) { const n = GOAL_DEST[i]; return n ? destinations().find((d) => d[1].startsWith(n)) : null; }
 let POI = null;
@@ -2297,7 +2297,7 @@ const HELP = (TOUCH
   '<br><b>🔩 Copper:</b> building sites, boarded-up houses, phone boxes and the rail line (watch for trains). Sell it at the scrapyard — the price changes every day.' +
   '<br><b>🚨 Gardaí:</b> get seen grafting and they come after you. Break line of sight, outrun them, or hide in your gaff. Keep at it while wanted and it climbs to 5 stars: the helicopter at 4 (it sees you everywhere until it runs out of fuel), the Response Unit van at 5. Changing your tracksuit at home knocks off 2 stars. Get lifted and you lose everything in your pocket.' +
   '<br><b>⚙️ Angle grinders:</b> buy them at Kujo & Bits and cut the locks on 🔒 bikes outside the shops and in gardens. Locks go from Lv1 to Lv4: cheap grinders can\'t cut the toughest ones, and a tough lock can use up more than one grinder. Grinding is loud — the busier the spot and the longer you take, the likelier someone rings the Gardaí. Sell the bike out the back of Kujo & Bits, or keep it.' +
-  '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to yer man round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
+  '<br><b>📱 Robbing:</b> walk up to someone on their phone and snatch it, then flog it to the fixer round the back of Charlie\'s Chipper. Busy spots and witnesses mean the Gardaí get rung. Once you\'re a <b>Head</b>, you can rob the till at Lucky Bets or The Offie — hold the button while the alarm goes off, then run.' +
   '<br><b>🚗 Motors:</b> a hatchback or a van carries loads of copper; the Audex RZ3 is the fastest thing on the estate, but only Legends can buy one and the dole inspector goes mental if you pull up in it. You can\'t be knocked off in a car, but they can still box you in.' +
   '<br><b>📦 Packages:</b> once you\'re a Young Fella, yer man in the hoodie on the green (🧥) sells you packages. Stand on a corner (📦 on the map) and buyers walk up. Some are undercover Gardaí — if they look too clean-cut, leave it.' +
   '<br><b>🏇 Sulky Sunday:</b> every few minutes the horses race on the green. Bet at the rail (🏇 on the map) while bets are open — one bet each, and the whole estate watches.' +

@@ -146,7 +146,7 @@ for (const i of [2, 6, 9, 15, 19, 24, 33, 41, 52, 58, 63, 66]) {
   BIKE_SPOTS.push([x, z, h.face[1] ? Math.PI / 2 : 0, 'garden']);
 }
 // rep: who you are around the estate. Money buys things, rep unlocks them.
-export const RANKS = [[0, 'Scumbag'], [60, 'Young Fella'], [180, 'Known'], [450, 'Head'], [1000, 'Legend'], [2200, 'Kingpin']];
+export const RANKS = [[0, 'Scumbag'], [60, 'Runner'], [180, 'Known'], [450, 'Head'], [1000, 'Legend'], [2200, 'Kingpin']];
 export const rankOf = (rep) => { let r = 0; for (let i = 0; i < RANKS.length; i++) if (rep >= RANKS[i][0]) r = i; return r; };
 export const VEH_RANK = [0, 0, 0, 2, 1, 2, 4];   // the dealers only sell to people with a name: Suk-Kon needs Known, the RZ3 Legend   // the Suk-Kon dealer only sells to people who are Known
 export const FENCE = [0, 120, 450, 1600]; // what the lad out the back of Kujo & Bits gives you for a hot bike
@@ -161,18 +161,18 @@ export function crowdAt(x, z) {
   return Math.min(1, c);
 }
 // ----- robbing -----
-// phones you can snatch off people walking about (fictional models), and what yer man in the chipper gives for them
+// phones you can snatch off people walking about (fictional models), and what the fixer in the chipper gives for them
 export const PHONES = [null, ['Brick', 25], ['Gnome A12', 70], ['yPhone 13', 180], ['yPhone 15 Pro', 420]];
 export const MAX_PHONES = 6;
 export const FENCE_SPOT = [31, -10];          // the back of Charlie's Chipper
 export const TILLS = [[56, -10, 'The Offie']];
 // ----- the bookies -----
 export const BOOKIES = [44, -10];
-export const RUNNERS = [['Northside Nora', 2], ['Gee-Eyed Gerry', 3], ['Dole Day Dancer', 4], ['Sham Rock', 6], ['Bleedin\' Deadly', 10]];
+export const RUNNERS = [['Northside Nora', 2], ['Gee-Eyed Gerry', 3], ['Dole Day Dancer', 4], ['Sham Rock', 6], ['Sketchy Steve', 10]];
 export const STAKES = [10, 50, 100, 500];
 export const SCRATCH = 5;
 // ----- the gaff -----
-export const UPG = [['shed', '🛖 Shed', 800, 'Keep up to 80 kg of copper at home'], ['gym', '🏋️ Home gym', 600, 'Sprint for twice as long'], ['garage', '🚘 Garage', 2500, 'Out of sight, out of mind: your stash raises half the Suspicion'], ['tv', '📺 Massive telly', 900, 'The lads are impressed: +15 rep'], ['ext', '🧱 Extension', 5000, 'A proper gaff now: +40 rep']];
+export const UPG = [['shed', '🛖 Shed', 800, 'Keep up to 80 kg of copper at home'], ['gym', '🏋️ Home gym', 600, 'Sprint for twice as long'], ['garage', '🚘 Garage', 2500, 'Out of sight, out of mind: your stash raises half the Suspicion'], ['tv', '📺 Massive telly', 900, 'Everyone\'s talking about it: +15 rep'], ['ext', '🧱 Extension', 5000, 'A proper gaff now: +40 rep']];
 export const UPG_REP = [0, 0, 0, 15, 40];
 export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
@@ -197,7 +197,7 @@ export const GOALS = [
   ['Buy an angle grinder', (p) => p.gr.some((x, i) => i && x > 0), 60, 0],
   ['Nick a bike', (p) => p.stats.bikes >= 1, 100, 5],
   ['Lose the Gardaí', (p) => p.stats.esc >= 1, 100, 5],
-  ['Become a Young Fella', (p) => rk(p) >= 1, 150, 0],
+  ['Become a Runner', (p) => rk(p) >= 1, 150, 0],
   ['Do 3 odd jobs for the scheme', (p) => (p.stats.jobs || 0) >= 3, 120, 0],
   ['Join a gang', (p) => !!p.gang, 150, 5],
   ['Flog 5 phones', (p) => (p.stats.phones || 0) >= 5, 150, 0],
@@ -821,7 +821,7 @@ export class Sim {
       case 'buyp': {
         const n = Math.max(1, Math.min(MAX_PK - p.pk, m.n | 0));
         if (busy || !near(p.pos, SUPPLIER, 5) || p.pk >= MAX_PK) return;
-        if (rankOf(p.rep) < DEAL_RANK) return this.note(p, 'Yer man doesn\'t know you. Come back when you\'re a ' + RANKS[DEAL_RANK][1], 1);
+        if (rankOf(p.rep) < DEAL_RANK) return this.note(p, 'The plug doesn\'t know you. Come back when you\'re a ' + RANKS[DEAL_RANK][1], 1);
         if (p.cash < n * PK_COST) return this.note(p, 'That\'s ' + n * PK_COST + ' for ' + n, 1);
         p.cash -= n * PK_COST; p.pk += n; this.out.send(p.id, { t: 'gotpk', n }); this.me(p);
         return;
