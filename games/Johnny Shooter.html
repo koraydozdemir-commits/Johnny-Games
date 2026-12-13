@@ -162,6 +162,13 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
 #dead .face{width:72px;height:72px;border-radius:16px}
 #dead b{font-size:clamp(18px,4vw,28px);font-weight:900;text-shadow:0 2px 8px #000}
 #dead small{font-weight:700;color:#ffc9d3}
+/* shared base UI layout */
+#plist{position:absolute}.me span{color:#ffe36b}
+#jbGuns{position:absolute;bottom:calc(10px + var(--sb));left:50%;transform:translateX(-50%);display:flex}
+html:not(.touch) #bar{bottom:calc(74px + var(--sb))}
+html:not(.touch) #keys{bottom:calc(126px + var(--sb))}
+@media (max-width:600px){.touch #jbGuns{bottom:calc(272px + var(--sb))}}
+@media (orientation:portrait){#hud #rot{top:calc(104px + var(--st))}}
 </style>
 </head>
 <body>
@@ -254,6 +261,7 @@ input[type=range]{width:min(52%,220px);accent-color:#8b6cff;height:30px}
   <div class="btns"><button id="bClose">Close</button></div>
 </div></div>
 
+<script src="js/base-ui.js"></script>
 <script type="module">
 'use strict';
 const BASE = /\/games\//.test(decodeURIComponent(location.pathname)) ? '../' : './';
@@ -1350,6 +1358,27 @@ function swapWeapon(dir = 1, to) {
   if (!WEAPONS[p.w].streak) p.prevW = p.w;
   p.w = n; p.reloadT = 0; p.fireCD = 0.35; setScope(false); VM.setGun(n); if (p.veh) setBotGun(p); hudAmmo(true);
 }
+// ======================= base UI (top bar, player rows, weapon slots) =======================
+function setupBase() {
+  const slots = document.createElement('div'); slots.id = 'jbGuns'; $('hud').appendChild(slots);
+  const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
+  let sig = '', lsig = '';
+  slots.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('button'); if (b) swapWeapon(0, +b.dataset.w); });
+  window.JBase({
+    name: () => myProfile().name, hp: () => (G.player ? G.player.hp : 100), bag: 'jbGuns',
+    tick: () => {
+      const p = G.player; if (!p || !p.ks) return;
+      const have = p.veh && p.veh.type === 'tank' ? [] : WEAPONS.map((_, i) => i).filter((i) => hasWeapon(p, i));
+      const s = have.join() + '|' + p.w;
+      if (s !== sig) { sig = s; slots.innerHTML = have.map((i) => '<button data-w="' + i + '" class="' + (p.w === i ? 'on' : '') + '" aria-label="' + WEAPONS[i].name + '"><i>' + (i + 1) + '</i>' + WEAPONS[i].icon + '</button>').join(''); }
+      const top = [...G.actors].sort((a, b) => (b.kills || 0) - (a.kills || 0)).slice(0, 8);
+      const h = '<div class="hd"><span>Players</span><span>KOs</span></div>' + top.map((a) => '<div class="r' + (a === p ? ' me' : '') + '"><span>' + esc(a.name) + '</span><span>' + (a.kills || 0) + '</span></div>').join('');
+      if (h !== lsig) { lsig = h; rows.innerHTML = h; }
+      // the kill feed sits under the player rows while they're showing
+      $('feed').style.top = rows.offsetHeight ? rows.offsetTop + rows.offsetHeight + 6 + 'px' : '';
+    },
+  });
+}
 // ======================= chat =======================
 // Roblox-style chat: the log sits top-left and fades out, "/" or Enter (or the 💬 button) opens the box.
 // The room filters and relays every message (workers/*/worker.js 'chat').
@@ -2396,7 +2425,7 @@ async function init() {
   await prepareActor(G.player);
   VM.build();
   snapOf(G.player.wear, { size: 320, ry: 0.4 }).then((u) => { if (u) $('mPic').innerHTML = '<img src="' + u + '" alt="Your avatar">'; });
-  bindInput(); bindMenu(); setupChat();
+  bindInput(); bindMenu(); setupChat(); setupBase();
   G.state = 'menu'; renderMenu(); $('menu').classList.add('open');
   $('load').style.display = 'none';
   requestAnimationFrame(frame);

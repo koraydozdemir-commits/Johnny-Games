@@ -151,6 +151,16 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 #cells small{display:block;font-size:15px;font-weight:700;color:#d6e0ea;margin-top:8px}
 #cells i{display:block;font-style:normal;font-size:30px;font-weight:900;margin-top:10px;color:#ffcf3a}
 #photoUI{display:none;position:fixed;inset:0;z-index:60;pointer-events:none}body.photo #photoUI{display:block}body.photo #hud,body.photo #whm,body.photo #tc{visibility:hidden}#photoUI button{pointer-events:auto;position:absolute;border:0;border-radius:50%;font-size:26px;background:#fffd;width:60px;height:60px}#phShot{right:24px;top:50%;transform:translateY(-50%)}#phX{right:24px;top:16px;width:44px!important;height:44px!important;font-size:18px!important}
+/* shared base UI layout */
+#diaryB{top:calc(8px + var(--st))}
+#jbItems{position:absolute;bottom:calc(10px + var(--sb));left:50%;transform:translateX(-50%);display:flex}
+#act{bottom:calc(84px + var(--sb))!important}#stam{bottom:calc(74px + var(--sb))!important}
+#plist{position:absolute}
+.touch #tc #ride{bottom:calc(124px + var(--sb))}
+#tc #jump{width:80px;height:80px;right:calc(26px + var(--sr));bottom:calc(30px + var(--sb))}
+@media (max-height:420px){.touch #tc #ride{right:calc(98px + var(--sr));bottom:calc(92px + var(--sb))}#tc #jump{width:66px;height:66px;bottom:calc(16px + var(--sb))}#act{bottom:calc(64px + var(--sb))!important}#stam{bottom:calc(57px + var(--sb))!important}}
+@media (max-width:600px){.touch #hud #jbItems{bottom:calc(224px + var(--sb))}.touch #act{bottom:calc(276px + var(--sb))!important}}
+@media (max-height:420px){#hud #mini{width:72px;height:72px}}
 </style>
 </head>
 <body>
@@ -189,6 +199,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
   <div id="stk"><div id="knob"></div></div>
   <button id="ride" class="tb" aria-label="Hop on or off">🛴</button>
   <button id="run" class="tb" aria-label="Sprint">🏃</button>
+  <button id="jump" class="tb" aria-label="Jump"></button>
 </div>
 <div id="vig"></div>
 <div id="fmap"><canvas id="fmC"></canvas><div id="fmL"></div></div>
@@ -225,6 +236,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 <div class="ov" id="shop"><div class="card" id="shopC"></div></div>
 <div class="ov" id="book"><div class="card" id="bookC"></div></div>
 <div id="cells"><div class="cc"><b>🚔 A night in the cells</b><small id="cellsT"></small><i id="cellsN"></i></div></div>
+<script src="js/base-ui.js"></script>
 <script type="module">
 'use strict';
 const BASE = /\/games\//.test(decodeURIComponent(location.pathname)) ? '../' : './';
@@ -2423,6 +2435,43 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { IN.keys = {}; IN.jx = IN.jy = 0; Graft.stop(); } });
 }
 
+// ======================= base UI (top bar, player rows, item slots, jump) =======================
+let hopY = 0, hopV = 0;
+function hop() { const me = G.me; if (me && me.ready && !me.veh && !me.stun && hopY <= 0 && G.state === 'play' && !anyMenu()) hopV = 5.2; }
+function hopFrame(dt) {
+  if (hopY <= 0 && hopV <= 0) return;
+  hopV -= 17 * dt; hopY = Math.max(0, hopY + hopV * dt); if (hopY === 0) hopV = 0;
+  if (G.me.veh) hopY = hopV = 0;
+  G.me.root.position.y += hopY;
+}
+function setupBase() {
+  const items = document.createElement('div'); items.id = 'jbItems'; $('hud').appendChild(items);
+  const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
+  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
+  const use = (i) => { if (G.state === 'play' && !anyMenu() && LIST[i]) LIST[i][2](); };
+  items.innerHTML = LIST.map((it, i) => '<button data-i="' + i + '" aria-label="' + it[1] + '"><i>' + (i + 1) + '</i>' + it[0] + '<small>' + it[1] + '</small></button>').join('');
+  items.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); b.blur(); use(+b.dataset.i); } });
+  addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if (e.key === ' ') hop(); else if (e.key >= '1' && e.key <= '5' && !e.repeat) use(+e.key - 1);
+  });
+  $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); hop(); });
+  const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let lsig = '';
+  window.JBase({
+    name: () => G.me && G.me.name, hp: () => 100, bag: 'jbItems',
+    tick: () => {
+      const all = [...G.players.values()];
+      const h = '<div class="hd"><span>Players (' + all.length + ')</span></div>' + all.slice(0, 8).map((p) => '<div class="r' + (p.isMe ? ' me' : '') + '"><span>' + esc2(p.name) + '</span></div>').join('');
+      if (h !== lsig) { lsig = h; rows.innerHTML = h; }
+      $('jump').style.display = G.me && G.me.veh ? 'none' : '';
+      // the money panel and minimap make room for the player rows
+      const m = $('money'), mm = $('mini');
+      if (rows.offsetHeight) { m.style.top = rows.offsetTop + rows.offsetHeight + 4 + 'px'; mm.style.top = m.offsetTop + m.offsetHeight + 6 + 'px'; }
+      else m.style.top = mm.style.top = '';
+    },
+  });
+}
 // ======================= main loop =======================
 let pr = 1, maxPR = 1, ema = 16, prT = 0, last = 0, miniT = 0;
 function applyGfx() {
@@ -2449,7 +2498,7 @@ function frame(now) {
   if (G.state === 'play') {
     Local.tick(dt); Net.frame(dt);
     updateMe(dt); Wheelie.frame(dt); actFrame(dt);
-    if (G.me && G.me.ready) animatePlayer(G.me, dt);
+    if (G.me && G.me.ready) { animatePlayer(G.me, dt); hopFrame(dt); }
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
     gpsFrame(); poiFrame(); trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
@@ -2486,7 +2535,7 @@ async function init() {
   await preparePlayer(me);
   // the title camera looks over the green until you hit Play
   me.pos.set(-40, 0, -30); G.camT = me.pos.clone(); G.cam.dist = 38;
-  bindInput(); setupChat(); rideLabel();
+  bindInput(); setupChat(); setupBase(); rideLabel();
   $('load').style.display = 'none';
   G.state = 'title';
   requestAnimationFrame(frame);

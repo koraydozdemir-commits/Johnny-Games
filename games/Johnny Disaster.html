@@ -167,6 +167,7 @@ input[type=range]{width:min(55%,220px);accent-color:#00a2ff;height:30px}
 
 <div class="ov" id="shop"><div class="card" id="shopC"></div></div>
 
+<script src="js/base-ui.js"></script>
 <script type="module">
 'use strict';
 const BASE = /\/games\//.test(decodeURIComponent(location.pathname)) ? '../' : './';
@@ -2623,7 +2624,7 @@ async function init() {
   if (ST.gear && ST[ST.gear]) setGear(me, ST.gear);
   renderGear();
   spawnInLobby(me);
-  bindInput(); setupChat();
+  bindInput(); setupChat(); window.JBase({ name: () => G.me && G.me.name, hp: () => (G.me ? G.me.hp : 100), bag: 'gear' });
   // weather sounds start on the first tap (browsers block audio until then)
   const startLoops = () => { SFX.init(); if (SFX.ctx) { SFX.loop('rain', 2600, 'highpass', 0.4); SFX.loop('wind', 420, 'bandpass', 0.9); SFX.loop('rumble', 90, 'lowpass', 0.8); SFX.loop('fire', 900, 'bandpass', 0.5); } };
   addEventListener('pointerdown', startLoops); addEventListener('keydown', startLoops); addEventListener('touchstart', startLoops);
