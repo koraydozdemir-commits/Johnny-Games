@@ -33,7 +33,7 @@
   });
 </script>
 
-<head>
+<head><script>/* Johnny Games: no guest play */(function(){var h=location.hostname;if(h==='localhost'||h==='127.0.0.1')return;try{if(JSON.parse(localStorage.getItem('jg_account')||'null')&&!localStorage.getItem('jg_ban'))return}catch(e){}location.replace(window.top===window?location.pathname.replace(/games\/.*$/,'index.html'):'about:blank')})()</script>
     <base href="https://rawcdn.githack.com/genizy/google-class/main/gdlite/">
     <title>Geometry Dash</title>
     <link rel="icon" type="image/png" href="https://e3334afd.cf-nate.pages.dev/0/g/geodash/game/splash.png">

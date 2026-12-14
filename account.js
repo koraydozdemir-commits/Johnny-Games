@@ -1,6 +1,8 @@
 /* Johnny Games accounts: sign up with a username + password and your save data
    (coins, themes, achievements, favorites and in-game saves) is backed up to the
-   Johnny Games server. Log in on any device or any domain to get it back. */
+   Johnny Games server. Log in on any device or any domain to get it back.
+   There are no guest accounts: you need to be signed in to play. A banned account
+   stays signed in, so logging out can't be used to get around the ban. */
 (function () {
   'use strict';
   var FN = 'https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts';
@@ -38,11 +40,12 @@
     });
   }
   // ---------- bans: a full-screen notice that stays on this device until the ban ends or the admin lifts it ----------
+  function isBanned() { try { return !!localStorage.getItem('jg_ban'); } catch (e) { return false; } }
   function banned(d, name) {
     var a = acct(), u = name || (a && a.u) || '';
     var b = { u: String(u).toLowerCase(), reason: d.reason || '', until: d.until || null };
     try { localStorage.setItem('jg_ban', JSON.stringify(b)); } catch (e) {}
-    setAcct(null); banScreen(b);
+    banScreen(b);
   }
   function banScreen(b) {
     var doc = document, el = doc.getElementById('jg-ban');
@@ -51,6 +54,8 @@
       el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 30%,#3a0f18,#09060a 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center');
       (doc.body || doc.documentElement).appendChild(el);
     }
+    var game = doc.getElementById('wrap'); if (game && isPlay) game.innerHTML = ''; // stop the game running underneath
+    if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
     var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     el.innerHTML = '<div style="max-width:440px"><div style="font-size:64px">⛔</div><h1 style="margin:8px 0;font-size:28px">You\'ve been banned</h1>' +
       '<p style="opacity:.85;margin:0 0 14px">' + (b.u ? 'The account <b>' + esc(b.u) + '</b> was banned from Johnny Games ' : 'This account was banned from Johnny Games ') +
@@ -62,7 +67,7 @@
   function checkBan(loud) {
     var b = null; try { b = JSON.parse(localStorage.getItem('jg_ban') || 'null'); } catch (e) {}
     if (!b) return;
-    var lift = function () { try { localStorage.removeItem('jg_ban'); } catch (e) {} var el = document.getElementById('jg-ban'); if (el) el.remove(); };
+    var lift = function () { try { localStorage.removeItem('jg_ban'); } catch (e) {} if (document.getElementById('jg-ban')) location.reload(); };
     if (b.until && Date.parse(b.until) <= Date.now()) return lift();
     banScreen(b);
     fetch(FN, { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ban_check', username: b.u }), cache: 'no-store' })
@@ -168,13 +173,21 @@
 
   // ---------- syncing ----------
   var busy = false;
-  function signedOut() { setAcct(null); joined(); render(); toast('👤', 'You were signed out', 'Log in again to keep backing up your saves'); }
+  // The server drops a banned account's session, so ask about a ban before treating that as a sign-out.
+  async function signedOut() {
+    var a = acct(); if (!a || isBanned()) return;
+    var d = await api({ action: 'ban_check', username: a.u }).catch(function () { return null; });
+    if (!d || isBanned() || !acct() || acct().token !== a.token) return; // banned (now on screen), offline, or changed meanwhile
+    setAcct(null); joined(); render(); toast('👤', 'You were signed out', 'Log in again to keep playing'); gate();
+  }
+  // no account, no playing: the sign-up window stays up until you're signed in
+  function gate() { if (!acct() && !isBanned()) open('signup'); }
   async function pull(a, d) {
     await apply(d.save); a.at = d.updated_at; a.h = null; setAcct(a);
     if (!isPlay) { toast('☁️', 'Loaded your latest save', 'From your account'); setTimeout(function () { location.reload(); }, 1200); }
   }
   async function push(opts) {
-    opts = opts || {}; var a = acct(); if (!a || busy) return;
+    opts = opts || {}; var a = acct(); if (!a || busy || isBanned()) return;
     busy = true; setStatus('Syncing…');
     try {
       if (opts.check && !isPlay) {
@@ -207,9 +220,6 @@
     '#jga-m .go{width:100%;height:42px;border-radius:10px;border:1px solid #ffd25a;background:linear-gradient(135deg,#ffd25a,#ff9f1a);color:#2a1a00;font:800 14px Inter,system-ui,sans-serif;cursor:pointer}#jga-m .go:disabled{opacity:.6}' +
     '#jga-m .sec{width:100%;height:38px;margin-top:8px;border-radius:10px;border:1px solid #ffffff30;background:#ffffff10;color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}' +
     '#jga-m .err{min-height:18px;margin:8px 0 0;color:#ff8a80;font-size:13px}#jga-m .ok{color:#9ff5bd}#jga-m small{display:block;color:#8d89a3;margin-top:10px;font-size:12px}' +
-    '#jga-m .wl-hero{font-size:44px;text-align:center;line-height:1;margin:2px 0 8px}#jga-m .box:has(.wl-hero) h2{text-align:center}' +
-    '#jga-m .wl{list-style:none;margin:12px 0 16px;padding:0;display:grid;gap:9px}#jga-m .wl li{padding:10px 12px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff18}' +
-    '#jga-m .wl b{display:block;color:#fff;font-size:14px}#jga-m .wl span{display:block;color:#b9b5cc;font-size:13px;margin-top:2px}' +
     '@media(max-width:600px){#jga-btn{height:32px;padding:0 9px;font-size:12px}#jga-btn .l{display:none}}';
   var btn, modal, mode = 'signup', statusText = '';
   function setStatus(t) { statusText = t || ''; if (modal && modal.classList.contains('open')) { var s = doc.getElementById('jga-sync'); if (s) s.textContent = syncLine(); } }
@@ -223,23 +233,18 @@
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function open(m) {
-    if (m) mode = m; else if (mode === 'welcome') mode = 'signup';
+    if (m) mode = m;
     if (!modal) {
       modal = doc.createElement('div'); modal.id = 'jga-m'; doc.body.appendChild(modal);
       modal.addEventListener('click', function (e) {
-        if (e.target === modal || e.target.className === 'x') return modal.classList.remove('open');
+        if (e.target === modal || e.target.className === 'x') { if (acct()) modal.classList.remove('open'); return; }
         var b = e.target.closest('[data-a]'); if (b) act(b.dataset.a);
       });
       modal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') act(mode === 'pw' ? 'pw' : 'go'); });
     }
-    var a = acct(), h = '<div class="box"><button class="x" aria-label="Close">×</button>';
-    if (mode === 'welcome') {
-      h += '<div class="wl-hero">🎮</div><h2>Welcome to Johnny Games!</h2>' +
-        '<ul class="wl"><li><b>✅ All games are fixed</b><span>Every game on the site loads and plays again.</span></li>' +
-        '<li><b>✨ New updates</b><span>Console themes, a 3D avatar editor, friends &amp; chat, coins and more.</span></li>' +
-        (a ? '' : '<li><b>☁️ Keep your progress</b><span>Make a free account so your coins, themes and game saves are never lost.</span></li>') + '</ul>' +
-        (a ? '<button class="go" data-a="wlclose">Let\'s play</button>' : '<button class="go" data-a="tosignup">Make an account</button><button class="sec" data-a="wlclose">Maybe later</button>');
-    } else if (a && mode !== 'pw') {
+    var a = acct(), h = '<div class="box">' + (a ? '<button class="x" aria-label="Close">×</button>' : '');
+    modal.style.zIndex = a ? '' : '2147482500'; // above everything else while you still have to sign in
+    if (a && mode !== 'pw') {
       h += '<h2>👤 ' + esc(a.u) + '</h2><p>Your coins, themes, achievements, favorites and game saves are backed up to your account. Log in on any device or website address to get them back.</p>' +
         '<p id="jga-sync" class="ok">' + syncLine() + '</p>' +
         '<button class="go" data-a="sync">☁️ Back up now</button><button class="sec" data-a="topw">Change password</button><button class="sec" data-a="logout">Log out</button>' +
@@ -249,7 +254,7 @@
         '<button class="go" data-a="pw">Save new password</button><button class="sec" data-a="back">Back</button><div class="err" id="jga-err"></div>';
     } else {
       h += '<h2>' + (mode === 'signup' ? 'Make your account' : 'Welcome back') + '</h2>' +
-        '<p>' + (mode === 'signup' ? 'Save your coins, themes, achievements and game progress forever, even if the site moves to a new address.' : 'Log in to load your saved progress on this device.') + '</p>' +
+        '<p>' + (mode === 'signup' ? 'You need an account to play. It\'s free. ' : 'You need to be logged in to play. ') + (mode === 'signup' ? 'Save your coins, themes, achievements and game progress forever, even if the site moves to a new address.' : 'Log in to load your saved progress on this device.') + '</p>' +
         '<div class="tabs"><button data-a="tosignup" class="' + (mode === 'signup' ? 'on' : '') + '">Sign up</button><button data-a="tologin" class="' + (mode === 'login' ? 'on' : '') + '">Log in</button></div>' +
         '<input id="jga-u" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">' +
         '<input id="jga-p" type="password" placeholder="Password (6+ characters)" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '">' +
@@ -262,16 +267,18 @@
   }
   function err(t, ok) { var e = doc.getElementById('jga-err'); if (e) { e.textContent = t || ''; e.className = 'err' + (ok ? ' ok' : ''); } }
   async function act(x) {
-    if (x === 'wlclose') return modal.classList.remove('open');
     if (x === 'tosignup' || x === 'tologin') return open(x.slice(2));
     if (x === 'topw') return open('pw');
     if (x === 'back') return open('signup');
     var a = acct(), go = modal.querySelector('.go');
     if (x === 'sync') { await push({ force: true, loud: true, check: true }); return open(); }
     if (x === 'logout') {
-      if (a) api({ action: 'logout' }, a.token).catch(function () {});
-      setAcct(null); render(); modal.classList.remove('open');
-      return toast('👋', 'Logged out', 'Your progress stays on this device too');
+      if (isBanned()) return;
+      if (a) await api({ action: 'logout' }, a.token).catch(function () {});
+      if (isBanned()) return;
+      setAcct(null); render();
+      if (isPlay) return location.reload(); // stops the game; the sign-in window opens on load
+      return gate();
     }
     if (x === 'pw') {
       var np = doc.getElementById('jga-p').value; if (np.length < 6) return err('Passwords need at least 6 characters.');
@@ -289,6 +296,7 @@
           var s = await collect(), d = await api({ action: 'signup', username: u, password: p, save: s });
           if (!d.token) { go.disabled = false; return err(d.error || 'Something went wrong.'); }
           setAcct({ u: d.username, token: d.token, at: d.updated_at, h: hash(JSON.stringify(s)), t: Date.now(), c: Date.parse(d.created_at || '') || Date.now() }); joined();
+          if (isPlay) return location.reload();
           render(); modal.classList.remove('open');
           if (window.JGL && JGL.confetti) JGL.confetti();
           toast('🎉', 'Account created!', 'Your progress is now backed up as ' + d.username);
@@ -297,7 +305,8 @@
           if (!l.token) { go.disabled = false; return err(l.error || 'Something went wrong.'); }
           var acc = { u: l.username, token: l.token, at: l.updated_at, h: null, c: Date.parse(l.created_at || '') || undefined };
           setAcct(acc); joined();
-          if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); }
+          if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); if (isPlay) location.reload(); }
+          else if (isPlay) location.reload();
           else { render(); modal.classList.remove('open'); push({ force: true }); toast('👤', 'Logged in as ' + l.username, ''); }
         }
       } catch (e) { go.disabled = false; err('Could not reach the server. Check your connection.'); }
@@ -346,6 +355,7 @@
     if (acct()) setTimeout(annCheck, isPlay ? 4000 : 1500);
     doc.addEventListener('jg-account', function () { annT = 0; setTimeout(annCheck, 800); });
     setInterval(annCheck, 5 * 60000);
+    var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
     if (!isPlay) {
       var rail = doc.querySelector('.console-rail');
       if (rail) {
@@ -355,12 +365,11 @@
         btn.onclick = function () { open(); }; render();
         if (window.JGAvatar) JGAvatar.onChange(render);
       }
-      var st = doc.createElement('style'); st.textContent = css; doc.head.appendChild(st);
       if (acct()) setTimeout(function () { push({ check: true }); }, 2500);
-      var seen = null; try { seen = localStorage.getItem('jg_welcome_v1'); localStorage.setItem('jg_welcome_v1', '1'); } catch (e) { seen = '1'; }
-      if (!seen) setTimeout(function () { if (!(modal && modal.classList.contains('open'))) open('welcome'); }, 900);
     } else if (acct()) setTimeout(function () { push(); }, 20000);
+    gate();
     setInterval(function () { push(); }, isPlay ? 60000 : 45000);
+    setInterval(function () { checkBan(); }, 60000);
     doc.addEventListener('visibilitychange', function () { if (doc.visibilityState === 'hidden') push(); });
     window.JGAccount = { open: open, sync: function () { return push({ force: true, loud: true }); },
       // this account's server-recorded playtime: { total, games: [{ game, seconds, last_played }] }
