@@ -41,7 +41,7 @@ const dome = (r) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.
 
 // hats that cover the top of the head: hair under them is trimmed so nothing pokes through
 // (number = height where the hat's band starts; hair above it is cut away)
-const COVER = { t_santa: TOP - 0.2, t_cap: TOP - 0.17, t_beanie: TOP - 0.2, t_viking: TOP - 0.17, t_cone: 0, t_top: 0, t_crown: 0, t_fedora: 0 };
+const COVER = { t_santa: TOP - 0.2, t_cap: TOP - 0.17, t_beanie: TOP - 0.2, t_viking: TOP - 0.17, t_cone: 0, t_top: 0, t_crown: 0, t_fedora: 0, t_cheese: 0 };
 function hairMat(color, o, rough) {
   const m = std(color, { roughness: rough });
   if (o.clip) m.clippingPlanes = [o.clip];
@@ -149,6 +149,20 @@ const MODELS = {
     add(g, new THREE.SphereGeometry(0.09, 12, 8), std('#e2312f', { roughness: 0.2 }), 0, TOP + 0.15, 0.7);
     add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), -0.48, TOP + 0.15, 0.51);
     add(g, new THREE.SphereGeometry(0.07, 12, 8), std('#2e7dd7', { roughness: 0.2 }), 0.48, TOP + 0.15, 0.51);
+  },
+  t_cheese(g) {
+    const m = std('#ffc62e', { roughness: 0.5 }), hole = std('#d99a12', { roughness: 0.7 });
+    const h = 0.7, y = TOP + h / 2;
+    add(g, box(1.1, h, 0.9), m, 0, y, 0);
+    // holes: flattened spheres sunk into the front, back, sides and top
+    [[-.28, .1, .14], [.22, -.13, .17], [.32, .2, .08], [-.2, -.21, .07]].forEach(([x, dy, r]) => {
+      add(g, new THREE.SphereGeometry(r, 20, 14), hole, x, y + dy, 0.45, 0, 0, 0, [1, 1, 0.15]);
+      add(g, new THREE.SphereGeometry(r, 20, 14), hole, -x, y + dy, -0.45, 0, 0, 0, [1, 1, 0.15]);
+    });
+    [-1, 1].forEach((sd) => [[-.18, .12, .11], [.2, -.1, .14]].forEach(([z, dy, r]) =>
+      add(g, new THREE.SphereGeometry(r, 20, 14), hole, sd * 0.55, y + dy, z * sd, 0, 0, 0, [0.15, 1, 1])));
+    [[-.25, .12, .15], [.24, -.16, .1]].forEach(([x, z, r]) =>
+      add(g, new THREE.SphereGeometry(r, 20, 14), hole, x, y + h / 2, z, 0, 0, 0, [1, 0.15, 1]));
   },
   a_shades(g) {
     const m = std('#111', { roughness: 0.15, metalness: 0.4 });

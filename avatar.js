@@ -57,6 +57,7 @@
     ['t_viking', 'hat', 'Viking Helmet', 400, function () { return '<path d="M36 17q0-17 24-17t24 17z" fill="#9aa3ad"/><rect x="35" y="13" width="50" height="6" rx="2" fill="#7b838c"/><path d="M36 12q-12-4-12-18q6 10 14 10zM84 12q12-4 12-18q-6 10-14 10z" fill="#f3ead2"/>'; }],
     ['t_halo', 'hat', 'Golden Halo', 800, function () { return '<ellipse cx="60" cy="-4" rx="20" ry="5" fill="none" stroke="#ffd84d" stroke-width="4"/><ellipse cx="60" cy="-4" rx="20" ry="5" fill="none" stroke="#fff6b8" stroke-width="1.2"/>'; }],
     ['t_crown', 'hat', 'Royal Crown', 1000, function () { return '<path d="M40 14l-2-20 11 10 11-14 11 14 11-10-2 20z" fill="#ffc928" stroke="#a36a00" stroke-width="1.5"/><circle cx="60" cy="4" r="3" fill="#e2312f"/><circle cx="47" cy="8" r="2.2" fill="#2e7dd7"/><circle cx="73" cy="8" r="2.2" fill="#2e7dd7"/>'; }],
+    ['t_cheese', 'hat', 'Block of Cheese', 500, function () { return '<path d="M38 -10l10-9h34l-10 9z" fill="#ffe27a"/><path d="M72 -10l10-9v22l-10 9z" fill="#d99a12"/><rect x="38" y="-10" width="34" height="22" fill="#ffc62e"/><g fill="#d99a12"><circle cx="46" cy="-2" r="3.4"/><circle cx="62" cy="4" r="4.2"/><circle cx="64" cy="-5" r="2"/><circle cx="49" cy="7" r="2"/><ellipse cx="60" cy="-15" rx="4" ry="1.8"/></g>'; }],
     // shirts
     ['s_white', 'shirt', 'White Tee', 0, function () { return torso('#f2f2f2') + sleeves('#f2f2f2', 16); }],
     ['s_red', 'shirt', 'Red Tee', 0, function () { return torso('#d93b3b') + sleeves('#d93b3b', 16); }],
