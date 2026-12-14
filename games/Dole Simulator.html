@@ -2711,7 +2711,8 @@ function bindInput() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { IN.keys = {}; IN.jx = IN.jy = 0; Graft.stop(); } });
 }
 
-// ======================= base UI (top bar, player rows, item slots, jump) ================let hopY = 0, hopV = 0;
+// ======================= base UI (top bar, player rows, item slots, jump) =======================
+let hopY = 0, hopV = 0;
 function hop() { const me = G.me; if (me && me.ready && !me.veh && !me.stun && hopY <= 0 && G.state === 'play' && !anyMenu()) hopV = 5.2; }
 function hopFrame(dt) {
   if (hopY <= 0 && hopV <= 0) return;
@@ -2747,7 +2748,6 @@ function setupBase() {
     },
   });
 }
-=======
 // ======================= emblems =======================
 const EGLYPH = [
   (c) => { c.arc(0, 0, 50, 0, 6.2832); },
