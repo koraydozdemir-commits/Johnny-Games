@@ -47,8 +47,176 @@ export const BUILDINGS = [
   [-50, -90, -34, -76, 5, 'exchange'],  // phone exchange
   [108, -80, 120, -70, 3.2, 'office']   // scrapyard office
 ];
-// everything that blocks a Garda's view (2D boxes)
-export const SOLIDS = HOUSES.filter((h) => true).map((h) => [h.x0, h.z0, h.x1, h.z1]).concat(BUILDINGS.map((b) => b.slice(0, 4)));
+// ---- walls ----
+// SOLIDS block a Garda's view (anything about head height). WALLS stop them moving (SOLIDS plus low walls,
+// see-through fences and parked cars). These mirror what the client draws and collides the player with.
+export const SOLIDS = [], WALLS = [];
+const tall = (x0, z0, x1, z1) => { const b = [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]; SOLIDS.push(b); WALLS.push(b); };
+const low = (x0, z0, x1, z1) => WALLS.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]);
+for (const h of HOUSES) {
+  tall(h.x0, h.z0, h.x1, h.z1);
+  // garden walls and back fence, in the house's own coordinates (u along the terrace, v into the house)
+  const [fx, fz] = h.face;
+  const U = fz ? [1, 0] : [0, 1], V = fz ? [0, -fz] : [-fx, 0];
+  const o = fz ? [h.x0, fz < 0 ? h.z0 : h.z1] : [fx < 0 ? h.x0 : h.x1, h.z0];
+  const L = (add, u0, v0, u1, v1) => add(o[0] + U[0] * u0 + V[0] * v0, o[1] + U[1] * u0 + V[1] * v0, o[0] + U[0] * u1 + V[0] * v1, o[1] + U[1] * u1 + V[1] * v1);
+  L(low, 0, -4.2, 2.3, -3.9); L(low, 3.7, -4.2, 6, -3.9); L(low, -0.1, -4, 0.1, 0);
+  L(tall, 0, 13.9, 6, 14.1); L(tall, -0.05, 8, 0.05, 14);
+}
+for (const b of BUILDINGS) tall(b[0], b[1], b[2], b[3]);
+// building site hoardings (each has one gate)
+for (const [x0, z0, x1, z1] of [[-124, -98, -84, -66], [6, -98, 76, -66]]) {
+  const w = x0 < 0;
+  tall(x0, z0 - 0.15, x1, z0 + 0.15); tall(x0 - 0.15, z0, x0 + 0.15, z1);
+  if (w) { tall(x0, z1 - 0.15, x1, z1 + 0.15); tall(x1 - 0.15, z0, x1 + 0.15, -80); tall(x1 - 0.15, -72, x1 + 0.15, z1); }
+  else { tall(x1 - 0.15, z0, x1 + 0.15, z1); tall(x0, z1 - 0.15, 36, z1 + 0.15); tall(44, z1 - 0.15, x1, z1 + 0.15); }
+}
+// scrapyard
+tall(86, -98.15, 124, -97.85); tall(85.85, -98, 86.15, -66); tall(123.85, -98, 124.15, -66); tall(86, -66.15, 96, -65.85); tall(106, -66.15, 124, -65.85);
+// site cabins and the gang lock-up
+for (const [x, z] of [[-120, -96], [-108, -96], [66, -96], [54, -96]]) tall(x, z, x + 7, z + 3);
+tall(-29, -41, -23, -38);
+// low or see-through: rail palisade, lookout wall, parked squad cars and cars at the shops, the burnt-out car
+for (const [a, b] of [[-128, -101.6], [-98.4, -41.6], [-38.4, 18.4], [21.6, 98.4], [101.6, 128]]) low(a, -102.04, b, -101.96);
+low(-59, -30.3, -53, -29.7);
+for (let k = 0; k < 3; k++) low(98.8 + k * 7, 45.6, 101.2 + k * 7, 50.4);
+for (const x of [14.5, 29.5, 44.5, 59.5]) low(x - 2.3, -7.8, x + 2.3, -5.8);
+low(-21.5, -50.2, -18.5, -45.8);
+// the bonfire pile, the scrap heaps and the cable drums on the building sites
+low(-42.6, -36.6, -37.4, -31.4);
+for (const b of [[110.7,-88.3,115.3,-83.7], [103.6,-94.2,105.9,-91.8], [95.2,-85.2,99.8,-80.6], [111,-89.5,115,-85.5], [117.5,-94.6,121.9,-90.1], [107.1,-83.4,110.9,-79.6], [92.4,-96.5,97.6,-91.3], [112.7,-86.6,117.7,-81.7], [103.6,-96.9,108.3,-92.3], [93.8,-88.8,98.9,-83.8], [115.8,-91.8,120.2,-87.4], [91.1,-92.8,95.2,-88.7], [111.4,-92.2,114.1,-89.6], [89.3,-86.4,94.3,-81.4], [112.6,-91.2,115.4,-88.8]]) low(...b);
+for (const [x, z] of [[-112, -88], [-98, -74], [-116, -72], [18, -88], [36, -78], [58, -90], [66, -72]]) low(x - 0.6, z - 0.9, x + 0.6, z + 0.9);
+
+// does the segment a->b pass through a box? (2D slab test, each box grown by r)
+function hits(list, ax, az, bx, bz, r = 0) {
+  const dx = bx - ax, dz = bz - az;
+  let t = 1;
+  for (const s of list) {
+    let t0 = 0, t1 = t;
+    if (Math.abs(dx) < 1e-9) { if (ax <= s[0] - r || ax >= s[2] + r) continue; }
+    else { let ta = (s[0] - r - ax) / dx, tb = (s[2] + r - ax) / dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
+    if (Math.abs(dz) < 1e-9) { if (az <= s[1] - r || az >= s[3] + r) continue; }
+    else { let ta = (s[1] - r - az) / dz, tb = (s[3] + r - az) / dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
+    t = t0;
+  }
+  return t;
+}
+export const blocked = (ax, az, bx, bz) => hits(SOLIDS, ax, az, bx, bz) < 1;
+export const walled = (ax, az, bx, bz, r = 0) => hits(WALLS, ax, az, bx, bz, r) < 1;
+// how far you can see from (x, z) facing yaw before something is in the way
+export function sightLen(x, z, yaw, max) { return max * hits(SOLIDS, x, z, x + Math.sin(yaw) * max, z + Math.cos(yaw) * max); }
+
+// ---- what a Garda can see: a cone in front of them, plus anyone right beside them. Walls block both. ----
+export const VIEW = { foot: { range: 26, half: 1.05 }, car: { range: 28, half: 0.85 } };
+export const NEAR = 5;
+export const viewOf = (kind) => (kind ? VIEW.car : VIEW.foot);
+export function inView(kind, x, z, yaw, tx, tz) {
+  const V = viewOf(kind), d = Math.hypot(tx - x, tz - z);
+  if (d >= V.range) return false;
+  if (d > NEAR) { const a = Math.atan2(tx - x, tz - z) - yaw; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > V.half) return false; }
+  return !blocked(x, z, tx, tz);
+}
+
+// ---- walking and driving round walls: A* on a 1 m grid ----
+const GW = 256, GH = 186, GX0 = -128, GZ0 = -118;
+export const FOOT_R = 0.35, CAR_R = 1.2;
+const grids = {};
+function grid(r) {
+  if (grids[r]) return grids[r];
+  const g = new Uint8Array(GW * GH);
+  for (const b of WALLS) {
+    for (let j = Math.max(0, Math.floor(b[1] - r - GZ0)); j < Math.min(GH, Math.ceil(b[3] + r - GZ0)); j++) {
+      for (let i = Math.max(0, Math.floor(b[0] - r - GX0)); i < Math.min(GW, Math.ceil(b[2] + r - GX0)); i++) {
+        const x = GX0 + i + 0.5, z = GZ0 + j + 0.5;
+        if (x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r) g[j * GW + i] = 1;
+      }
+    }
+  }
+  return (grids[r] = g);
+}
+let ROAD_CELLS = null;
+function roadCells() {
+  if (ROAD_CELLS) return ROAD_CELLS;
+  ROAD_CELLS = new Uint8Array(GW * GH);
+  for (const b of ROADS) for (let j = b[1] - GZ0; j < b[3] - GZ0; j++) for (let i = b[0] - GX0; i < b[2] - GX0; i++) if (i >= 0 && i < GW && j >= 0 && j < GH) ROAD_CELLS[j * GW + i] = 1;
+  return ROAD_CELLS;
+}
+const cellOf = (x, z) => Math.max(0, Math.min(GH - 1, Math.floor(z - GZ0))) * GW + Math.max(0, Math.min(GW - 1, Math.floor(x - GX0)));
+const centre = (c) => [GX0 + (c % GW) + 0.5, GZ0 + Math.floor(c / GW) + 0.5];
+function freeCell(g, c) {
+  if (!g[c]) return c;
+  const ci = c % GW, cj = Math.floor(c / GW);
+  for (let d = 1; d < 8; d++) for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) {
+    const x = ci + i, y = cj + j;
+    if (x >= 0 && x < GW && y >= 0 && y < GH && !g[y * GW + x]) return y * GW + x;
+  }
+  return c;
+}
+// waypoints from (ax, az) to (bx, bz). If there's no way in, ends as close as it can get.
+export function findPath(ax, az, bx, bz, car) {
+  const r = car ? CAR_R : 0.2, g = grid(r), road = car ? roadCells() : null;
+  if (!walled(ax, az, bx, bz, r)) return [[bx, bz]];
+  const start = freeCell(g, cellOf(ax, az)), goal = cellOf(bx, bz), gi = goal % GW, gj = Math.floor(goal / GW);
+  const done = new Uint8Array(GW * GH), cost = new Float64Array(GW * GH).fill(Infinity), prev = new Int32Array(GW * GH).fill(-1);
+  const h = (c) => Math.hypot((c % GW) - gi, Math.floor(c / GW) - gj);
+  const heap = [[h(start), start]];
+  let budget = 9000; // cells to try before settling for "as close as I got", so a lost cause stays cheap
+  const push = (v) => { let i = heap.push(v) - 1; while (i) { const q = (i - 1) >> 1; if (heap[q][0] <= v[0]) break; heap[i] = heap[q]; i = q; } heap[i] = v; };
+  const pop = () => {
+    const top = heap[0], v = heap.pop();
+    if (heap.length) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= v[0]) break; heap[i] = heap[k]; i = k; } heap[i] = v; }
+    return top;
+  };
+  cost[start] = 0;
+  let best = start, bh = h(start);
+  while (heap.length && budget > 0) {
+    const c = pop()[1];
+    if (done[c]) continue;
+    done[c] = 1; budget--;
+    const hc = h(c);
+    if (hc < bh) { bh = hc; best = c; }
+    if (c === goal) break;
+    const ci = c % GW, cj = Math.floor(c / GW);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const x = ci + di, y = cj + dj;
+      if ((!di && !dj) || x < 0 || x >= GW || y < 0 || y >= GH) continue;
+      const n = y * GW + x;
+      if (g[n] || done[n] || (di && dj && (g[cj * GW + x] || g[y * GW + ci]))) continue;
+      const nc = cost[c] + (di && dj ? 1.414 : 1) * (road && !road[n] ? 1.6 : 1);
+      if (nc < cost[n]) { cost[n] = nc; prev[n] = c; push([nc + h(n) * 1.3, n]); }
+    }
+  }
+  const cells = [];
+  for (let c = best; c !== start && c >= 0; c = prev[c]) cells.unshift(c);
+  const pts = cells.map(centre);
+  if (best === goal && pts.length && !g[goal]) pts[pts.length - 1] = [bx, bz];
+  // cut out the zig-zags: skip ahead to the furthest point there's a clear line to
+  const out = [];
+  let from = [ax, az];
+  for (let k = 0; k < pts.length; k++) {
+    let far = k;
+    for (let m = k + 1; m < pts.length && m < k + 14; m++) if (!walled(from[0], from[1], pts[m][0], pts[m][1], r)) far = m;
+    out.push(pts[far]); from = pts[far]; k = far;
+  }
+  return out;
+}
+// shove a point of radius r back out of any wall it has got into; true if it had
+export function pushOut(o, r) {
+  let hit = false;
+  for (const b of WALLS) {
+    const cx = Math.max(b[0], Math.min(b[2], o.x)), cz = Math.max(b[1], Math.min(b[3], o.z));
+    const dx = o.x - cx, dz = o.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    hit = true;
+    if (d2 > 1e-10) { const d = Math.sqrt(d2); o.x = cx + dx / d * r; o.z = cz + dz / d * r; }
+    else {
+      const e = [o.x - b[0], b[2] - o.x, o.z - b[1], b[3] - o.z], m = Math.min(...e);
+      if (m === e[0]) o.x = b[0] - r; else if (m === e[1]) o.x = b[2] + r; else if (m === e[2]) o.z = b[1] - r; else o.z = b[3] + r;
+    }
+  }
+  return hit;
+}
+
 // places you go to do things
 export const POST = [18, -10];        // An Posta
 export const BIKE = [67, -10];        // Kujo & Bits
@@ -236,7 +404,17 @@ export const HEAT_SQUAD = [[], [0], [0, 1], [0, 0, 1, 1], [0, 0, 1, 1, 2], [0, 0
 export const MAX_HEAT = 5;
 export const HELI_MS = 50000;   // the helicopter has to go back and refuel after this long
 export const loseMs = (h) => 9000 + h * 3000; // out of sight this long and they give up
-export const SEE = 38;                       // how far a Garda can see you
+// Garda top speeds in m/s. Cars used to be 15 and 19; the Kujo does 10.
+export const SPEED = { patrol: 2.2, foot: 6.5, car: 9.5, van: 11 };
+export const DEBT_MAX = 3000;               // Mags's book never goes past this, however late you are
+// only signed-in Johnny Games admin accounts (or the admin password) pass this
+export async function verifyAdmin(cred) {
+  if (typeof cred !== 'string' || cred.length < 8 || cred.length > 256) return false;
+  try {
+    const r = await fetch('https://wnxauvllhjklhpjksvuz.supabase.co/functions/v1/jg-accounts', { method: 'POST', headers: { apikey: 'sb_publishable_kTrhj6QAHhLLrdva03Neuw_21MKNymV', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'admin_check', admin: cred }) });
+    return !!(await r.json()).ok;
+  } catch (e) { return false; }
+}
 // trains: one every TRAIN_GAP, alternating direction
 export const TRAIN_GAP = 70000, TRAIN_SPEED = 34, TRAIN_LEN = 52;
 export function trainHead(ms, dir) { const d = ms / 1000 * TRAIN_SPEED; return dir > 0 ? -175 + d : 175 - d; }
@@ -266,19 +444,6 @@ function cleanWear(w) {
   if (out.skin && !/^#[0-9a-f]{6}$/i.test(out.skin)) out.skin = undefined;
   return out;
 }
-// does the segment a->b pass through a solid? (2D slab test)
-export function blocked(ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az;
-  for (const s of SOLIDS) {
-    let t0 = 0, t1 = 1;
-    if (Math.abs(dx) < 1e-9) { if (ax <= s[0] || ax >= s[2]) continue; }
-    else { let ta = (s[0] - ax) / dx, tb = (s[2] - ax) / dx; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
-    if (Math.abs(dz) < 1e-9) { if (az <= s[1] || az >= s[3]) continue; }
-    else { let ta = (s[1] - az) / dz, tb = (s[3] - az) / dz; if (ta > tb) [ta, tb] = [tb, ta]; t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) continue; }
-    return true;
-  }
-  return false;
-}
 export function nearestNode(x, z, needClear) {
   let best = 0, bd = 1e9;
   for (let i = 0; i < NODES.length; i++) {
@@ -287,14 +452,6 @@ export function nearestNode(x, z, needClear) {
   }
   return best;
 }
-function route(a, b) { // BFS over the road graph, returns node ids after a, ending with b
-  if (a === b) return [b];
-  const prev = new Array(NODES.length).fill(-1), q = [a]; prev[a] = a;
-  while (q.length) { const n = q.shift(); if (n === b) break; for (const m of ADJ[n]) if (prev[m] < 0) { prev[m] = n; q.push(m); } }
-  const out = []; for (let n = b; n !== a && n >= 0; n = prev[n]) out.unshift(n);
-  return out;
-}
-
 export class Sim {
   // out.send(id, msg) to one player, out.all(msg, exceptId) to everyone who is ready
   constructor(out, opts = {}) {
@@ -405,6 +562,7 @@ export class Sim {
     if (h > 0) p.lastSeen = Date.now();
     this.out.all({ t: 'heat', id: p.id, h, why: why || '' });
     if (!up) { for (const g of this.gardai) if (g.tgt === p.id) this.release(g); return; }
+    for (const g of this.gardai) if (g.tgt === p.id) { g.last = [p.pos[0], p.pos[1]]; g.look = 0; g.path = []; }
     // send what this level needs (gardai already chasing count towards it)
     const want = HEAT_SQUAD[h].slice();
     for (const g of this.gardai) if (g.tgt === p.id) { const i = want.indexOf(g.kind); if (i >= 0) want.splice(i, 1); }
@@ -420,19 +578,18 @@ export class Sim {
       const pick = c.length ? c[Math.floor(Math.random() * c.length)][0] : nearestNode(target.pos[0] + 60, target.pos[1]);
       x = NODES[pick][0]; z = NODES[pick][1];
     }
-    const g = { id: this.gid++, kind, fuel: Date.now() + HELI_MS, x, z, yaw: 0, spd: 0, tgt: target ? target.id : 0, st: target ? 1 : 0, path: [], pathT: 0, grab: 0, last: null, bye: 0, home: at || null, wait: 0, see: 0, arrive: Date.now() + 25000 };
+    const g = { id: this.gid++, kind, fuel: Date.now() + HELI_MS, x, z, yaw: 0, spd: 0, tgt: target ? target.id : 0, st: target ? 1 : 0, path: [], pathT: 0, grab: 0, last: target ? [target.pos[0], target.pos[1]] : null, look: 0, bye: 0, home: at || null, wait: 0, see: 0, arrive: Date.now() + 25000 };
     this.gardai.push(g);
     return g;
   }
   release(g) {
-    if (g.home) { g.tgt = 0; g.st = 0; g.path = []; return; } // patrols go back on the beat
+    if (g.home) { g.tgt = 0; g.st = 0; g.path = []; g.last = null; return; } // patrols go back on the beat
     g.tgt = 0; g.st = 2; g.bye = Date.now() + 2500;
   }
   canSee(g, p) {
     if (p.home || p.cells) return false;
     if (g.kind === 2) return Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 46; // nowhere to hide from the helicopter
-    const d = Math.hypot(g.x - p.pos[0], g.z - p.pos[1]);
-    return d < SEE && !blocked(g.x, g.z, p.pos[0], p.pos[1]);
+    return inView(g.kind, g.x, g.z, g.yaw, p.pos[0], p.pos[1]);
   }
   seenBy(p) { for (const g of this.gardai) if (g.st !== 2 && this.canSee(g, p)) return g; return null; }
   moveGarda(g, now, dt) {
@@ -446,51 +603,58 @@ export class Sim {
       return;
     }
     let goal = null;
-    if (g.st === 2) { // leaving: walk away from where they were
+    const car = g.kind > 0;
+    // head for a point, going round walls
+    const headFor = (x, z) => {
+      if (now > g.pathT || !g.path.length) { g.pathT = now + (car ? 700 : 500); g.path = findPath(g.x, g.z, x, z, car); }
+      while (g.path.length > 1 && Math.hypot(g.path[0][0] - g.x, g.path[0][1] - g.z) < (car ? 2.5 : 0.7)) g.path.shift();
+      return g.path[0] || null;
+    };
+    if (g.st === 2) { // leaving
       g.spd = Math.max(0, g.spd - dt * 8);
     } else if (p && g.st === 1) {
-      const sees = this.canSee(g, p);
-      if (sees) { g.last = [p.pos[0], p.pos[1]]; goal = g.last; g.path = []; }
-      else if (p.home) { const h = HOUSES[p.house]; goal = h ? [h.door[0] + h.face[0] * 5, h.door[1] + h.face[1] * 5] : null; } // wait outside the gaff
-      else if (g.last && Math.hypot(g.last[0] - g.x, g.last[1] - g.z) > 2 && !blocked(g.x, g.z, g.last[0], g.last[1])) goal = g.last;
-      else {
-        // follow the roads towards where the radio says they are
-        const b = nearestNode(p.pos[0], p.pos[1]);
-        if (!g.path.length || (now > g.pathT && g.path[g.path.length - 1] !== b)) {
-          g.pathT = now + 1500;
-          // start from whichever nearby node makes the whole trip shortest (so they never double back)
-          let best = null, bc = 1e9;
-          const near4 = NODES.map((n, i) => [i, Math.hypot(n[0] - g.x, n[1] - g.z)]).sort((q, r) => q[1] - r[1]).slice(0, 4);
-          for (const [a, d] of near4) {
-            const r = route(a, b); let c = d + (blocked(g.x, g.z, NODES[a][0], NODES[a][1]) ? 300 : 0), prev = a;
-            for (const n of r) { c += Math.hypot(NODES[n][0] - NODES[prev][0], NODES[n][1] - NODES[prev][1]); prev = n; }
-            if (c < bc) { bc = c; best = d > 3 && r[0] !== a ? [a].concat(r) : r; }
-          }
-          g.path = best; g.last = null;
-        }
-        const n = NODES[g.path[0]];
-        if (Math.hypot(n[0] - g.x, n[1] - g.z) < (g.kind ? 4 : 1.5)) g.path.shift();
-        goal = g.path.length ? NODES[g.path[0]] : [p.pos[0], p.pos[1]];
+      // they only know where you were when somebody last saw you
+      if (this.canSee(g, p)) { g.last = [p.pos[0], p.pos[1]]; g.look = 0; }
+      const h = HOUSES[p.house];
+      if (p.home && p.seenIn && h) g.last = [h.door[0] + h.face[0] * 5, h.door[1] + h.face[1] * 5]; // wait outside the gaff
+      if (g.last && Math.hypot(g.last[0] - g.x, g.last[1] - g.z) > (car ? 3 : 1)) {
+        goal = headFor(g.last[0], g.last[1]);
+        // as near as they can get (a car can't follow you into a garden): stop and look
+        if (goal && g.path.length === 1 && Math.hypot(goal[0] - g.x, goal[1] - g.z) < (car ? 2.5 : 0.7)) goal = null;
+      }
+      if (!goal) { // nothing there: turn on the spot having a look, then try a spot nearby
+        g.yaw += dt * 1.1; g.look += dt; g.path = [];
+        if (g.look > 3 && g.last && !this.canSee(g, p)) { g.look = 0; g.last = NODES[nearestNode(g.last[0] + rnd(-30, 30), g.last[1] + rnd(-30, 30))].slice(); }
       }
     } else {
       // on patrol: wander along the beat
-      if (!g.path.length) { const a = nearestNode(g.x, g.z, true), nb = ADJ[a]; g.path = [a, nb[Math.floor(Math.random() * nb.length)]]; }
-      const n = NODES[g.path[0]];
-      if (Math.hypot(n[0] - g.x, n[1] - g.z) < 1.5) g.path.shift();
-      goal = g.path.length ? NODES[g.path[0]] : null;
+      if (!g.beat) { const a = nearestNode(g.x, g.z, true); g.beat = { at: a, from: -1 }; }
+      let n = NODES[g.beat.at];
+      if (Math.hypot(n[0] - g.x, n[1] - g.z) < 1.5) {
+        const nb = ADJ[g.beat.at].filter((k) => k !== g.beat.from), k = nb.length ? nb[Math.floor(Math.random() * nb.length)] : g.beat.from;
+        g.beat = { at: k, from: g.beat.at }; n = NODES[k]; g.path = [];
+      }
+      goal = headFor(n[0], n[1]);
     }
-    const top = g.kind === 3 ? 19 : g.kind ? 15 : (g.st === 1 ? 7 : 2.2);
+    const top = g.kind === 3 ? SPEED.van : car ? SPEED.car : g.st === 1 ? SPEED.foot : SPEED.patrol;
     if (goal) {
       const dx = goal[0] - g.x, dz = goal[1] - g.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
-      if (g.kind) { // squad car: turns like a car, slows down for corners
-        let df = Math.atan2(Math.sin(want - g.yaw), Math.cos(want - g.yaw));
-        const turn = Math.max(-3 * dt, Math.min(3 * dt, df)); g.yaw += turn;
-        const target = d < 3 ? 0 : top * Math.max(0.25, Math.cos(df));
-        g.spd += Math.max(-20 * dt, Math.min(9 * dt, target - g.spd));
-      } else { g.yaw = want; g.spd = d < 0.6 ? 0 : Math.min(top, d / dt); }
+      if (car) { // turns like a car, slows right down for corners
+        const df = Math.atan2(Math.sin(want - g.yaw), Math.cos(want - g.yaw));
+        g.yaw += Math.max(-2.4 * dt, Math.min(2.4 * dt, df));
+        const target = d < 1 ? 0 : top * Math.max(0.2, Math.cos(df));
+        g.spd += Math.max(-20 * dt, Math.min(5 * dt, target - g.spd));
+      } else { g.yaw = want; g.spd = d < 0.3 ? 0 : Math.min(top, d / dt); }
     } else g.spd = Math.max(0, g.spd - dt * 10);
-    g.x += Math.sin(g.yaw) * g.spd * dt; g.z += Math.cos(g.yaw) * g.spd * dt;
-    g.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, g.x)); g.z = Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, g.z));
+    // small steps, so nothing can jump through a thin wall
+    const o = { x: g.x, z: g.z }, steps = Math.max(1, Math.ceil(g.spd * dt / 0.3));
+    let bumped = false;
+    for (let i = 0; i < steps; i++) {
+      o.x += Math.sin(g.yaw) * g.spd * dt / steps; o.z += Math.cos(g.yaw) * g.spd * dt / steps;
+      if (pushOut(o, car ? CAR_R : FOOT_R)) bumped = true;
+    }
+    if (bumped && car) g.spd = Math.min(g.spd, 4);
+    g.x = Math.max(BOUNDS.x0, Math.min(BOUNDS.x1, o.x)); g.z = Math.max(BOUNDS.z0, Math.min(BOUNDS.z1, o.z));
   }
   catchCheck(g, now, dt) {
     if (g.st === 2 || g.kind === 2) return;
@@ -501,6 +665,8 @@ export class Sim {
     }
     const p = this.players.get(g.tgt); if (!p || p.home || p.cells) { g.grab = 0; return; }
     const d = Math.hypot(g.x - p.pos[0], g.z - p.pos[1]), sp = Math.hypot(p.v[0], p.v[1]);
+    // no knocking you over or lifting you through a wall
+    if (walled(g.x, g.z, p.pos[0], p.pos[1])) { g.grab = 0; return; }
     if (g.kind && p.veh && !isCar(p.veh) && d < 2.8 && g.spd > 6 && now > p.stun) {
       // a squad car knocks you off your scooter
       p.stun = now + 2200; p.veh = 0; g.spd = 2;
@@ -542,7 +708,7 @@ export class Sim {
       p.hot = num(s.hot, 0, 3) | 0;
       p.up = num(s.up, 0, 31) | 0; p.shed = num(s.shed, 0, SHED_KG); p.power = num(s.power == null ? 7 : s.power, 0, MAX_POWER) | 0; p.pk = num(s.pk, 0, MAX_PK) | 0;
       p.gang = cleanTag(s.gang); p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1; p.goals = num(s.goals, 0, 65535) | 0;
-      p.debt = Math.ceil(num(s.debt, 0, 20000)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
+      p.debt = Math.ceil(num(s.debt, 0, DEBT_MAX)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
       p.phones = (Array.isArray(s.phones) ? s.phones : []).slice(0, MAX_PHONES).map((k) => num(k, 1, PHONES.length - 1) | 0);
       p.rep = num(s.rep, 0, 1e6);
       p.house = this.freeHouse();
@@ -584,7 +750,7 @@ export class Sim {
         this.out.all({ t: 'copper', s: this.copper.map((q) => (q.on ? 1 : 0)).join(''), by: p.id, i, kg });
         // was anyone watching?
         let seen = null;
-        for (const g of this.gardai) if (g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 28 && !blocked(g.x, g.z, p.pos[0], p.pos[1])) { seen = g; break; }
+        seen = this.seenBy(p);
         if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda saw you!'); }
         else if (Math.random() < K.risk) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), K.tip);
         else if (p.heat) this.setHeat(p, p.heat + 1, 'Grafting while wanted!');
@@ -628,7 +794,7 @@ export class Sim {
         const d = num(m.d, 0, 30), sc = num(m.s, 0, d * 260);
         let r = Math.min(25, Math.round(sc / 50));
         if (m.sq && !p.heat) {
-          const g = this.gardai.find((g) => (g.kind === 1 || g.kind === 3) && g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 20);
+          const g = this.gardai.find((g) => (g.kind === 1 || g.kind === 3) && g.st !== 2 && this.canSee(g, p));
           if (g) { r += 10; this.setHeat(p, 1, 'Wheelie past a squad car!'); g.tgt = p.id; g.st = 1; }
         }
         if (r > 0) this.addRep(p, r, 'wheelie');
@@ -970,6 +1136,24 @@ export class Sim {
         p.chatT = now; this.out.all({ t: 'chat', id: p.id, n: this.dn(p), m: text });
         return;
       }
+      case 'admin': { // p.admin is only ever set by the server after verifyAdmin()
+        if (!p.admin) return;
+        const who = m.id ? [this.players.get(m.id | 0)] : [...this.players.values()];
+        for (const q of who) {
+          if (!q || !q.ready) continue;
+          if (m.a === 'forgive' && q.debt) { q.debt = 0; q.debtDue = 0; this.note(q, '🛡️ An admin wiped your debt with Mags'); this.me(q); }
+          if (m.a === 'give' && m.id) {
+            // pocket up to 50,000 and the rest to the stash: the same limits a saved game is loaded with
+            let n = Math.floor(num(m.n, 0, 100000));
+            const pocket = Math.max(0, Math.min(n, 50000 - Math.floor(q.cash))); n -= pocket;
+            const stash = Math.max(0, Math.min(n, 250000 - Math.floor(q.stash)));
+            q.cash += pocket; q.stash += stash;
+            if (pocket + stash) { this.note(q, '🛡️ An admin gave you €' + (pocket + stash).toLocaleString()); this.me(q); }
+          }
+        }
+        this.out.send(p.id, { t: 'adminl', l: [...this.players.values()].filter((q) => q.ready).map((q) => [q.id, q.name, Math.floor(q.cash), Math.floor(q.stash), Math.ceil(q.debt)]) });
+        return;
+      }
       case 'ping': this.out.send(p.id, { t: 'pong', c: m.c }); return;
     }
   }
@@ -1006,7 +1190,7 @@ export class Sim {
       if (p.heat > 0) {
         if (this.seenBy(p)) p.lastSeen = now;
         // gardai still on their way over don't count as lost (they know roughly where you are)
-        for (const g of this.gardai) if (g.tgt === p.id && g.arrive) { if (now > g.arrive || Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 40) g.arrive = 0; else p.lastSeen = now; }
+        for (const g of this.gardai) if (g.tgt === p.id && g.arrive) { if (now > g.arrive - 10000 || Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 30) g.arrive = 0; else p.lastSeen = now; }
         const hid = p.home && !p.seenIn && now - p.homeT > 3000;
         if (hid || now - p.lastSeen > loseMs(p.heat)) {
           p.stats.esc++; this.addRep(p, 10 * p.heat, 'got away from the Gardaí'); this.setHeat(p, 0, hid ? 'hid' : 'lost'); this.out.send(p.id, { t: 'lost', hid: hid ? 1 : 0 }); this.me(p);
@@ -1016,7 +1200,7 @@ export class Sim {
       if (p.grind && now > p.grind.nt) {
         p.grind.nt = now + 1000;
         const b = this.bikes[p.grind.i], secs = (now - p.grind.t) / 1000;
-        const seen = this.gardai.find((g) => g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 30 && !blocked(g.x, g.z, p.pos[0], p.pos[1]));
+        const seen = this.seenBy(p);
         if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } if (!p.heat) this.setHeat(p, 2, 'A Garda caught you cutting a lock!'); }
         else if (!p.heat) {
           let others = 0; for (const o of this.players.values()) if (o !== p && o.ready && !o.home && Math.hypot(o.pos[0] - p.pos[0], o.pos[1] - p.pos[1]) < 25) others++;
@@ -1029,7 +1213,7 @@ export class Sim {
       // riding a hot bike past the Gardai
       if (p.hot && p.veh === p.hot && !p.heat && now > p.hotT + 2000) {
         p.hotT = now + 1000;
-        const g = this.gardai.find((q) => q.st !== 2 && Math.hypot(q.x - p.pos[0], q.z - p.pos[1]) < 20 && !blocked(q.x, q.z, p.pos[0], p.pos[1]));
+        const g = this.gardai.find((q) => q.st !== 2 && this.canSee(q, p));
         if (g && Math.random() < 0.35) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, 1, 'That bike\'s reported stolen!'); }
       }
       // Suspicion cools off slowly, unless you're flashing a Suk-Kon around the post office
@@ -1051,7 +1235,7 @@ export class Sim {
       if (p.debt && now > p.debtDue && now > (p.magsT || 0)) {
         p.magsT = now + 20000;
         const take = Math.min(Math.floor(p.cash), p.debt);
-        p.debt = Math.ceil((p.debt - take) * 1.1); p.cash -= take;
+        p.debt = Math.min(DEBT_MAX, Math.ceil((p.debt - take) * 1.1)); p.cash -= take;
         if (!p.debt) p.debtDue = 0; else p.debtDue = now + DAY_MS / 2;
         this.addRep(p, -10);
         this.out.send(p.id, { t: 'mags', took: take, left: p.debt }); this.me(p);
