@@ -30,9 +30,10 @@ export class World {
   }
   async fetch(req) {
     const path = new URL(req.url).pathname;
-    // these two are only reachable from the code below: the public routes never pass them through
+    // these are only reachable from the code below: the public routes never pass them through
     if (path === '/_info') return Response.json(this.info());
     if (path === '/_open' || path === '/_close') { await this.setOpen(path === '/_open'); return Response.json(this.info()); }
+    if (path === '/_act') { const b = await req.json(); return Response.json({ players: this.sim.adminAct(b.act, b.id | 0, b.n) }); }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Dole Simulator world', { status: 200 });
     const pair = new WebSocketPair(), client = pair[0], ws = pair[1];
     ws.accept();
@@ -76,8 +77,10 @@ export default {
     if (url.pathname === '/servers') return json({ servers: await Promise.all(SERVERS.map((w) => ask(env, w, '_info'))) });
     if (url.pathname === '/admin' && req.method === 'POST') {
       let b = null; try { b = await req.json(); } catch (e) {}
-      if (!b || !SERVERS.includes(b.w) || typeof b.open !== 'boolean') return json({ error: 'Bad request' }, 400);
+      const acting = b && ['list', 'give', 'forgive'].includes(b.act);
+      if (!b || !SERVERS.includes(b.w) || (!acting && typeof b.open !== 'boolean')) return json({ error: 'Bad request' }, 400);
       if (!(await verifyAdmin(b.cred))) return json({ error: 'Admins only' }, 403);
+      if (acting) return json(await (await world(env, b.w).fetch('https://world/_act', { method: 'POST', body: JSON.stringify({ act: b.act, id: b.id, n: b.n }) })).json());
       return json(await ask(env, b.w, b.open ? '_open' : '_close'));
     }
     const m = url.pathname.match(/^\/world\/(w[1-5])$/);

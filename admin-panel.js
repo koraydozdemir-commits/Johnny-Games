@@ -110,7 +110,8 @@
     var n = openCount();
     root.querySelector('.vt').innerHTML = '<button data-view="players" class="' + (view === 'players' ? 'on' : '') + '">👥 Players</button>' +
       '<button data-view="reports" class="' + (view === 'reports' ? 'on' : '') + '">🚩 Reports' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>' +
-      '<button data-view="announce" class="' + (view === 'announce' ? 'on' : '') + '">📢 Announcements</button>';
+      '<button data-view="announce" class="' + (view === 'announce' ? 'on' : '') + '">📢 Announcements</button>' +
+      '<button data-view="games" class="' + (view === 'games' ? 'on' : '') + '">🎮 Games</button>';
   }
   function repList() {
     if (!reports) return '<div class="msg">Loading reports…</div>';
@@ -144,6 +145,72 @@
       if (d.reports) { reports = d.reports; tabs(); if (view === 'reports') renderReports(); }
       else if (view === 'reports') renderReports(esc(d._status === 401 ? 'The server did not accept your admin sign-in. Sign in again.' : d.error || 'Could not load reports.'));
     });
+  }
+  // ---------- Games: settings for online games. Dole Simulator's server checks the admin sign-in on every request ----------
+  var DOLE = 'https://dole-simulator.johnnygames.workers.dev';
+  var estates = null, est = null, folk = null, gamt = 1000;
+  function dole(body) {
+    body.cred = window.JG_ADMIN_PASSWORD || '';
+    return fetch(DOLE + '/admin', { method: 'POST', body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok && !d.error) d.error = 'The game server said no.'; return d; }); })
+      .catch(function () { return { error: 'Could not reach the game server.' }; });
+  }
+  function gmsg(t, bad) { var m = doc.getElementById('jgap-gmsg'); if (m) { m.textContent = t; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } }
+  function estList() {
+    if (!estates) return '<div class="msg">Loading estates…</div>';
+    return estates.map(function (s) {
+      var n = s.w.slice(1), shut = s.open === false;
+      return '<div class="rep"><div class="h"><b style="flex:1">Estate ' + esc(n) + '</b><small>' + (shut ? '🔒 Shut down' : num(s.n) + ' / ' + num(s.max) + ' playing') + '</small></div>' +
+        '<div class="acts"><button class="b gray" data-gplayers="' + esc(s.w) + '">👥 Players</button><button class="b' + (shut ? ' ok' : '') + '" data-gset="' + esc(s.w) + '" data-open="' + (shut ? 1 : 0) + '">' + (shut ? 'Reopen' : 'Shut down') + '</button></div></div>';
+    }).join('');
+  }
+  function folkList() {
+    if (!est) return '';
+    var head = '<div style="display:flex;align-items:center;gap:8px;margin:18px 0 10px;flex-wrap:wrap"><h4 style="margin:0;flex:1">Players on estate ' + esc(est.slice(1)) + '</h4>' +
+      '<input id="jgap-gamt" type="number" min="1" max="100000" value="' + gamt + '" aria-label="Amount to add" style="width:110px"><button class="b gray" data-gforgive="0">Forgive all debt</button></div>';
+    if (!folk) return head + '<div class="msg">Loading players…</div>';
+    if (!folk.length) return head + '<div class="msg">Nobody is on this estate right now.</div>';
+    return head + folk.map(function (p) {
+      return '<div class="rep"><div class="h"><b style="flex:1">' + esc(p[1]) + '</b><small>€' + num(p[2]) + ' pocket · €' + num(p[3]) + ' stash · ' + (p[4] ? 'owes €' + num(p[4]) : 'no debt') + '</small></div>' +
+        '<div class="acts"><button class="b ok" data-ggive="' + p[0] + '">💶 Add money</button><button class="b gray" data-gforgive="' + p[0] + '"' + (p[4] ? '' : ' disabled') + '>Forgive debt</button></div></div>';
+    }).join('');
+  }
+  function renderGames() {
+    root.querySelector('.body').innerHTML = '<div class="det"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h3 style="flex:1">Dole Simulator</h3><button class="b gray" data-greload>↻ Refresh</button></div>' +
+      '<div id="jgap-gmsg" style="margin-bottom:8px"></div><div id="jgap-gest">' + estList() + '</div><div id="jgap-gfolk">' + folkList() + '</div></div>';
+  }
+  function paint() {
+    if (view !== 'games') return;
+    var a = doc.getElementById('jgap-gest'), b = doc.getElementById('jgap-gfolk');
+    if (a) a.innerHTML = estList(); if (b) b.innerHTML = folkList();
+  }
+  function loadEstates() {
+    fetch(DOLE + '/servers', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (d) { estates = d.servers || []; paint(); })
+      .catch(function () { gmsg('Could not reach the game server.', true); });
+  }
+  function act(a, id) {
+    var w = est;
+    dole({ w: w, act: a, id: id, n: gamt }).then(function (d) {
+      if (w !== est) return;
+      if (!d.players) return gmsg(d.error || 'That did not work.', true);
+      folk = d.players; gmsg(''); paint();
+    });
+  }
+  function gameClick(t) {
+    if (t.closest('[data-greload]')) { loadEstates(); if (est) act('list'); return true; }
+    var s = t.closest('[data-gset]');
+    if (s) {
+      var open = s.getAttribute('data-open') === '1', w = s.getAttribute('data-gset');
+      if (!open && !confirm('Shut down estate ' + w.slice(1) + '? Everyone on it is kicked off until you reopen it.')) return true;
+      s.disabled = true;
+      dole({ w: w, open: open }).then(function (d) { if (d.error) gmsg(d.error, true); else gmsg(''); loadEstates(); if (est === w) act('list'); });
+      return true;
+    }
+    var p = t.closest('[data-gplayers]'); if (p) { est = p.getAttribute('data-gplayers'); folk = null; paint(); act('list'); return true; }
+    var g = t.closest('[data-ggive]'); if (g) { act('give', +g.getAttribute('data-ggive')); return true; }
+    var f = t.closest('[data-gforgive]'); if (f) { act('forgive', +f.getAttribute('data-gforgive')); return true; }
+    return false;
   }
   // ---------- Announcements: a pop-up every signed-in player sees once, next time they open Johnny Games ----------
   function live(a) { return !a.ended_at && Date.parse(a.expires_at) > Date.now(); }
@@ -194,6 +261,7 @@
     if (!root) return;
     if (view === 'reports') return renderReports(note);
     if (view === 'announce') return renderAnn(note);
+    if (view === 'games') return renderGames();
     var u = sel && users.filter(function (x) { return x.username === sel; })[0];
     var body = root.querySelector('.body');
     if (u) { body.innerHTML = detail(u); return; }
@@ -214,7 +282,8 @@
   function onClick(e) {
     var t = e.target;
     if (t === root || t.closest('[data-close]')) return close();
-    var vb = t.closest('[data-view]'); if (vb) { view = vb.getAttribute('data-view'); if (view === 'players') sel = null; tabs(); render(); if (view === 'reports' && !reports) loadReports(); if (view === 'announce') loadAnn(); return; }
+    var vb = t.closest('[data-view]'); if (vb) { view = vb.getAttribute('data-view'); if (view === 'players') sel = null; tabs(); render(); if (view === 'reports' && !reports) loadReports(); if (view === 'announce') loadAnn(); if (view === 'games') { loadEstates(); if (est) act('list'); } return; }
+    if (view === 'games' && gameClick(t)) return;
     if (t.closest('[data-rreload]')) return loadReports();
     if (t.closest('[data-areload]')) return loadAnn();
     var as = t.closest('[data-asend]');
@@ -300,7 +369,7 @@
       root.innerHTML = '<div class="box" role="dialog" aria-label="Admin"><header><h2>🛡️ Admin</h2><div class="vt"></div><button class="x" data-close aria-label="Close">✕</button></header><div class="body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div>';
       doc.body.appendChild(root);
       root.addEventListener('click', onClick);
-      root.addEventListener('input', function (e) { if (e.target.id === 'jgap-rq') { rq = e.target.value.trim().toLowerCase(); var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-q') { q = e.target.value.trim().toLowerCase(); var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
+      root.addEventListener('input', function (e) { if (e.target.id === 'jgap-gamt') { gamt = Math.floor(+e.target.value) || 0; return; } if (e.target.id === 'jgap-rq') { rq = e.target.value.trim().toLowerCase(); var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-q') { q = e.target.value.trim().toLowerCase(); var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
       root.addEventListener('change', function (e) { if (e.target.id === 'jgap-rf') { rfilter = e.target.value; var rl = root.querySelector('.list'); if (rl) rl.innerHTML = repList(); return; } if (e.target.id === 'jgap-f') { filter = e.target.value; var l = root.querySelector('.list'); if (l) l.innerHTML = rows(); } });
     }
     view = which === 'reports' || which === 'announce' ? which : 'players'; sel = null; rq = ''; rfilter = 'open';

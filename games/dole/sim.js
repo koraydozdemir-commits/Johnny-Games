@@ -1138,24 +1138,28 @@ export class Sim {
       }
       case 'admin': { // p.admin is only ever set by the server after verifyAdmin()
         if (!p.admin) return;
-        const who = m.id ? [this.players.get(m.id | 0)] : [...this.players.values()];
-        for (const q of who) {
-          if (!q || !q.ready) continue;
-          if (m.a === 'forgive' && q.debt) { q.debt = 0; q.debtDue = 0; this.note(q, '🛡️ An admin wiped your debt with Mags'); this.me(q); }
-          if (m.a === 'give' && m.id) {
-            // pocket up to 50,000 and the rest to the stash: the same limits a saved game is loaded with
-            let n = Math.floor(num(m.n, 0, 100000));
-            const pocket = Math.max(0, Math.min(n, 50000 - Math.floor(q.cash))); n -= pocket;
-            const stash = Math.max(0, Math.min(n, 250000 - Math.floor(q.stash)));
-            q.cash += pocket; q.stash += stash;
-            if (pocket + stash) { this.note(q, '🛡️ An admin gave you €' + (pocket + stash).toLocaleString()); this.me(q); }
-          }
-        }
-        this.out.send(p.id, { t: 'adminl', l: [...this.players.values()].filter((q) => q.ready).map((q) => [q.id, q.name, Math.floor(q.cash), Math.floor(q.stash), Math.ceil(q.debt)]) });
+        this.out.send(p.id, { t: 'adminl', l: this.adminAct(m.a, m.id | 0, m.n) });
         return;
       }
       case 'ping': this.out.send(p.id, { t: 'pong', c: m.c }); return;
     }
+  }
+  // money and debt tools, used by the in-game admin panel and the website's. Returns everyone playing.
+  adminAct(a, id, amt) {
+    const who = id ? [this.players.get(id)] : [...this.players.values()];
+    for (const q of who) {
+      if (!q || !q.ready) continue;
+      if (a === 'forgive' && q.debt) { q.debt = 0; q.debtDue = 0; this.note(q, '🛡️ An admin wiped your debt with Mags'); this.me(q); }
+      if (a === 'give' && id) {
+        // pocket up to 50,000 and the rest to the stash: the same limits a saved game is loaded with
+        let n = Math.floor(num(amt, 0, 100000));
+        const pocket = Math.max(0, Math.min(n, 50000 - Math.floor(q.cash))); n -= pocket;
+        const stash = Math.max(0, Math.min(n, 250000 - Math.floor(q.stash)));
+        q.cash += pocket; q.stash += stash;
+        if (pocket + stash) { this.note(q, '🛡️ An admin gave you €' + (pocket + stash).toLocaleString()); this.me(q); }
+      }
+    }
+    return [...this.players.values()].filter((q) => q.ready).map((q) => [q.id, q.name, Math.floor(q.cash), Math.floor(q.stash), Math.ceil(q.debt)]);
   }
   tick(now = Date.now()) {
     const dt = Math.min(0.25, (now - this.lastTick) / 1000) || 0.1; this.lastTick = now;
