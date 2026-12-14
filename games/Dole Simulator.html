@@ -1405,7 +1405,7 @@ function copperFrame() { R.COPPER.forEach((c, i) => { const n = NODE_MESH[i]; if
 // One shared estate: join w1, or the next one if it's full. No rooms.
 const NET_URL = QS.get('srv') || 'wss://dole-simulator.johnnygames.workers.dev';
 const Net = {
-  ws: null, online: false, world: 1, tries: 0, sendT: 0, pingT: 0, rtt: 0, gotWelcome: false, started: false,
+  ws: null, online: false, world: 1, tries: 0, sendT: 0, pingT: 0, lastS: '', stillT: 0, rtt: 0, gotWelcome: false, started: false,
   connect() {
     this.started = true;
     if (QS.get('offline') === '1') return this.goOffline('Offline mode');
@@ -1567,12 +1567,14 @@ const Net = {
   },
   frame(dt) {
     const me = G.me; if (!me || (!this.online && !Local.on)) return;
-    this.sendT -= dt; this.pingT -= dt;
+    this.sendT -= dt; this.pingT -= dt; this.stillT += dt;
     if (this.sendT <= 0) {
-      this.sendT = 0.1;
-      this.send({ t: 's', p: [+me.pos.x.toFixed(2), +me.pos.z.toFixed(2)], v: [+me.vel.x.toFixed(1), +me.vel.z.toFixed(1)], y: +me.face.toFixed(2), a: me.anim, veh: me.veh });
+      // free-plan saver: skip updates that haven't changed (still send one a second), and slow down on a busy server
+      this.sendT = this.online && G.players.size > 8 ? 0.2 : 0.1;
+      const m = { t: 's', p: [+me.pos.x.toFixed(2), +me.pos.z.toFixed(2)], v: [+me.vel.x.toFixed(1), +me.vel.z.toFixed(1)], y: +me.face.toFixed(2), a: me.anim, veh: me.veh }, k = JSON.stringify(m);
+      if (k !== this.lastS || this.stillT >= 1) { this.lastS = k; this.stillT = 0; this.send(m); }
     }
-    if (this.online && this.pingT <= 0) { this.pingT = 3; this.raw({ t: 'ping', c: performance.now() }); }
+    if (this.online && this.pingT <= 0) { this.pingT = 10; this.raw({ t: 'ping', c: performance.now() }); }
   }
 };
 function onMe(m) {
