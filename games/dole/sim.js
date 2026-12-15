@@ -345,7 +345,7 @@ export const UPG_REP = [0, 0, 0, 15, 40];
 export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
 export const SUPPLIER = [-30, -22];
-export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58]];
+export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58], [-40, 60], [40, 60], [-80, -60], [80, -60]];
 // ----- Sulky Sunday: a shared race on the green every few minutes, bet at the rail -----
 export const SULKY = { at: [-22, 24], x0: -16, x1: 34, z0: 20.2, lane: 1.7 };
 export const SK_BET_MS = 40000, SK_GAP_MS = 80000, SK_SETTLE_MS = 15500;
@@ -360,14 +360,30 @@ export const HQS = [
   { n: 'Trap house, Darndeel', k: 'trap', at: [-21, 52], ic: '🏚️', cost: 150, cap: 4, d: 'Smashed window, mattress in the front room, a very loyal pigeon.' },
   { n: 'Trap house, The Flats', k: 'trap', at: [-88, 33], ic: '🏚️', cost: 150, cap: 4, d: 'Quiet end of the avenue. Nobody has lived here in years.' },
   { n: 'The Old Flats', k: 'flats', at: [-115, -22], ic: '🏢', cost: 400, cap: 10, d: 'A derelict apartment block with room for a proper crew. The lift hasn\'t worked since 2009.' },
-  { n: 'The Old Boozer', k: 'pub', at: [111, -26], ic: '🍺', cost: 600, cap: 12, d: 'A shut-down pub with a cellar, a back room and a cracking sign. Biggest hideout around.' }
+  { n: 'The Old Boozer', k: 'pub', at: [111, -26], ic: '🍺', cost: 600, cap: 10, d: 'A shut-down pub with a cellar, a back room and a cracking sign. Biggest hideout around.' }
 ];
 export const GANG_HQ = HQS[0].at;
 SOLIDS.push([-124, -40, -106, -24], [104, -40, 118, -28]);
 export const HQ_UP = [400, 1000, 2500], HQ_UP_NAMES = ['Steel door', 'Safe room', 'Fortified'], HQ_CAP_UP = 2, HQ_PAY = 20, HQ_LAPSE = 6 * 3600000, HQ_KICK_MS = 600000, HQ_REACH = 5;
-export const HQ_UP_TXT = ['+2 spaces and €20 a day to every member', '+2 more spaces and another €20 a day each', '+2 more spaces and another €20 a day each'];
-export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats'];
+export const HQ_UP_TXT = ['+2 spaces (10 max) and €20 a day to every member', '+2 more spaces (10 max) and another €20 a day each', '+2 more spaces (10 max) and another €20 a day each'];
+export const TURF_NAMES = ['The Crossroads', 'Darndeel Lane', 'Coalock Park', 'The Flats', 'The Back Road', 'Parkside', 'Site Road', 'Scrapyard Lane'];
 export const TURF_R = 12, TURF_NEED = 45, TURF_PAY = 60;
+// ----- turf wars -----
+// A gang is never bigger than GANG_MAX. Every corner a gang holds pays each member TURF_PAY a game day, and every
+// extra corner adds EMPIRE_BONUS to the whole take. The boss spends the gang stash to upgrade corners: an upgraded
+// corner pays more (TURF_MULT) and is harder to take (TURF_NEED_LVL more push per level). A little of every
+// corner's take goes into the stash too, so there's something to upgrade with.
+export const GANG_MAX = 10;
+export const TURF_UP = [200, 600, 1500], TURF_UP_NAMES = ['Lookouts', 'Dealers on the wall', 'Stronghold'];
+export const TURF_MULT = [1, 1.3, 1.7, 2.2], TURF_NEED_LVL = 25, TURF_STASH = 40, EMPIRE_BONUS = 0.1;
+export const TURF_WIN = 20, TURF_WAR_MS = 30000;
+// what a gang's corners pay in one game day, given the level of each corner it holds
+export function turfIncome(lvls) {
+  const n = lvls.length; if (!n) return { n: 0, pay: 0, stash: 0 };
+  let pay = 0, stash = 0; for (const l of lvls) { const m = TURF_MULT[Math.max(0, Math.min(TURF_MULT.length - 1, l | 0))]; pay += TURF_PAY * m; stash += TURF_STASH * m; }
+  const e = 1 + EMPIRE_BONUS * (n - 1);
+  return { n, pay: Math.round(pay * e), stash: Math.round(stash * e) };
+}
 export const MUG_PCT = 0.25, MUG_MAX = 400, MUG_COOL = 20000, MUG_IMMUNE = 90000;
 // ----- emblems: little badges players design for themselves and their gang -----
 // Swear words are fine on an emblem (it's a gang badge, not the school chat), but slurs are not.
@@ -564,7 +580,7 @@ export class Sim {
     this.feed = []; this.feedN = 1;
     this.fights = new Map(); this.fightN = 1; this.kreq = new Map(); this.gemb = {}; this.hq = HQS.map(() => this.hqBlank());
     this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
-    this.turf = CORNERS.map(() => ({ own: '', prog: {} })); this.turfT = 0;
+    this.turf = CORNERS.map(() => ({ own: '', prog: {}, lvl: 0, warT: 0 })); this.turfT = 0;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
     this.train = { at: Date.now() + 20000, dir: 1 };
     this.lastTick = Date.now(); this.dayT = 0;
@@ -605,6 +621,8 @@ export class Sim {
     }
   }
   turfList() { return this.turf.map((t) => t.own); }
+  turfLvls() { return this.turf.map((t) => t.lvl); }
+  turfAll() { this.out.all({ t: 'turfs', s: this.turfList(), l: this.turfLvls() }); }
   palletList() { const now = Date.now(); return this.pallets.map((t) => now > t ? 1 : 0).join(''); }
   tillList() { const now = Date.now(); return this.tills.map((t) => (now > t ? 1 : 0)).join(''); }
   bikeList() { return this.bikes.map((b) => [b.on ? b.k : 0, b.L]); }
@@ -793,7 +811,7 @@ export class Sim {
   hqBlank() { return { own: '', lead: 0, open: 1, lvl: 0, cash: 0, req: new Map(), kick: {}, seen: 0 }; }
   hqIdx(tag) { if (!tag) return -1; for (let i = 0; i < this.hq.length; i++) if (this.hq[i].own === tag) return i; return -1; }
   hqMembers(i) { const o = this.hq[i].own; return o ? [...this.players.values()].filter((q) => q.ready && q.gang === o) : []; }
-  hqCap(i) { return HQS[i].cap + HQ_CAP_UP * this.hq[i].lvl; }
+  hqCap(i) { return Math.min(GANG_MAX, HQS[i].cap + HQ_CAP_UP * this.hq[i].lvl); }
   hqPub(i) { const h = this.hq[i], L = h.lead ? this.players.get(h.lead) : null; return { i, g: h.own, ln: L ? L.name : '', n: this.hqMembers(i).length, cap: this.hqCap(i), open: h.open, lvl: h.lvl }; }
   hqList() { return this.hq.map((_, i) => this.hqPub(i)); }
   hqSave(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; return i < 0 ? null : { lvl: this.hq[i].lvl, cash: this.hq[i].cash }; }
@@ -802,7 +820,7 @@ export class Sim {
     const h = this.hq[i]; this.out.all({ t: 'hq', h: this.hqPub(i) });
     if (!h.own) return;
     const ms = this.hqMembers(i), turf = this.turf.filter((T) => T.own === h.own).length;
-    const info = { t: 'hqd', i, cash: h.cash, lvl: h.lvl, open: h.open, lead: h.lead, turf, m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma) })) };
+    const info = { t: 'hqd', i, cash: h.cash, lvl: h.lvl, open: h.open, lead: h.lead, turf, tl: this.turf.map((T, k) => (T.own === h.own ? [k, T.lvl] : null)).filter(Boolean), m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma) })) };
     for (const q of ms) { const x = Object.assign({}, info); if (q.id === h.lead) x.req = [...h.req].map(([id, n]) => ({ id, n })); this.out.send(q.id, x); this.me(q); }
   }
   hqAdd(p, i) {
@@ -828,8 +846,8 @@ export class Sim {
   hqFree(i, why) {
     const h = this.hq[i], tag = h.own; if (!tag) return;
     for (const q of this.hqMembers(i)) { q.gang = ''; q.hq = -1; this.out.all({ t: 'gang', id: q.id, n: this.dn(q), g: '' }); this.out.send(q.id, { t: 'gangd', g: '', why: why || 'Your gang folded' }); this.me(q); }
-    let lost = false; for (const T of this.turf) if (T.own === tag) { T.own = ''; T.prog = {}; lost = true; }
-    if (lost) this.out.all({ t: 'turfs', s: this.turfList() });
+    let lost = false; for (const T of this.turf) { delete T.prog[tag]; if (T.own === tag) { T.own = ''; T.prog = {}; T.lvl = 0; lost = true; } }
+    if (lost) this.turfAll();
     delete this.gemb[tag]; this.out.all({ t: 'gemb', g: tag, e: null });
     this.hq[i] = this.hqBlank(); this.hqSync(i);
     this.out.all({ t: 'chat', id: 0, n: '🏚️', m: '[' + tag + '] gave up ' + HQS[i].n + ' — it\'s up for grabs again' });
@@ -901,6 +919,53 @@ export class Sim {
       }
       case 'disband': { if (!lead || !here) return; this.hqFree(i, 'You handed the keys back'); return; }
     }
+  }
+  // ---------- turf wars ----------
+  turfNeed(T) { return TURF_NEED + TURF_NEED_LVL * T.lvl; }
+  turfSync(...tags) { for (const t of tags) { const hi = this.hqIdx(t); if (hi >= 0) this.hqSync(hi); } }
+  // the boss spends the gang stash to upgrade a corner the gang holds
+  turfMsg(p, m) {
+    const i = m.i | 0, T = this.turf[i]; if (!T || m.a !== 'up') return;
+    const hi = this.hqIdx(p.gang); if (hi < 0) return;
+    const h = this.hq[hi];
+    if (h.lead !== p.id) return this.note(p, 'Only the boss decides what happens to the corners', 1);
+    if (T.own !== p.gang) return this.note(p, 'That corner isn\'t yours', 1);
+    if (T.lvl >= TURF_UP.length) return;
+    const c = TURF_UP[T.lvl]; if (h.cash < c) return this.note(p, 'The stash needs €' + c + ' for that', 1);
+    h.cash -= c; T.lvl++;
+    this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + h.own + '] put ' + TURF_UP_NAMES[T.lvl - 1] + ' on ' + TURF_NAMES[i] });
+    this.turfAll(); this.hqSync(hi);
+  }
+  // has anybody got enough push to take this corner?
+  turfCheck(i, now) {
+    const T = this.turf[i], need = this.turfNeed(T);
+    let g = '', best = 0; for (const k in T.prog) if (k !== T.own && T.prog[k] >= need && T.prog[k] > best) { g = k; best = T.prog[k]; }
+    if (g) this.turfFlip(i, g, now);
+  }
+  turfFlip(i, g, now) {
+    const T = this.turf[i], old = T.own;
+    T.own = g; T.prog = {}; T.lvl = old ? Math.max(0, T.lvl - 1) : 0; // whatever the old gang built is half wrecked
+    if (old) { const k = [old, g].sort().join('|'); this.feuds = this.feuds || {}; this.feuds[k] = now + FEUD_MS; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + old + '] and [' + g + '] are at war for 10 minutes!' }); this.out.all({ t: 'feud', a: old, b: g, ms: FEUD_MS }); }
+    this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + g + '] took over ' + TURF_NAMES[i] + '!' });
+    this.turfAll(); this.turfSync(old, g);
+  }
+  // two rivals standing on a corner that's being fought over: returns the corner, or -1
+  turfWar(a, b) {
+    if (!a.gang || !b.gang || a.gang === b.gang) return -1;
+    const i = CORNERS.findIndex((c) => near(a.pos, c, TURF_R) && near(b.pos, c, TURF_R)); if (i < 0) return -1;
+    const T = this.turf[i];
+    return T.own === a.gang || T.own === b.gang || T.prog[a.gang] || T.prog[b.gang] ? i : -1;
+  }
+  // a knock between two gangs on a corner swings the war: the winner's crew pushes in and the loser's gets pushed back
+  turfFight(at, W, L, how, now) {
+    if (!W || !L || !W.gang || !L.gang || W.gang === L.gang) return;
+    const i = CORNERS.findIndex((c) => near(at, c, TURF_R + 4)); if (i < 0) return;
+    const T = this.turf[i]; if (T.own !== W.gang && T.own !== L.gang && !T.prog[W.gang] && !T.prog[L.gang]) return;
+    const swing = Math.round(TURF_WIN * (how === 'ko' ? 1.5 : how === 'forfeit' ? 0.5 : 1));
+    if (T.own !== W.gang) T.prog[W.gang] = (T.prog[W.gang] || 0) + swing;
+    const left = (T.prog[L.gang] || 0) - swing; if (left > 0) T.prog[L.gang] = left; else delete T.prog[L.gang];
+    this.out.all({ t: 'chat', id: 0, n: '⚔️', m: this.dn(W) + ' beat ' + this.dn(L) + ' on ' + TURF_NAMES[i] + (T.own === L.gang ? ' — [' + W.gang + '] are closing in' : T.own === W.gang ? ' — [' + W.gang + '] held the corner' : '') });
+    this.turfCheck(i, now);
   }
   // ---------- gangs' emblems ----------
   gembList() { const o = {}; for (const k in this.gemb) o[k] = this.gemb[k].e; return o; }
@@ -1009,6 +1074,7 @@ export class Sim {
         res.rep[win] = amt; res.rep[lose] = -amt;
         if (P[win]) { this.addRep(P[win], amt, 'won a knock'); P[win].stats.kw = (P[win].stats.kw || 0) + 1; }
         if (P[lose]) this.addRep(P[lose], -amt, 'lost a knock');
+        this.turfFight(f.at, P[win], P[lose], how, now);
         if (r >= 1) {
           const f2 = { i: this.feedN++, n: '🎥 Footage', m: (P[win] ? this.dn(P[win]) : '?') + (how === 'ko' ? ' knocked out ' : ' beat ') + (P[lose] ? this.dn(P[lose]) : '?') + ' — ' + r + ' filming, ' + w + ' watching', by: new Set(), at: now };
           this.feed.push(f2); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f2.i, f2.n, f2.m, 0, f2.at] });
@@ -1077,7 +1143,7 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), hq: this.hqList(), turfs: this.turfList(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), hq: this.hqList(), turfs: this.turfList(), tlv: this.turfLvls(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       if (p.gang && this.gemb[p.gang]) this.out.all({ t: 'gemb', g: p.gang, e: this.gemb[p.gang].e }, p.id);
@@ -1408,6 +1474,7 @@ export class Sim {
       }
       case 'gang': { if (!m.tag && p.gang) this.hqOut(p, 'You left your gang'); else if (m.tag) this.note(p, 'Claim a hideout to start a gang', 1); return; }
       case 'hq': { if (!busy) this.hqMsg(p, m, now); return; }
+      case 'turf': { if (!busy) this.turfMsg(p, m); return; }
       case 'mug': {
         const q = this.players.get(m.id | 0);
         if (!q || q === p || !q.ready || busy || p.home || q.home || q.cells > now || p.veh >= 3 || nearHQ(p.pos, 8)) return;
@@ -1448,6 +1515,7 @@ export class Sim {
         if (now < (p.knT || 0) || now < (q.knT || 0)) return this.note(p, 'Catch your breath first', 1);
         if (this.kreq.has(q.id)) return this.note(p, 'They\'ve already been asked', 1);
         for (const r of this.kreq.values()) if (r.from === p.id) return this.note(p, 'Wait for an answer first', 1);
+        if (this.turfWar(p, q) >= 0) { this.out.send(q.id, { t: 'note', m: 'Turf fight! ' + this.dn(p) + ' is on you', bad: 1 }); this.startFight(p, q, 'knock'); return; } // on a corner two gangs are fighting over, nobody gets to say no
         this.kreq.set(q.id, { from: p.id, at: now });
         this.out.send(q.id, { t: 'kreq', from: p.id, n: this.dn(p), lvl: mmaLvl(p.mma), rep: Math.floor(p.rep) });
         this.out.send(p.id, { t: 'kwait', n: this.dn(q), lvl: mmaLvl(q.mma) });
@@ -1673,17 +1741,22 @@ export class Sim {
       this.turfT = now + 1000;
       this.hq.forEach((h, i) => { if (!h.own) return; if (this.hqMembers(i).length) h.seen = now; else if (now - h.seen > HQ_LAPSE) this.hqFree(i, 'Squatters moved back in'); });
       this.turf.forEach((T, i) => {
-        const here = {};
-        for (const p of this.players.values()) if (p.ready && p.gang && !p.home && p.cells < now && near(p.pos, CORNERS[i], TURF_R)) here[p.gang] = (here[p.gang] || 0) + 1;
-        const tags = Object.keys(here);
+        const here = {}, zone = [];
+        for (const p of this.players.values()) if (p.ready && p.gang && !p.home && p.cells < now && near(p.pos, CORNERS[i], TURF_R)) { here[p.gang] = (here[p.gang] || 0) + 1; zone.push(p.id); }
+        const tags = Object.keys(here).sort((a, b) => here[b] - here[a]);
+        // a gang with nobody on the corner slowly loses its grip on it
         for (const k of Object.keys(T.prog)) if (!here[k]) { T.prog[k] -= 1; if (T.prog[k] <= 0) delete T.prog[k]; }
-        if (tags.length !== 1 || tags[0] === T.own) return;
-        const g = tags[0]; T.prog[g] = (T.prog[g] || 0) + Math.min(3, here[g]);
-        if (T.prog[g] >= TURF_NEED) {
-          const old = T.own; T.own = g; T.prog = {};
-          if (old) { const k = [old, g].sort().join('|'); this.feuds = this.feuds || {}; this.feuds[k] = now + FEUD_MS; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + old + '] and [' + g + '] are at war for 10 minutes!' }); this.out.all({ t: 'feud', a: old, b: g, ms: FEUD_MS }); }
-          this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + g + '] took over ' + TURF_NAMES[i] + '!' });
-          this.out.all({ t: 'turfs', s: this.turfList() });
+        if (tags.length) {
+          const top = tags[0], tie = tags.length > 1 && here[tags[1]] === here[top];
+          if (!tie && top !== T.own) {
+            // the biggest crew on the corner pushes: 1 a second for every head they're up by, 3 at most. A tie is a standoff.
+            const up = tags.length > 1 ? here[top] - here[tags[1]] : here[top], before = T.prog[top] || 0;
+            T.prog[top] = before + Math.min(3, up);
+            if (!before && T.own && now > T.warT) { T.warT = now + TURF_WAR_MS; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + top + '] are moving on [' + T.own + '] at ' + TURF_NAMES[i] + '!' }); }
+          } else if (!tie) for (const k of tags) if (k !== T.own && T.prog[k]) { T.prog[k] -= 2; if (T.prog[k] <= 0) delete T.prog[k]; } // the owners have the numbers: attackers get pushed back
+          this.turfCheck(i, now);
+          // tell whoever's on the corner how the fight is going
+          if (Object.keys(T.prog).length) { const m = { t: 'twp', i, p: T.prog, need: this.turfNeed(T), own: T.own }; for (const id of zone) this.out.send(id, m); }
         }
       });
     }
@@ -1705,7 +1778,23 @@ export class Sim {
     for (const g of this.gardai) { this.moveGarda(g, now, dt); this.catchCheck(g, now, dt); }
     this.gardai = this.gardai.filter((g) => !(g.st === 2 && now > g.bye));
     // once a game day, everyone gets their numbers (Suspicion has cooled)
-    if (this.day(now) !== this.lastDay) { if (this.lastDay != null) for (const p of this.players.values()) { if (p.ready && p.power > 0) p.power--; if (p.ready && p.gang) { const n = this.turf.filter((t) => t.own === p.gang).length; const hi = this.hqIdx(p.gang), bonus = hi >= 0 ? HQ_PAY * this.hq[hi].lvl : 0; if (n || bonus) { p.cash += TURF_PAY * n + bonus; this.out.send(p.id, { t: 'tax', n: TURF_PAY * n + bonus, k: n, b: bonus }); this.me(p); } } } this.lastDay = this.day(now); }
+    if (this.day(now) !== this.lastDay) {
+      if (this.lastDay != null) {
+        // what each gang's corners pay today: every member gets a cut and the stash gets a little too
+        const take = {}, sync = [];
+        for (let hi = 0; hi < this.hq.length; hi++) {
+          const h = this.hq[hi]; if (!h.own) continue;
+          const t = turfIncome(this.turf.filter((T) => T.own === h.own).map((T) => T.lvl)); take[h.own] = t;
+          if (t.stash && this.hqMembers(hi).length) { h.cash = Math.min(250000, h.cash + t.stash); sync.push(hi); }
+        }
+        for (const p of this.players.values()) {
+          if (p.ready && p.power > 0) p.power--;
+          if (p.ready && p.gang) { const t = take[p.gang] || { n: 0, pay: 0, stash: 0 }, hi = this.hqIdx(p.gang), bonus = hi >= 0 ? HQ_PAY * this.hq[hi].lvl : 0; if (t.pay || bonus) { p.cash += t.pay + bonus; this.out.send(p.id, { t: 'tax', n: t.pay + bonus, k: t.n, b: bonus, s: t.stash }); this.me(p); } }
+        }
+        for (const hi of sync) this.hqSync(hi);
+      }
+      this.lastDay = this.day(now);
+    }
     if (now > this.dayT) { this.dayT = now + DAY_MS / 3; for (const p of this.players.values()) if (p.ready) this.me(p); this.out.all({ t: 'clk', clk: this.clock(now) }); }
     const ps = [];
     for (const p of this.players.values()) if (p.ready) ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.yaw), p.an, p.veh, r2(p.v[0]), r2(p.v[1]), p.heat, p.home ? 1 : 0, p.cells > now ? 1 : 0]);

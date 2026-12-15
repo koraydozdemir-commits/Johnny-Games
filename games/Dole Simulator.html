@@ -1439,7 +1439,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || ['', '', '', '']; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1511,7 +1511,8 @@ const Net = {
       case 'tills': TILLS_OK = m.s; return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
-      case 'turfs': Estate.turf = m.s; return;
+      case 'turfs': Estate.turf = m.s; Estate.tlv = m.l || Estate.tlv; return;
+      case 'twp': TWar.show(m); return;
       case 'goaled': SFX.cash(); buzz(40); flashMsg('📓 Goal done: ' + R.GOALS[m.i][0], '+' + eur(m.cash) + (m.rep ? ' · +' + m.rep + ' rep' : ''), 3.5); if (Book.isOpen && $('bookC').querySelector('[data-g],h1')) setTimeout(() => Book.diary(), 0); return;
       case 'feed': {
         if (m.add) { G.feed.push(m.add); if (G.feed.length > 30) G.feed.shift(); if (!Book.isOpen) { SFX.ok(); flashMsg('📱 ' + m.add[1], m.add[2], 2.5); } }
@@ -1526,7 +1527,7 @@ const Net = {
       case 'hqd': G.hqd = m; Book.hqRender(); return;
       case 'hqreq': SFX.ok(); flashMsg('🚪 ' + m.n + ' is knocking', 'Open the hideout door to let them in', 3.4); return;
       case 'feud': SFX.whistle(); flashMsg('⚔️ [' + m.a + '] vs [' + m.b + ']', 'War! Mug them for double for 10 minutes — no cooldown', 4); return;
-      case 'tax': SFX.cash(); flashMsg('🏴 Your gang paid you ' + eur(m.n), (m.k ? m.k + ' corner' + (m.k > 1 ? 's' : '') + ' held' : '') + (m.b ? (m.k ? ' + ' : '') + 'hideout upgrades' : ''), 3); return;
+      case 'tax': SFX.cash(); flashMsg('🏴 Your gang paid you ' + eur(m.n), (m.k ? m.k + ' corner' + (m.k > 1 ? 's' : '') + ' held' : '') + (m.b ? (m.k ? ' + ' : '') + 'hideout upgrades' : '') + (m.s ? ' · ' + eur(m.s) + ' to the stash' : ''), 3); return;
       case 'mugged': SFX.whistle(); flashMsg('🥊 ' + m.by + ' mugged you', 'They took ' + eur(m.n), 3); return;
       case 'mugok': SFX.cash(); flashMsg('🥊 +' + eur(m.n) + ' off ' + m.who, '', 2); return;
       case 'fire': Estate.setFire(m.n, m.lit); return;
@@ -2072,7 +2073,7 @@ const Gaff = {
 // ----- the bike shop -----
 // ----- estate life: bonfire pallets, Mags, the lookout kids -----
 const Estate = {
-  turf: ['', '', '', ''], pal: '', palM: [], fireN: 0, litUntil: 0, pile: null, flames: null, light: null, built: false, carry: null,
+  turf: [], tlv: [], pal: '', palM: [], fireN: 0, litUntil: 0, pile: null, flames: null, light: null, built: false, carry: null,
   build() {
     this.built = true; const n0 = {}; for (const k in STATIC) n0[k] = STATIC[k].length; // anything boxed from here on still has to be merged in and drawn
     const wood = new THREE.MeshStandardMaterial({ color: '#a77b4a', roughness: 0.9 });
@@ -2216,7 +2217,7 @@ const Book = {
     const row = (txt, btns) => '<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #fff2"><span style="flex:1;min-width:0">' + txt + '</span>' + btns + '</div>';
     const sm = (k, t, d) => '<button data-q="' + k + '" style="border:0;border-radius:8px;padding:6px 9px;font:800 14px Arial;background:#ffffff26;color:#fff"' + (d ? ' disabled' : '') + '>' + t + '</button>';
     if (!P.g) {
-      h += '<p>' + esc(H.d) + '</p>' + bar('Room for', H.cap + ' (more once it\'s upgraded)') + bar('To take it over', eur(H.cost));
+      h += '<p>' + esc(H.d) + '</p>' + bar('Room for', H.cap + (H.cap < R.GANG_MAX ? ' (up to ' + R.GANG_MAX + ' once it\'s upgraded)' : ' — the most any gang can have')) + bar('To take it over', eur(H.cost));
       if (M.gang) h += '<p style="color:#ffb3a8">You\'re in [' + esc(M.gang) + '] already. Leave your gang before you start another one.</p><button class="mb" id="hLv">Leave [' + esc(M.gang) + ']</button>';
       else h += '<p>Pick a 2–4 letter tag. You\'ll run the gang from here: recruit, stash cash, upgrade the place and take corners (📦). Anyone in your gang can\'t be mugged by you.</p><input id="gTag" maxlength="4" placeholder="TAG" value="' + esc(this.tagV || '') + '" style="width:100%;box-sizing:border-box;font:900 26px Arial;text-align:center;letter-spacing:4px;padding:10px;border-radius:10px;border:2px solid #ffffff40;background:#0006;color:#fff;text-transform:uppercase"><button class="mb gold" id="hClaim"' + (M.cash < H.cost ? ' disabled' : '') + '>Claim it — ' + eur(H.cost) + '</button>' + (M.cash < H.cost ? '<p style="color:#ffb3a8">You\'re ' + eur(H.cost - M.cash) + ' short.</p>' : '');
     } else if (!mine) {
@@ -2229,10 +2230,16 @@ const Book = {
       h += '<p><b>[' + esc(P.g) + ']</b> — ' + esc(lvN) + (lead ? ' · you\'re the boss 👑' : '') + '</p>';
       if (!D) h += '<p style="color:#9fb0c0">Getting the books…</p>';
       else {
-        h += bar('Members', D.m.length + ' in / ' + P.cap + ' max') + bar('Corners held', D.turf) + bar('Gang stash', eur(D.cash));
+        h += bar('Members', D.m.length + ' in / ' + P.cap + ' max') + bar('Corners held', D.turf + ' of ' + R.CORNERS.length) + bar('Gang stash', eur(D.cash));
         h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + sm('d50', 'Put in €50', M.cash < 50) + sm('d200', 'Put in €200', M.cash < 200) + sm('dall', 'All of it', M.cash < 1) + (lead ? sm('w100', 'Take €100', D.cash < 100) + sm('wall', 'Take it all', D.cash < 1) : '') + '</div>';
         if (D.lvl < R.HQ_UP.length) { const c = R.HQ_UP[D.lvl]; h += '<p style="margin:8px 0 2px"><b>Next: ' + R.HQ_UP_NAMES[D.lvl] + '</b> — ' + R.HQ_UP_TXT[D.lvl] + '</p>' + (lead ? '<button class="mb gold" id="hUp"' + (D.cash < c ? ' disabled' : '') + '>Upgrade — ' + eur(c) + ' from the stash</button>' : '<p style="color:#9fb0c0;margin:2px 0">Costs ' + eur(c) + ' from the stash. The boss decides.</p>'); }
         else h += '<p style="margin:8px 0 2px;color:#7dff9a">Fully fortified.</p>';
+        { // territory: every corner the gang holds, and what the boss can do with it
+          const tk = R.turfIncome((D.tl || []).map((x) => x[1]));
+          h += '<p style="margin:10px 0 2px"><b>Territory</b> <span style="color:#9fb0c0">— ' + (tk.n ? eur(tk.pay) + ' each, and ' + eur(tk.stash) + ' to the stash, every day' : 'take a corner (📦) to start earning') + '</span></p>';
+          h += (D.tl || []).map(([ti, lv]) => row('<b>' + esc(R.TURF_NAMES[ti]) + '</b> <span style="color:#9fb0c0">· ' + (lv ? R.TURF_UP_NAMES[lv - 1] : 'Just a flag') + ' · ' + eur(Math.round(R.TURF_PAY * R.TURF_MULT[lv])) + '</span>', lv < R.TURF_UP.length ? (lead ? sm('t' + ti, '⬆ ' + eur(R.TURF_UP[lv]), D.cash < R.TURF_UP[lv]) : '<span style="color:#9fb0c0">⬆ ' + eur(R.TURF_UP[lv]) + '</span>') : '<span style="color:#7dff9a">Max</span>')).join('');
+          if (tk.n) h += '<p style="color:#9fb0c0;margin:4px 0;font-size:13px">Better corners pay more and are harder for other gangs to take. ' + (lead ? 'You pay for upgrades from the stash.' : 'The boss pays for upgrades from the stash.') + ' Bring a bigger crew, or beat their lads in a knock, to take a rival\'s corner.</p>';
+        }
         h += '<p style="margin:10px 0 2px"><b>The crew</b></p>' + D.m.map((q) => row((q.id === D.lead ? '👑 ' : '') + '<b>' + esc(q.n) + '</b> <span style="color:#9fb0c0">· ' + q.rep + ' rep · 🥋' + q.l + '</span>', lead && q.id !== D.lead ? sm('l' + q.id, '👑') + sm('k' + q.id, 'Kick') : '')).join('');
         if (lead && D.req && D.req.length) h += '<p style="margin:10px 0 2px"><b>Knocking on the door</b></p>' + D.req.map((q) => row('<b>' + esc(q.n) + '</b>', sm('y' + q.id, 'Let in') + sm('n' + q.id, 'No'))).join('');
         if (lead) h += '<div class="two" style="margin-top:10px"><button class="mb" id="hOpen">Door: ' + (D.open ? 'open to all' : 'knock first') + '</button><button class="mb" id="gEm">🛡️ Emblem</button></div>';
@@ -2256,6 +2263,7 @@ const Book = {
       const k = b.dataset.q, id = +k.slice(1);
       if (k === 'd50') send({ a: 'dep', n: 50 }); else if (k === 'd200') send({ a: 'dep', n: 200 }); else if (k === 'dall') send({ a: 'dep', n: M.cash });
       else if (k === 'w100') send({ a: 'wd', n: 100 }); else if (k === 'wall') send({ a: 'wd', n: D.cash });
+      else if (k[0] === 't') Net.send({ t: 'turf', a: 'up', i: id });
       else if (k[0] === 'l') send({ a: 'lead', id }); else if (k[0] === 'k') send({ a: 'kick', id });
       else if (k[0] === 'y') send({ a: 'ans', id, yes: 1 }); else if (k[0] === 'n') send({ a: 'ans', id, yes: 0 });
     }));
@@ -2345,6 +2353,24 @@ function diaryBadge(m) {
   $('diaryB').style.display = ''; $('diaryN').style.display = n ? '' : 'none'; $('diaryN').textContent = n;
   const fresh = rd & ~diaryPrev; diaryPrev |= rd; if (fresh && G.state === 'play') { SFX.ok(); flashMsg('📓 Diary goal ready to claim', 'Tap the 📓 button', 3); }
 }
+// turf war banner: how hard each gang is pushing on the corner you're standing on
+const TWar = {
+  el: null, until: 0,
+  show(m) {
+    if (!this.el) {
+      const e = document.createElement('div');
+      e.style.cssText = 'position:fixed;left:50%;top:calc(104px + var(--st,0px));transform:translateX(-50%);z-index:12;pointer-events:none;background:#000b;border:2px solid #ff5a4acc;border-radius:12px;padding:7px 12px;color:#fff;font:800 13px Arial;min-width:200px;max-width:84vw;display:none';
+      document.body.appendChild(e); this.el = e;
+      setInterval(() => { if (this.el.style.display !== 'none' && performance.now() > this.until) this.el.style.display = 'none'; }, 400);
+    }
+    const hue = (t) => { let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+    const tags = Object.keys(m.p).sort((a, b) => m.p[b] - m.p[a]), mine = G.money && G.money.gang;
+    this.el.innerHTML = '<div style="text-align:center;margin-bottom:4px">⚔️ ' + esc(R.TURF_NAMES[m.i] || 'Turf war') + (m.own ? ' <span style="color:#9fb0c0;font-weight:700">· held by [' + esc(m.own) + ']</span>' : '') + '</div>' +
+      tags.map((t) => '<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="width:46px;text-align:right">[' + esc(t) + ']</span><span style="flex:1;height:9px;border-radius:5px;background:#ffffff26;overflow:hidden"><i style="display:block;height:100%;width:' + Math.min(100, Math.round(m.p[t] / m.need * 100)) + '%;background:hsl(' + hue(t) + ',80%,55%)"></i></span><span style="width:20px;color:#9fb0c0">' + (t === mine ? 'you' : '') + '</span></div>').join('') +
+      '<div style="text-align:center;color:#9fb0c0;font-weight:700;font-size:11px;margin-top:3px">' + (m.own ? 'Out-number them, or beat them in a knock, to take it' : 'Hold it with the biggest crew') + '</div>';
+    this.el.style.display = 'block'; this.until = performance.now() + 2500;
+  }
+};
 function flashMsg(a, b, t = 2) { $('msg').innerHTML = esc(a) + (b ? '<small>' + esc(b) + '</small>' : ''); $('msg').classList.add('on'); msgT = t; }
 function tip() {
   const M = G.money, l = doleLeft();
@@ -2405,7 +2431,7 @@ function miniFrame() {
   x.fillStyle = '#2b3a2a'; x.fillRect(0, 0, N, N);
   const o = P(MINI.cx - 150 / MINI.s, MINI.cz - 150 / MINI.s); x.drawImage(miniStatic, o[0], o[1], 300 * k, 300 * k);
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
-  R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6); } }); R.HQS.forEach((H, i) => dot(H.at[0], H.at[1], '', 0, ((G.hq || [])[i] || {}).g ? '🏴' : H.ic)); dot(R.GYM[0], R.GYM[1] - 3, '', 0, '🥋'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
+  R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6 + 1.5 * ((Estate.tlv || [])[i] | 0)); } }); R.HQS.forEach((H, i) => dot(H.at[0], H.at[1], '', 0, ((G.hq || [])[i] || {}).g ? '🏴' : H.ic)); dot(R.GYM[0], R.GYM[1] - 3, '', 0, '🥋'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
   dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
@@ -2949,7 +2975,7 @@ function flagFrame() {
   }
   FLAGS.forEach((F, i) => {
     const o = Estate.turf[i] || '', e = gangEmblemOf(o), key = o + '|' + (e ? JSON.stringify(e) : '');
-    F.g.visible = !!o; if (!o || key === F.key) { if (o) F.fl.rotation.y = Math.sin(clock * 1.6 + i) * 0.18; return; }
+    F.g.visible = !!o; F.fl.scale.setScalar(1 + 0.22 * ((Estate.tlv || [])[i] | 0)); if (!o || key === F.key) { if (o) F.fl.rotation.y = Math.sin(clock * 1.6 + i) * 0.18; return; }
     F.key = key; const x = F.cv.getContext('2d'); x.clearRect(0, 0, 128, 128);
     if (e) drawEmblem(x, e, 128);
     else { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; x.fillStyle = 'hsl(' + h + ',70%,38%)'; x.fillRect(4, 14, 120, 100); x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(4, 14, 120, 100); x.fillStyle = '#fff'; x.font = '900 44px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o, 64, 66); }
