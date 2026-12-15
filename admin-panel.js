@@ -71,7 +71,7 @@
     if (!list.length) return '<div class="msg">No players match.</div>';
     return '<table><thead><tr>' + COLS.map(function (c) { return '<th data-sort="' + c[0] + '" class="' + (c[2] || '') + '">' + c[1] + (sort === c[0] ? ' ▾' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
       list.map(function (u) {
-        return '<tr class="u' + (u.ban ? ' ban' : '') + '" data-u="' + esc(u.username) + '"><td><span class="dot' + (u.online ? ' on' : '') + '"></span><b>' + esc(u.username) + '</b>' + (u.admin ? '<span class="tag adm">ADMIN</span>' : '') + (u.ban ? '<span class="tag">BANNED</span>' : '') +
+        return '<tr class="u' + (u.ban ? ' ban' : '') + '" data-u="' + esc(u.username) + '"><td><span class="dot' + (u.online ? ' on' : '') + '"></span><b>' + esc(u.username) + '</b>' + (u.admin ? '<span class="tag adm">ADMIN</span>' : '') + (u.ban ? '<span class="tag">BANNED</span>' : '') + (u.must_change ? '<span class="tag">PASSWORD RESET</span>' : '') +
           (u.online && u.playing ? '<br><small style="opacity:.7">🎮 ' + esc(gname(u.playing)) + '</small>' : '') + '</td><td>' + dur(u.play_seconds) + '</td><td>' + num(u.coins) + '</td><td>' + (u.online ? 'Online' : ago(u.last_seen)) + '</td>' +
           '<td class="hide-s">' + day(u.created_at) + '</td><td class="hide-s">' + (u.friends || 0) + '</td><td class="hide-s">' + (u.reports ? '⚠️ ' + u.reports : 0) + '</td></tr>';
       }).join('') + '</tbody></table>';
@@ -88,13 +88,26 @@
       '<div class="stat"><b>' + (u.friends || 0) + '</b><small>Friends</small></div><div class="stat"><b>' + (u.reports || 0) + '</b><small>Open reports</small></div></div>' +
       (u.reports ? '<div style="margin:-4px 0 12px"><button class="b gray" data-reports-of="' + esc(u.username) + '">🚩 See reports about ' + esc(u.username) + '</button></div>' : '') +
       '<small style="opacity:.6">Johnny Bucks and stats are from their last cloud save (' + ago(u.last_save) + ').</small>' +
-      themeForm(u) +
+      themeForm(u) + resetForm(u) +
       '<h4>Most played</h4><ul class="games">' + games + '</ul>' +
       (u.admin ? '<div class="banf"><b>🛡️ Permanent admin</b><small style="opacity:.75">This account is always an admin and can\'t be banned.</small></div>' : b ? '<div class="banf"><b>Banned ' + (b.until ? 'until ' + new Date(b.until).toLocaleString() : 'permanently') + '</b><span>Reason: ' + esc(b.reason || 'none given') + '</span><small style="opacity:.7">Banned ' + ago(b.at) + '</small><div class="r"><button class="b ok" data-unban>Unban ' + esc(u.username) + '</button></div></div>'
         : '<div class="banf"><b>Ban this player</b><div class="r"><input id="jgap-reason" maxlength="300" placeholder="Reason (they will see this)"></div>' +
           '<div class="r"><select id="jgap-days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Permanent</option></select>' +
           '<button class="b" data-ban>Ban ' + esc(u.username) + '</button></div><small style="opacity:.7">They are signed out everywhere straight away and can\'t log in until the ban ends.</small></div>') +
       '<div id="jgap-msg" style="margin-top:10px"></div></div>';
+  }
+  // ---------- Password resets: a temporary password, then the player chooses their own at their next login ----------
+  var resets = {}; // username -> temporary password, kept only while this panel is open so it can be read out again
+  function resetForm(u) {
+    if (u.admin) return '';
+    var pw = resets[u.username];
+    return '<div class="banf" style="margin:6px 0 14px;background:#2a2318"><b>🔑 Reset password</b>' +
+      (u.must_change && !pw ? '<span class="tag" style="margin:0;align-self:start">Reset pending: they haven\'t chosen a new password yet</span>' : '') +
+      (pw ? '<div class="r" style="align-items:center"><span>Temporary password:</span><code id="jgap-temp" style="font-size:20px;letter-spacing:.06em;background:#0e1220;padding:6px 12px;border-radius:8px;user-select:all">' + esc(pw) + '</code>' +
+        '<button class="b gray" data-copy>Copy</button></div><small style="opacity:.85">Give this to ' + esc(u.username) + '. It is only shown here. When they log in with it, they\'ll be asked to choose a new password before they can play.</small>'
+        : '<div class="r"><button class="b" data-pwreset>Reset ' + esc(u.username) + '\'s password</button></div>' +
+          '<small style="opacity:.7">Signs them out everywhere and makes a temporary password for you to give them. At their next login they choose a new one.</small>') +
+      '<div id="jgap-rmsg"></div></div>';
   }
   function themeForm(u) {
     var L = window.JGL, list = L && L.themes ? L.themes().filter(function (t) { return t.id !== 'classic' && t.id !== 'xmas'; }) : [];
@@ -340,6 +353,27 @@
       gb.disabled = true; tm('Sending…');
       window.JGL.adminGrant({ user: name, theme: th, note: note }).then(function () { gb.disabled = false; tm('🎁 ' + tn + ' is on its way to ' + name + '.'); })
         .catch(function (er) { gb.disabled = false; tm(er.message || 'Could not send.', true); });
+      return;
+    }
+    var cp = t.closest('[data-copy]');
+    if (cp) {
+      var tp = resets[name]; if (!tp) return;
+      var done = function () { cp.textContent = 'Copied ✓'; setTimeout(function () { cp.textContent = 'Copy'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tp).then(done, function () { var c = doc.getElementById('jgap-temp'); if (c) { var rg = doc.createRange(); rg.selectNodeContents(c); var s = getSelection(); s.removeAllRanges(); s.addRange(rg); } });
+      else { var c2 = doc.getElementById('jgap-temp'); if (c2) { var rg2 = doc.createRange(); rg2.selectNodeContents(c2); var s2 = getSelection(); s2.removeAllRanges(); s2.addRange(rg2); } }
+      return;
+    }
+    var pr = t.closest('[data-pwreset]');
+    if (pr) {
+      if (!confirm('Reset ' + name + '\'s password? They will be signed out everywhere, their old password stops working, and they will get a temporary one to change at their next login.')) return;
+      var rm = function (x, bad) { var m = doc.getElementById('jgap-rmsg'); if (m) { m.textContent = x; m.style.color = bad ? '#ff8a80' : '#9ff5bd'; } };
+      pr.disabled = true; rm('Resetting…');
+      call({ action: 'admin_reset_password', username: name }).then(function (d) {
+        if (!d.ok) { pr.disabled = false; return rm(d.error || 'Could not reset the password.', true); }
+        resets[name] = d.password;
+        users.forEach(function (u) { if (u.username === name) { u.must_change = true; u.online = false; u.playing = null; } });
+        render();
+      });
       return;
     }
     var btn = t.closest('[data-ban],[data-unban]'); if (!btn) return;

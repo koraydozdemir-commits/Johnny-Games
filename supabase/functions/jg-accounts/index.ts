@@ -68,10 +68,18 @@ async function accountFromToken(req: Request) {
   const { data } = await db.from("jg_sessions").select("account_id").eq("token_hash", th).maybeSingle();
   if (!data) return null;
   db.from("jg_sessions").update({ last_used: new Date().toISOString() }).eq("token_hash", th).then(() => {});
-  const { data: acc } = await db.from("jg_accounts").select("username,banned_at,ban_until,ban_reason").eq("id", data.account_id).maybeSingle();
+  const { data: acc } = await db.from("jg_accounts").select("username,banned_at,ban_until,ban_reason,must_change_password").eq("id", data.account_id).maybeSingle();
   const ban = acc && ADMIN_USERS.has(acc.username) ? null : activeBan(acc as BanRow);
-  if (ban) { await db.from("jg_sessions").delete().eq("account_id", data.account_id); return { id: data.account_id as string, th, ban }; }
-  return { id: data.account_id as string, th, ban: null };
+  if (ban) { await db.from("jg_sessions").delete().eq("account_id", data.account_id); return { id: data.account_id as string, th, ban, must: false }; }
+  return { id: data.account_id as string, th, ban: null, must: !!acc?.must_change_password };
+}
+
+// A temporary password for an admin reset: easy to read out loud (no 0/O, 1/l/i).
+const TEMP_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"; // 31 characters
+function tempPassword(len = 10) {
+  let out = "";
+  while (out.length < len) for (const b of rand(32)) if (b < 248 && out.length < len) out += TEMP_CHARS[b % 31];
+  return out;
 }
 
 // ---------- bans + admin ----------
@@ -283,12 +291,13 @@ Deno.serve(async (req) => {
         }
         return reply({ token: await newSession(data.id), username, save, updated_at: data.updated_at, created_at: data.created_at });
       }
-      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at,banned_at,ban_until,ban_reason").eq("username", username).maybeSingle();
+      const { data: acc } = await db.from("jg_accounts").select("id,salt,pass_hash,save,updated_at,created_at,banned_at,ban_until,ban_reason,must_change_password").eq("username", username).maybeSingle();
       const check = await hashPassword(password, acc?.salt || "00".repeat(16));
       if (!acc || !sameText(check, acc.pass_hash)) return reply({ error: "Wrong username or password." }, 401);
       const ban = ADMIN_USERS.has(username) ? null : activeBan(acc as BanRow);
       if (ban) return reply(ban, 403);
-      return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at, created_at: acc.created_at });
+      // must_change: an admin reset this password, so the player has to pick a new one before doing anything else
+      return reply({ token: await newSession(acc.id), username, save: acc.save || {}, updated_at: acc.updated_at, created_at: acc.created_at, must_change: !!acc.must_change_password });
     }
 
     // ---------- admin (uses the admin password, not a player session) ----------
@@ -355,7 +364,7 @@ Deno.serve(async (req) => {
       }
       if (action === "admin_users") {
         const { data, error } = await db.from("jg_accounts")
-          .select("id,username,created_at,updated_at,last_seen,playing,play_seconds,banned_at,ban_until,ban_reason,live:save->>jg_live_v1")
+          .select("id,username,created_at,updated_at,last_seen,playing,play_seconds,banned_at,ban_until,ban_reason,must_change_password,live:save->>jg_live_v1")
           .order("created_at", { ascending: false }).limit(2000);
         if (error) throw error;
         const ids = (data || []).map((a) => a.id);
@@ -379,7 +388,7 @@ Deno.serve(async (req) => {
             playing: a.last_seen && now - new Date(a.last_seen).getTime() < ONLINE_MS ? a.playing || null : null,
             play_seconds: Number(a.play_seconds) || 0, top_games: top[a.id] || [],
             friends: friends[a.id] || 0, reports: reports[a.id] || 0,
-            ban: ADMIN_USERS.has(a.username) ? null : activeBan(a), admin: ADMIN_USERS.has(a.username), ...liveStats(a.live),
+            ban: ADMIN_USERS.has(a.username) ? null : activeBan(a), admin: ADMIN_USERS.has(a.username), must_change: !!a.must_change_password, ...liveStats(a.live),
           })),
         });
       }
@@ -399,12 +408,27 @@ Deno.serve(async (req) => {
         // their sessions are removed on their next request, which also shows them the ban screen
         return reply({ ok: true, ban: { banned: true, reason, until, at } });
       }
+      // Sets a temporary password (shown to the admin once) and makes the player choose a new one at their next login.
+      if (action === "admin_reset_password") {
+        const them = await userByName(body.username);
+        if (!them) return reply({ error: "No player with that username." }, 404);
+        if (ADMIN_USERS.has(them.username)) return reply({ error: them.username + " is a permanent admin, so their password can't be reset here." }, 403);
+        const temp = tempPassword();
+        const salt = hex(rand(16));
+        const { error } = await db.from("jg_accounts").update({ salt, pass_hash: await hashPassword(temp, salt), must_change_password: true }).eq("id", them.id);
+        if (error) throw error;
+        await db.from("jg_sessions").delete().eq("account_id", them.id); // signed out everywhere
+        return reply({ ok: true, username: them.username, password: temp });
+      }
       return reply({ error: "Unknown admin action" }, 400);
     }
 
     const me = await accountFromToken(req);
     if (!me) return reply({ error: "Signed out. Please log in again." }, 401);
     if (me.ban) return reply(me.ban, 403);
+    // After an admin reset, the only things allowed are choosing a new password or logging out.
+    if (me.must && action !== "password" && action !== "logout")
+      return reply({ error: "Choose a new password to keep going.", must_change: true }, 403);
 
     if (action === "peek") {
       const { data, error } = await db.from("jg_accounts").select("username,updated_at,created_at").eq("id", me.id).single();
@@ -465,8 +489,13 @@ Deno.serve(async (req) => {
     if (action === "password") {
       const pw = String(body.password || "");
       if (pw.length < 6 || pw.length > 200) return reply({ error: "Passwords need at least 6 characters." }, 400);
+      if (me.must) {
+        // the new password can't just be the temporary one again
+        const { data: cur } = await db.from("jg_accounts").select("salt,pass_hash").eq("id", me.id).single();
+        if (cur && sameText(await hashPassword(pw, cur.salt), cur.pass_hash)) return reply({ error: "Pick a different password from the temporary one." }, 400);
+      }
       const salt = hex(rand(16));
-      const { error } = await db.from("jg_accounts").update({ salt, pass_hash: await hashPassword(pw, salt) }).eq("id", me.id);
+      const { error } = await db.from("jg_accounts").update({ salt, pass_hash: await hashPassword(pw, salt), must_change_password: false }).eq("id", me.id);
       if (error) throw error;
       await db.from("jg_sessions").delete().eq("account_id", me.id).neq("token_hash", me.th);
       return reply({ ok: true });

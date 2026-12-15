@@ -36,9 +36,12 @@
   function api(body, token) {
     var h = { apikey: KEY, 'content-type': 'application/json' }; if (token) h.authorization = 'Bearer ' + token;
     return fetch(FN, { method: 'POST', headers: h, body: JSON.stringify(body), cache: 'no-store' }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; if (d.banned) banned(d, body.username); return d; });
+      return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; if (d.banned) banned(d, body.username); if (d.must_change && body.action !== 'login') mustChange(); return d; });
     });
   }
+  // ---------- password resets: after an admin resets a password, the player has to choose a new one before playing ----------
+  var pendingLogin = null; // the login reply, kept until the new password is saved
+  function mustChange() { var a = acct(); if (!a || a.mc) return; a.mc = true; setAcct(a); if (doc.body) open('force'); }
   // ---------- bans: a full-screen notice that stays on this device until the ban ends or the admin lifts it ----------
   function isBanned() { try { return !!localStorage.getItem('jg_ban'); } catch (e) { return false; } }
   function banned(d, name) {
@@ -181,13 +184,13 @@
     setAcct(null); joined(); render(); toast('👤', 'You were signed out', 'Log in again to keep playing'); gate();
   }
   // no account, no playing: the sign-up window stays up until you're signed in
-  function gate() { if (!acct() && !isBanned()) open('signup'); }
+  function gate() { var a = acct(); if (isBanned()) return; if (!a) open('signup'); else if (a.mc) open('force'); }
   async function pull(a, d) {
     await apply(d.save); a.at = d.updated_at; a.h = null; setAcct(a);
     if (!isPlay) { toast('☁️', 'Loaded your latest save', 'From your account'); setTimeout(function () { location.reload(); }, 1200); }
   }
   async function push(opts) {
-    opts = opts || {}; var a = acct(); if (!a || busy || isBanned()) return;
+    opts = opts || {}; var a = acct(); if (!a || a.mc || busy || isBanned()) return;
     busy = true; setStatus('Syncing…');
     try {
       if (opts.check && !isPlay) {
@@ -237,14 +240,21 @@
     if (!modal) {
       modal = doc.createElement('div'); modal.id = 'jga-m'; doc.body.appendChild(modal);
       modal.addEventListener('click', function (e) {
-        if (e.target === modal || e.target.className === 'x') { if (acct()) modal.classList.remove('open'); return; }
+        if (e.target === modal || e.target.className === 'x') { if (acct() && !acct().mc) modal.classList.remove('open'); return; }
         var b = e.target.closest('[data-a]'); if (b) act(b.dataset.a);
       });
-      modal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') act(mode === 'pw' ? 'pw' : 'go'); });
+      modal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') act(mode === 'pw' || mode === 'force' ? mode : 'go'); });
     }
-    var a = acct(), h = '<div class="box">' + (a ? '<button class="x" aria-label="Close">×</button>' : '');
-    modal.style.zIndex = a ? '' : '2147482500'; // above everything else while you still have to sign in
-    if (a && mode !== 'pw') {
+    var a = acct(); if (a && a.mc) mode = 'force'; // an admin reset this password: nothing else until a new one is chosen
+    var h = '<div class="box">' + (a && !a.mc ? '<button class="x" aria-label="Close">×</button>' : '');
+    modal.style.zIndex = a && !a.mc ? '' : '2147482500'; // above everything else while you still have to sign in
+    if (a && mode === 'force') {
+      h += '<h2>🔑 Choose a new password</h2><p>An admin reset the password for <b>' + esc(a.u) + '</b>. Pick a new password to keep playing. Other devices will be signed out.</p>' +
+        '<input id="jga-p" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">' +
+        '<input id="jga-p2" type="password" placeholder="Type it again" autocomplete="new-password">' +
+        '<button class="go" data-a="force">Save new password</button><button class="sec" data-a="logout">Log out</button><div class="err" id="jga-err"></div>' +
+        '<small>Don\'t reuse a password from another site.</small>';
+    } else if (a && mode !== 'pw') {
       h += '<h2>👤 ' + esc(a.u) + '</h2><p>Your coins, themes, achievements, favorites and game saves are backed up to your account. Log in on any device or website address to get them back.</p>' +
         '<p id="jga-sync" class="ok">' + syncLine() + '</p>' +
         '<button class="go" data-a="sync">☁️ Back up now</button><button class="sec" data-a="topw">Change password</button><button class="sec" data-a="logout">Log out</button>' +
@@ -259,8 +269,8 @@
         '<input id="jga-u" placeholder="Username" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">' +
         '<input id="jga-p" type="password" placeholder="Password (6+ characters)" autocomplete="' + (mode === 'signup' ? 'new-password' : 'current-password') + '">' +
         '<button class="go" data-a="go">' + (mode === 'signup' ? 'Create account' : 'Log in') + '</button><div class="err" id="jga-err"></div>' +
-        (mode === 'signup' ? '<small>Pick a password you\'ll remember. There\'s no email, so it can\'t be reset. Don\'t reuse a password from another site.</small>' :
-          '<small>Logging in loads the progress saved in your account onto this device.</small>');
+        (mode === 'signup' ? '<small>Pick a password you\'ll remember. There\'s no email, so if you forget it, ask an admin to reset it for you. Don\'t reuse a password from another site.</small>' :
+          '<small>Logging in loads the progress saved in your account onto this device. Forgot your password? Ask an admin to reset it, then log in with the temporary password they give you.</small>');
     }
     modal.innerHTML = h + '</div>'; modal.classList.add('open');
     var f = doc.getElementById('jga-u') || doc.getElementById('jga-p'); if (f) setTimeout(function () { f.focus(); }, 50);
@@ -286,6 +296,20 @@
       go.disabled = false; if (r.ok) { err('Password changed.', true); setTimeout(function () { open('signup'); }, 900); } else err(r.error || 'Something went wrong.');
       return;
     }
+    if (x === 'force') {
+      if (!a) return;
+      var n1 = doc.getElementById('jga-p').value, n2 = doc.getElementById('jga-p2').value;
+      if (n1.length < 6) return err('Passwords need at least 6 characters.');
+      if (n1 !== n2) return err('The two passwords don\'t match.');
+      go.disabled = true; err('Saving…', true);
+      var fr = await api({ action: 'password', password: n1 }, a.token).catch(function () { return { error: 'Could not reach the server.' }; });
+      if (!fr.ok) { go.disabled = false; return err(fr.error || 'Something went wrong.'); }
+      delete a.mc; setAcct(a);
+      // carry on like a normal login: bring this account's saves onto the device
+      var lr = pendingLogin; pendingLogin = null;
+      if (!lr) lr = await api({ action: 'load' }, a.token).catch(function () { return {}; });
+      return afterLogin(a, lr);
+    }
     if (x === 'go') {
       var u = doc.getElementById('jga-u').value.trim().toLowerCase(), p = doc.getElementById('jga-p').value;
       if (!/^[a-z0-9_]{3,20}$/.test(u)) return err('Usernames are 3–20 letters, numbers or _.');
@@ -304,13 +328,20 @@
           var l = await api({ action: 'login', username: u, password: p });
           if (!l.token) { go.disabled = false; return err(l.error || 'Something went wrong.'); }
           var acc = { u: l.username, token: l.token, at: l.updated_at, h: null, c: Date.parse(l.created_at || '') || undefined };
-          setAcct(acc); joined();
-          if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); if (isPlay) location.reload(); }
-          else if (isPlay) location.reload();
-          else { render(); modal.classList.remove('open'); push({ force: true }); toast('👤', 'Logged in as ' + l.username, ''); }
+          // an admin reset this password: ask for a new one before loading anything
+          if (l.must_change) { acc.mc = true; pendingLogin = l; setAcct(acc); render(); return open('force'); }
+          setAcct(acc);
+          await afterLogin(acc, l);
         }
       } catch (e) { go.disabled = false; err('Could not reach the server. Check your connection.'); }
     }
+  }
+  // what happens once someone is properly logged in: load their saves, or just carry on
+  async function afterLogin(acc, l) {
+    joined();
+    if (l.save && Object.keys(l.save).length) { err('Loading your saves…', true); await pull(acc, l); if (isPlay) location.reload(); }
+    else if (isPlay) location.reload();
+    else { render(); modal.classList.remove('open'); push({ force: true }); toast('👤', 'Logged in as ' + (l.username || acc.u), ''); }
   }
 
   // ---------- announcements from the admins: shown once per account (the server remembers who has seen what) ----------
@@ -332,7 +363,7 @@
     doc.body.appendChild(el); el.querySelector('button').focus();
   }
   function annCheck() {
-    var a = acct(); if (!a || !a.token || annBusy || Date.now() - annT < 20000) return;
+    var a = acct(); if (!a || !a.token || a.mc || annBusy || Date.now() - annT < 20000) return;
     annBusy = true; annT = Date.now();
     api({ action: 'announcements' }, a.token).then(function (d) {
       annBusy = false; var done = annDone();
