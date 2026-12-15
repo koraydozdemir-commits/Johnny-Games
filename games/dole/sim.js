@@ -345,6 +345,8 @@ export const UPG_REP = [0, 0, 0, 15, 40];
 export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 // ----- dealing (abstract "packages") -----
 export const SUPPLIER = [-30, -22];
+// ----- Koray Mc: a shady man with glocks. Personal one from your pocket, a gang one from the gang stash -----
+export const GLOCK_SPOT = [-56, -6], GLOCK_SOLO = 25000, GLOCK_GANG = 50000, GLOCK_FIGHT = 1.2, GLOCK_MUG = 1.5;
 export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58], [-40, 60], [40, 60], [-80, -60], [80, -60]];
 // ----- Sulky Sunday: a shared race on the green every few minutes, bet at the rail -----
 export const SULKY = { at: [-22, 24], x0: -16, x1: 34, z0: 20.2, lane: 1.7 };
@@ -463,7 +465,7 @@ export function knRound(fa, fb, ma, mb, rng = Math.random) {
       const mult = DMG[mv[i]][their];
       if (mult > 0) {
         const gas = me.st < M.c ? 0.5 : 1; if (gas < 1) out.gas[i] = 1;
-        dmg = M.d * mult * gas * (1 + 0.045 * me.lvl) * (1 - 0.03 * you.lvl) * (0.88 + rng() * 0.24);
+        dmg = M.d * mult * gas * (1 + 0.045 * me.lvl) * (1 - 0.03 * you.lvl) * (me.gun ? GLOCK_FIGHT : 1) * (0.88 + rng() * 0.24);
         if (rng() < 0.03 + 0.012 * me.lvl) { dmg *= 1.5; out.crit[i] = 1; }
       } else out.whiff[i] = 1;
     } else if (mv[i] === 5 && their === 1) { dmg = COUNTER * (1 + 0.045 * me.lvl) * (1 - 0.03 * you.lvl) * (0.9 + rng() * 0.2); out.ctr = i; }
@@ -655,7 +657,7 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), gun: p.gun ? 1 : 0, armed: this.armed(p) ? 1 : 0, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
@@ -808,19 +810,20 @@ export class Sim {
     this.me(p);
   }
   // ---------- hideouts: claim one to start a gang, then run the gang from it ----------
-  hqBlank() { return { own: '', lead: 0, open: 1, lvl: 0, cash: 0, req: new Map(), kick: {}, seen: 0 }; }
+  hqBlank() { return { own: '', lead: 0, open: 1, lvl: 0, cash: 0, gun: 0, req: new Map(), kick: {}, seen: 0 }; }
+  armed(p) { if (p.gun) return true; const i = p.gang ? this.hqIdx(p.gang) : -1; return i >= 0 && !!this.hq[i].gun; }
   hqIdx(tag) { if (!tag) return -1; for (let i = 0; i < this.hq.length; i++) if (this.hq[i].own === tag) return i; return -1; }
   hqMembers(i) { const o = this.hq[i].own; return o ? [...this.players.values()].filter((q) => q.ready && q.gang === o) : []; }
   hqCap(i) { return Math.min(GANG_MAX, HQS[i].cap + HQ_CAP_UP * this.hq[i].lvl); }
   hqPub(i) { const h = this.hq[i], L = h.lead ? this.players.get(h.lead) : null; return { i, g: h.own, ln: L ? L.name : '', n: this.hqMembers(i).length, cap: this.hqCap(i), open: h.open, lvl: h.lvl }; }
   hqList() { return this.hq.map((_, i) => this.hqPub(i)); }
-  hqSave(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; return i < 0 ? null : { lvl: this.hq[i].lvl, cash: this.hq[i].cash }; }
+  hqSave(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; return i < 0 ? null : { lvl: this.hq[i].lvl, cash: this.hq[i].cash, gun: this.hq[i].gun ? 1 : 0 }; }
   // tell everyone the public state, and the members the private bits (stash, who's in, who's asking)
   hqSync(i) {
     const h = this.hq[i]; this.out.all({ t: 'hq', h: this.hqPub(i) });
     if (!h.own) return;
     const ms = this.hqMembers(i), turf = this.turf.filter((T) => T.own === h.own).length;
-    const info = { t: 'hqd', i, cash: h.cash, lvl: h.lvl, open: h.open, lead: h.lead, turf, tl: this.turf.map((T, k) => (T.own === h.own ? [k, T.lvl] : null)).filter(Boolean), m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma) })) };
+    const info = { t: 'hqd', i, cash: h.cash, lvl: h.lvl, gun: h.gun ? 1 : 0, open: h.open, lead: h.lead, turf, tl: this.turf.map((T, k) => (T.own === h.own ? [k, T.lvl] : null)).filter(Boolean), m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma) })) };
     for (const q of ms) { const x = Object.assign({}, info); if (q.id === h.lead) x.req = [...h.req].map(([id, n]) => ({ id, n })); this.out.send(q.id, x); this.me(q); }
   }
   hqAdd(p, i) {
@@ -1031,7 +1034,8 @@ export class Sim {
   kResolve(f, now) {
     if (f.done) return;
     for (let i = 0; i < 2; i++) if (f.ch[i] == null) { f.ch[i] = 4; f.afk[i]++; }
-    const A = { lvl: f.lvl[0], st: f.st[0] }, B = { lvl: f.lvl[1], st: f.st[1] };
+    const gp = f.ids.map((id) => (id ? this.players.get(id) : null));
+    const A = { lvl: f.lvl[0], st: f.st[0], gun: gp[0] && this.armed(gp[0]) }, B = { lvl: f.lvl[1], st: f.st[1], gun: gp[1] && this.armed(gp[1]) };
     const r = knRound(A, B, f.ch[0], f.ch[1]);
     for (let i = 0; i < 2; i++) {
       f.hp[i] = Math.max(0, f.hp[i] - r.dmg[i]);
@@ -1129,14 +1133,14 @@ export class Sim {
       p.gang = cleanTag(s.gang); p.hq = -1; p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1; p.goals = num(s.goals, 0, 65535) | 0; p.mma = num(s.mma, 0, MMA_XP[10]) | 0;
       if (p.gang) { // a gang only exists while it holds a hideout; whoever's first back after a restart takes the keys
         let gi = this.hqIdx(p.gang); const si = Number.isInteger(s.hq) && s.hq >= 0 && s.hq < HQS.length ? s.hq : -1;
-        if (gi < 0 && si >= 0 && !this.hq[si].own) { const d = s.hqd || {}; this.hq[si] = Object.assign(this.hqBlank(), { own: p.gang, lead: p.id, seen: now, lvl: num(d.lvl, 0, HQ_UP.length) | 0, cash: Math.floor(num(d.cash, 0, 250000)) }); gi = si; }
+        if (gi < 0 && si >= 0 && !this.hq[si].own) { const d = s.hqd || {}; this.hq[si] = Object.assign(this.hqBlank(), { own: p.gang, lead: p.id, seen: now, lvl: num(d.lvl, 0, HQ_UP.length) | 0, cash: Math.floor(num(d.cash, 0, 250000)), gun: d.gun ? 1 : 0 }); gi = si; }
         const hh = gi >= 0 ? this.hq[gi] : null;
         if (!hh || (hh.kick[(p.name || '').toLowerCase()] > now) || this.hqMembers(gi).length >= this.hqCap(gi)) p.gang = '';
         else { p.hq = gi; if (!hh.lead || !this.players.get(hh.lead)) hh.lead = p.id; hh.seen = now; }
       }
       p.emb = cleanEmblem(s.emb); if (p.emb && (!p.emb.l.length || emblemSlur(p.emb))) p.emb = null;
       if (p.gang && s.gemb && !this.gemb[p.gang]) { const ge = cleanEmblem(s.gemb); if (ge && ge.l.length && !emblemSlur(ge)) this.gemb[p.gang] = { e: ge, by: 0 }; }
-      p.debt = Math.ceil(num(s.debt, 0, DEBT_MAX)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
+      p.gun = s.gun ? 1 : 0; p.debt = Math.ceil(num(s.debt, 0, DEBT_MAX)); p.debtDue = p.debt ? now + num(s.debtDue, 0, LOAN_DAYS * DAY_MS) : 0; p.look = now + num(s.look, 0, DAY_MS);
       p.phones = (Array.isArray(s.phones) ? s.phones : []).slice(0, MAX_PHONES).map((k) => num(k, 1, PHONES.length - 1) | 0);
       p.rep = num(s.rep, 0, 1e6);
       p.house = this.freeHouse();
@@ -1414,6 +1418,25 @@ export class Sim {
         p.cash -= TOPUP; p.power = Math.min(MAX_POWER, p.power + TOPUP_DAYS); this.me(p);
         return;
       }
+      case 'glock': {
+        if (busy || !near(p.pos, GLOCK_SPOT, 4.5)) return;
+        if (m.a === 'gang') {
+          const gi = p.gang ? this.hqIdx(p.gang) : -1, H = gi >= 0 ? this.hq[gi] : null;
+          if (!H) return this.note(p, 'Koray Mc: "No gang, no gang discount."', 1);
+          if (H.lead !== p.id) return this.note(p, 'Koray Mc: "I only deal with the boss for that one."', 1);
+          if (H.gun) return this.note(p, 'Koray Mc: "Your lot are already tooled up."', 1);
+          if (H.cash < GLOCK_GANG) return this.note(p, 'Koray Mc: "The gang stash needs €' + GLOCK_GANG.toLocaleString() + '."', 1);
+          H.cash -= GLOCK_GANG; H.gun = 1;
+          this.out.all({ t: 'chat', id: 0, n: '🔫', m: '[' + H.own + '] have gone and got themselves glocks' });
+          this.hqSync(gi);
+        } else {
+          if (p.gun) return this.note(p, 'Koray Mc: "You already have one. Greedy."', 1);
+          if (p.cash < GLOCK_SOLO) return this.note(p, 'Koray Mc: "That\'s €' + GLOCK_SOLO.toLocaleString() + ' on you. Come back."', 1);
+          p.cash -= GLOCK_SOLO; p.gun = 1;
+        }
+        this.out.send(p.id, { t: 'glocked', a: m.a === 'gang' ? 'gang' : 'solo' }); this.me(p);
+        return;
+      }
       case 'buyp': {
         const n = Math.max(1, Math.min(MAX_PK - p.pk, m.n | 0));
         if (busy || !near(p.pos, SUPPLIER, 5) || p.pk >= MAX_PK) return;
@@ -1483,7 +1506,8 @@ export class Sim {
         if (now - p.mugT < MUG_COOL) return this.note(p, 'Give it a minute — you\'re too well known right now', 1);
         const feud = !!(p.gang && q.gang && this.feuds && (this.feuds[[p.gang, q.gang].sort().join('|')] || 0) > now);
         if (!feud && now < q.mugImm) return this.note(p, q.name + ' was only just robbed — nothing left worth taking', 1);
-        const got = feud ? Math.min(FEUD_MAX, Math.floor(q.cash * FEUD_PCT)) : Math.min(MUG_MAX, Math.floor(q.cash * MUG_PCT));
+        const gm = this.armed(p) ? GLOCK_MUG : 1;
+        const got = feud ? Math.min(FEUD_MAX * gm, Math.floor(q.cash * FEUD_PCT * gm)) : Math.min(MUG_MAX * gm, Math.floor(q.cash * MUG_PCT * gm));
         if (got < 5) return this.note(p, q.name + ' has nothing on them', 1);
         p.mugT = now; q.mugImm = now + MUG_IMMUNE; q.cash -= got; p.cash += got;
         this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name);

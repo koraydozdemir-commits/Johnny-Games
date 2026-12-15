@@ -1538,6 +1538,7 @@ const Net = {
       case 'shades': SFX.whistle(); flashMsg('👦 "GARDS!"', (m.k === 2 ? 'The chopper' : m.k ? 'A squad car' : 'A Garda on foot') + ' is coming ' + Estate.dirTo(m.x, m.z), 2.5); return;
       case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Absolutely robbed.', '', 1.6); return;
       case 'upgd': SFX.cash(); flashMsg(R.UPG[m.k][1] + ' sorted', R.UPG[m.k][3], 2.5); return;
+      case 'glocked': SFX.cash(); flashMsg(m.a === 'gang' ? '🔫 Your gang is tooled up' : '🔫 You\'re carrying now', m.a === 'gang' ? 'Every member hits harder in a knock and mugs bigger hauls' : 'You hit harder in a knock and mugs take half again as much', 3.4); return;
       case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' packages', 'Stand on a corner (📦 on the map) and buyers come to you', 3); return;
       case 'buyer': Deal.set(m); return;
       case 'dealt': Deal.set({ gone: 1 }); if (m.u) { SFX.whistle(); flashMsg('🚨 Undercover Garda!', 'Should have trusted your gut', 2.5); } else { SFX.cash(); flashMsg('🤝 +' + eur(m.got), '', 1.4); } return;
@@ -1580,9 +1581,9 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0 };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
+  Object.assign(SAVE, { gun: m.gun | 0, cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
   syncParka(); G.goals = m.goals | 0; diaryBadge(m);
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
@@ -1731,6 +1732,7 @@ function findAct() {
   if (!me.veh && !me.home) { let best = null, bd = 2.7; for (const q of G.players.values()) { if (q.isMe || q.home || q.cells || !q.ready) continue; const d = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z); if (d < bd && !(G.money.gang && q.name.startsWith('[' + G.money.gang + ']'))) { bd = d; best = q; } } if (best && !R.HQS.some((H) => near(me.pos, H.at[0], H.at[1], 8))) return { k: 'mug', id: best.id, t: '🥊 Mug ' + best.name + ' (they lose a quarter of their cash)', key: 'E' }; }
   if (G.money.pallet && near(me.pos, R.BONFIRE[0], R.BONFIRE[1], 5.5)) return { k: 'drop', t: '🔥 Throw the pallet on the bonfire', key: 'E' };
   if (!G.money.pallet && !me.veh) for (let i = 0; i < R.PALLETS.length; i++) if (Estate.pal[i] === '1' && near(me.pos, R.PALLETS[i][0], R.PALLETS[i][1], 3.5)) return { k: 'pallet', i, t: '🪵 Grab the pallet for the bonfire', key: 'E' };
+  if (!me.veh && near(me.pos, R.GLOCK_SPOT[0], R.GLOCK_SPOT[1], 4)) return { k: 'koray', t: '🕶️ Koray Mc — a word, quietly', key: 'E' };
   if (near(me.pos, R.LENDER[0], R.LENDER[1], 4)) return { k: 'mags', t: G.money.debt ? '💸 Pay Mags back (' + eur(G.money.debt) + ')' : '💸 Mags the moneylender — borrow cash', key: 'E' };
   if (near(me.pos, R.LOOKOUT[0], R.LOOKOUT[1], 4.5)) return G.money.look > 0 ? { k: 'none', t: '👦 The young lads are already watching out for you', dis: 1 } : { k: 'look', t: '👦 Pay the young lads to keep sketch (' + eur(R.LOOKOUT_COST) + '/day)', key: 'E' };
   if (near(me.pos, R.BOOKIES[0], R.BOOKIES[1], 4.5)) return { k: 'book', t: '🏇 Lucky Bets — the horses & scratch cards', key: 'E' };
@@ -1812,6 +1814,7 @@ function doAct(down) {
   else if (a.k === 'pallet') Net.send({ t: 'pallet', i: a.i });
   else if (a.k === 'drop') Net.send({ t: 'drop' });
   else if (a.k === 'look') Net.send({ t: 'lookout' });
+  else if (a.k === 'koray') Book.koray();
   else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
   else if (a.k === 'buyp') Net.send({ t: 'buyp', n: a.n });
   else if (a.k === 'deal') Net.send({ t: 'deal' });
@@ -2114,6 +2117,7 @@ const Estate = {
     }
     // Mags on her doorstep, and the lookout kids on the wall
     const mags = pedModel(7); mags.userData.ph.visible = false; mags.position.set(R.LENDER[0], 0, R.LENDER[1] + 0.6); scene.add(mags);
+    const koray = pedModel(3); koray.userData.ph.visible = false; koray.position.set(R.GLOCK_SPOT[0], 0, R.GLOCK_SPOT[1]); koray.rotation.y = Math.PI * 0.75; scene.add(koray);
     for (const dx of [-1.2, 0.8]) { const k = pedModel(dx > 0 ? 2 : 9); k.userData.ph.visible = false; k.scale.setScalar(0.72); k.position.set(R.LOOKOUT[0] + dx, 0.9, R.LOOKOUT[1]); k.rotation.y = Math.PI; scene.add(k); }
     for (const k in STATIC) { const fresh = STATIC[k].slice(n0[k] || 0); if (!fresh.length) continue; const m = new THREE.Mesh(mergeGeos(fresh), MAT[k].m); m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); }
   },
@@ -2230,7 +2234,7 @@ const Book = {
       h += '<p><b>[' + esc(P.g) + ']</b> — ' + esc(lvN) + (lead ? ' · you\'re the boss 👑' : '') + '</p>';
       if (!D) h += '<p style="color:#9fb0c0">Getting the books…</p>';
       else {
-        h += bar('Members', D.m.length + ' in / ' + P.cap + ' max') + bar('Corners held', D.turf + ' of ' + R.CORNERS.length) + bar('Gang stash', eur(D.cash));
+        h += bar('Members', D.m.length + ' in / ' + P.cap + ' max') + bar('Corners held', D.turf + ' of ' + R.CORNERS.length) + bar('Gang stash', eur(D.cash)) + (D.gun ? bar('Armed', '🔫 glocks') : '');
         h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + sm('d50', 'Put in €50', M.cash < 50) + sm('d200', 'Put in €200', M.cash < 200) + sm('dall', 'All of it', M.cash < 1) + (lead ? sm('w100', 'Take €100', D.cash < 100) + sm('wall', 'Take it all', D.cash < 1) : '') + '</div>';
         if (D.lvl < R.HQ_UP.length) { const c = R.HQ_UP[D.lvl]; h += '<p style="margin:8px 0 2px"><b>Next: ' + R.HQ_UP_NAMES[D.lvl] + '</b> — ' + R.HQ_UP_TXT[D.lvl] + '</p>' + (lead ? '<button class="mb gold" id="hUp"' + (D.cash < c ? ' disabled' : '') + '>Upgrade — ' + eur(c) + ' from the stash</button>' : '<p style="color:#9fb0c0;margin:2px 0">Costs ' + eur(c) + ' from the stash. The boss decides.</p>'); }
         else h += '<p style="margin:8px 0 2px;color:#7dff9a">Fully fortified.</p>';
@@ -2268,6 +2272,16 @@ const Book = {
       else if (k[0] === 'y') send({ a: 'ans', id, yes: 1 }); else if (k[0] === 'n') send({ a: 'ans', id, yes: 0 });
     }));
     $('bX').addEventListener('click', done);
+  },
+  koray() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    const gi = G.money.gang ? (G.hq || []).findIndex((h) => h && h.g === G.money.gang) : -1, boss = gi >= 0 && G.hqd && G.hqd.lead === G.me.id, gunG = !!(G.hqd && G.hqd.gun);
+    $('bookC').innerHTML = '<h1>🕶️ KORAY <span>MC</span></h1><p>"Keep your voice down. Never seen me. I\'ve got glocks — you get hit harder and mug bigger when you\'re carrying."</p>' +
+      (G.money.gun ? '<button class="mb" disabled>🔫 You\'re already carrying</button>' : '<button class="mb gold" data-g="solo">Glock for you — ' + eur(R.GLOCK_SOLO) + '</button>') +
+      (!G.money.gang ? '<p style="opacity:.7">Join a gang to buy one for the whole crew.</p>' : gunG ? '<button class="mb" disabled>🔫 Your gang is already tooled up</button>' : boss ? '<button class="mb gold" data-g="gang">Glocks for the whole gang — ' + eur(R.GLOCK_GANG) + ' (from the gang stash)</button>' : '<p style="opacity:.7">Only the boss can buy glocks for the gang.</p>') +
+      '<button class="mb" id="bX">Walk away</button>';
+    $('bookC').querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'glock', a: b.dataset.g }); this.racing = false; this.close(); }));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
   mags() {
     this.isOpen = true; this.racing = true; $('book').classList.add('open');
@@ -2455,7 +2469,7 @@ function destinations() {
   const h = R.HOUSES[G.house], D = [];
   if (h) D.push(['🏠', 'Your gaff', h.door[0], h.door[1]]);
   D.push(['📮', 'An Pósta', R.POST[0], R.POST[1] + 3], ['⚖️', 'Scrapyard', R.SCRAP[0], R.SCRAP[1]], ['🛴', 'Kujo & Bits', R.BIKE[0], R.BIKE[1] + 3], ['🍟', 'Charlie\'s Chipper', R.SHOPS[1][0], R.POST[1] + 3], ['🏇', 'Lucky Bets', R.BOOKIES[0], R.BOOKIES[1] + 3], ['🍺', 'The Offie', R.TILLS[0][0], R.TILLS[0][1] + 3],
-    ['📱', 'The Fixer', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ...R.HQS.map((H) => [H.ic, H.n, H.at[0], H.at[1]]), ['🥋', "Dessie's MMA", R.GYM[0], R.GYM[1] + 1], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'The Plug', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
+    ['📱', 'The Fixer', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ...R.HQS.map((H) => [H.ic, H.n, H.at[0], H.at[1]]), ['🥋', "Dessie's MMA", R.GYM[0], R.GYM[1] + 1], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🕶️', 'Koray Mc', R.GLOCK_SPOT[0], R.GLOCK_SPOT[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'The Plug', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
   R.JOBS.forEach((j) => D.push([j[3], j[2].replace(/ for the community scheme$/, ''), j[0], j[1]]));
   return D;
 }
@@ -2617,6 +2631,7 @@ const HELP = (TOUCH
   '<br><b>🧾 Odd jobs:</b> the community scheme jobs on the strip between the houses (🧹🌱🎨) pay a bit of honest cash and lower your Suspicion. Hold the button until the bar fills.' +
   '<br><b>🏴 Gangs:</b> you can\'t just start one — claim a boarded-up trap house, the old flats, the old boozer or the lock-up (🏚️ on the map) for a few quid, pick a 2–4 letter tag and you\'re the boss. Manage the gang from its door: recruit, stash cash, upgrade. Hold the four corners together for 45 seconds with no rival gang there and they\'re yours: a daily payout and a bonus on packages. Other players can mug you for a quarter of your cash — gang mates can\'t.' +
   '<br><b>🔥 Bonfire:</b> grab pallets (🪵 brown dots on the map) and throw them on the pile on the green. Everyone builds it together — the last pallet lights it, and everyone there gets rep.' +
+  '<br><b>🕶️ Koray Mc:</b> shady lad with glocks. €25,000 for you, or €50,000 from the gang stash to arm the whole gang (boss only). Armed = hit harder in a knock and mug half again as much.' +
   '<br><b>💸 Mags:</b> lends you cash, but you owe half again within two days (never more than €3,000). Late and her lads come for your pocket.' +
   '<br><b>👦 Lookouts:</b> pay the young lads on the wall by the green and they\'ll shout when the Gardaí are coming.' +
   '<br><b>🏇 Lucky Bets:</b> bet on the horses or buy scratch cards. The bookies always wins in the end.' +
