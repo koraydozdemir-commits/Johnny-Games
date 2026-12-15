@@ -347,6 +347,10 @@ export const SHED_KG = 80, TOPUP = 20, TOPUP_DAYS = 7, MAX_POWER = 28;
 export const SUPPLIER = [-30, -22];
 // ----- Koray Mc: a shady man with glocks. Personal one from your pocket, a gang one from the gang stash -----
 export const GLOCK_SPOT = [-56, -6], GLOCK_SOLO = 25000, GLOCK_GANG = 50000, GLOCK_FIGHT = 1.2, GLOCK_MUG = 1.5;
+export const STICK_RANGE = 6, STICK_PCT = 0.35, STICK_MAX = 800, STICK_COOL = 30000;   // armed: rob someone from across the road
+export const SHOOT_WINDOW = 10000, SHOOT_RANGE = 14, SHOOT_COOL = 20000, WOUND_MS = 60000;   // armed: answer back after a mug, or after a filmed loss
+export const GLOCK_DEAL = 1.2, PROTECT_CUT = 0.3;   // armed dealers sell dearer; armed gangs tax rival dealers on their corners
+export const PRESS_PCT = 0.08, PRESS_MAX = 1500, PRESS_COOL = 300000;   // armed: lean on a rival hideout for a cut of their stash
 export const CORNERS = [[-6, -6], [-86, 6], [86, -6], [-6, 58], [-40, 60], [40, 60], [-80, -60], [80, -60]];
 // ----- Sulky Sunday: a shared race on the green every few minutes, bet at the rail -----
 export const SULKY = { at: [-22, 24], x0: -16, x1: 34, z0: 20.2, lane: 1.7 };
@@ -1079,6 +1083,7 @@ export class Sim {
         if (P[win]) { this.addRep(P[win], amt, 'won a knock'); P[win].stats.kw = (P[win].stats.kw || 0) + 1; }
         if (P[lose]) this.addRep(P[lose], -amt, 'lost a knock');
         this.turfFight(f.at, P[win], P[lose], how, now);
+        if (r >= 1 && P[lose] && P[win] && this.armed(P[lose])) { P[lose].shootAt = { id: P[win].id, until: now + SHOOT_WINDOW, kind: 'cam', d: amt }; this.out.send(P[lose].id, { t: 'shootoffer', id: P[win].id, n: this.dn(P[win]), ms: SHOOT_WINDOW }); }
         if (r >= 1) {
           const f2 = { i: this.feedN++, n: '🎥 Footage', m: (P[win] ? this.dn(P[win]) : '?') + (how === 'ko' ? ' knocked out ' : ' beat ') + (P[lose] ? this.dn(P[lose]) : '?') + ' — ' + r + ' filming, ' + w + ' watching', by: new Set(), at: now };
           this.feed.push(f2); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f2.i, f2.n, f2.m, 0, f2.at] });
@@ -1449,7 +1454,7 @@ export class Sim {
         const b = p.buyer; if (!b || busy || !p.pk || !near(p.pos, CORNERS[b.i], 4)) return;
         p.buyer = null; p.pk--;
         if (b.u) { this.setHeat(p, Math.max(2, p.heat + 1), 'That was an undercover Garda!'); this.out.send(p.id, { t: 'dealt', u: 1 }); }
-        else { let got = Math.round(rnd(70, 95)); { const o = this.turf[b.i].own; if (o && o === p.gang) got = Math.round(got * 1.25); else if (o) got = Math.round(got * 0.8); } p.cash += got; p.stats.deals++; this.addRep(p, 2, 'shifted a package'); this.out.send(p.id, { t: 'dealt', got }); }
+        else { let got = Math.round(rnd(70, 95)); let tax = 0; { const o = this.turf[b.i].own; if (o && o === p.gang) got = Math.round(got * 1.25); else if (o) { const oi = this.hqIdx(o); if (oi >= 0 && this.hq[oi].gun) { tax = Math.round(got * PROTECT_CUT); got = Math.round(got * 0.6); this.hq[oi].cash = Math.min(250000, this.hq[oi].cash + tax); } else got = Math.round(got * 0.8); } } if (this.armed(p)) got = Math.round(got * GLOCK_DEAL); p.cash += got; p.stats.deals++; this.addRep(p, 2, 'shifted a package'); this.out.send(p.id, { t: 'dealt', got, tax }); }
         this.me(p);
         return;
       }
@@ -1498,11 +1503,74 @@ export class Sim {
       case 'gang': { if (!m.tag && p.gang) this.hqOut(p, 'You left your gang'); else if (m.tag) this.note(p, 'Claim a hideout to start a gang', 1); return; }
       case 'hq': { if (!busy) this.hqMsg(p, m, now); return; }
       case 'turf': { if (!busy) this.turfMsg(p, m); return; }
+      case 'stickup': {
+        const q = this.players.get(m.id | 0);
+        if (!q || q === p || !q.ready || busy || p.home || q.home || q.cells > now || q.fight || p.veh >= 3 || nearHQ(p.pos, 8) || !this.armed(p)) return;
+        if (!near(p.pos, q.pos, STICK_RANGE)) return;
+        if (p.gang && p.gang === q.gang) return this.note(p, 'That\'s one of your own', 1);
+        if (now < (p.wounded || 0)) return this.note(p, 'You\'re in no state — give it a minute', 1);
+        if (now < (p.stickT || 0)) return this.note(p, 'Give it a minute — word travels', 1);
+        const feud = !!(p.gang && q.gang && this.feuds && (this.feuds[[p.gang, q.gang].sort().join('|')] || 0) > now);
+        if (!feud && now < q.mugImm) return this.note(p, q.name + ' was only just robbed — nothing left worth taking', 1);
+        const got = Math.min(STICK_MAX, Math.floor(q.cash * STICK_PCT));
+        if (got < 5) return this.note(p, q.name + ' has nothing on them', 1);
+        p.stickT = now + STICK_COOL; p.mugT = now; q.mugImm = now + MUG_IMMUNE; q.cash -= got; p.cash += got;
+        this.addRep(p, feud ? 8 : 4, 'stuck up ' + q.name);
+        q.shootAt = { id: p.id, until: now + SHOOT_WINDOW, kind: 'back', amt: got };
+        this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got, id: p.id, gun: 1, shoot: this.armed(q) ? 1 : 0, ms: SHOOT_WINDOW });
+        this.out.send(p.id, { t: 'mugok', who: q.name, n: got, gun: 1 });
+        if (Math.random() < 0.7 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you wave a glock at ' + q.name + '!');
+        this.me(p); this.me(q);
+        return;
+      }
+      case 'shoot': {
+        const sa = p.shootAt;
+        if (!sa || busy || now > sa.until || !this.armed(p)) return;
+        if (now - (p.shotT || 0) < SHOOT_COOL) return this.note(p, 'Easy — reload first', 1);
+        const q = this.players.get(sa.id); p.shootAt = null;
+        if (!q || !q.ready || q.home || q.fight || q.cells > now || !near(p.pos, q.pos, SHOOT_RANGE)) return this.note(p, 'They\'re long gone', 1);
+        p.shotT = now; q.wounded = now + WOUND_MS; q.stun = now + 2500; q.veh = 0;
+        let n = 0;
+        if (sa.kind === 'back') {
+          n = Math.min(Math.floor(q.cash), sa.amt + 150); q.cash -= n; p.cash += n;
+          this.addRep(p, 5, 'shot back at ' + q.name); this.addRep(q, -6, 'got shot at');
+          this.out.all({ t: 'chat', id: 0, n: '🔫', m: this.dn(p) + ' shot back at ' + this.dn(q) + ' and took their money back' });
+        } else {
+          n = Math.round((sa.d || 8) * 1.5);
+          this.addRep(p, n, 'shot ' + q.name + ' on camera'); this.addRep(q, -n, 'got shot on camera');
+          const f2 = { i: this.feedN++, n: '🎥 Footage', m: this.dn(p) + ' lost the knock then pulled a glock on ' + this.dn(q) + ' — it\'s all on camera', by: new Set(), at: now };
+          this.feed.push(f2); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f2.i, f2.n, f2.m, 0, f2.at] });
+        }
+        this.setHeat(p, Math.max(2, p.heat + 1), 'Shots fired!');
+        this.out.send(q.id, { t: 'shot', by: this.dn(p) });
+        this.out.send(p.id, { t: 'shotok', kind: sa.kind, n, who: q.name });
+        this.me(p); this.me(q);
+        return;
+      }
+      case 'press': {
+        const i = m.i | 0, H = this.hq[i], D = HQS[i];
+        if (!D || !H || !H.own || busy || p.veh || !this.armed(p) || !near(p.pos, D.at, 6)) return;
+        if (H.own === p.gang) return this.note(p, 'That\'s your own lot', 1);
+        if (now < (p.wounded || 0)) return this.note(p, 'You\'re in no state — give it a minute', 1);
+        if (now < (H.pressT || 0)) return this.note(p, '[' + H.own + '] have only just been leaned on', 1);
+        const hard = !!H.gun;
+        let take = Math.min(PRESS_MAX, Math.floor(H.cash * PRESS_PCT)); if (hard) take = Math.floor(take / 2);
+        if (take < 20) return this.note(p, 'There\'s nothing in their stash worth the bother', 1);
+        H.pressT = now + PRESS_COOL; H.cash -= take; p.cash += take;
+        this.addRep(p, 6, 'leaned on [' + H.own + ']');
+        this.out.all({ t: 'chat', id: 0, n: '🔫', m: this.dn(p) + ' turned up at ' + D.n + ' and leaned on [' + H.own + '] — ' + '€' + take + ' from their stash' });
+        for (const q of this.hqMembers(i)) this.note(q, '🔫 ' + this.dn(p) + ' is at the door with a glock — they took €' + take + ' from the stash', 1);
+        if (hard || Math.random() < 0.6 || this.seenBy(p)) this.setHeat(p, Math.max(hard ? 2 : 1, p.heat), 'Someone rang the Gards about a gunman at ' + D.n + '!');
+        this.out.send(p.id, { t: 'pressok', n: take, g: H.own });
+        this.hqSync(i); this.me(p);
+        return;
+      }
       case 'mug': {
         const q = this.players.get(m.id | 0);
         if (!q || q === p || !q.ready || busy || p.home || q.home || q.cells > now || p.veh >= 3 || nearHQ(p.pos, 8)) return;
         if (!near(p.pos, q.pos, 2.8)) return;
         if (p.gang && p.gang === q.gang) return this.note(p, 'That\'s one of your own', 1);
+        if (now < (p.wounded || 0)) return this.note(p, 'You\'re in no state — give it a minute', 1);
         if (now - p.mugT < MUG_COOL) return this.note(p, 'Give it a minute — you\'re too well known right now', 1);
         const feud = !!(p.gang && q.gang && this.feuds && (this.feuds[[p.gang, q.gang].sort().join('|')] || 0) > now);
         if (!feud && now < q.mugImm) return this.note(p, q.name + ' was only just robbed — nothing left worth taking', 1);
@@ -1511,7 +1579,8 @@ export class Sim {
         if (got < 5) return this.note(p, q.name + ' has nothing on them', 1);
         p.mugT = now; q.mugImm = now + MUG_IMMUNE; q.cash -= got; p.cash += got;
         this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name);
-        this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got }); this.out.send(p.id, { t: 'mugok', who: q.name, n: got });
+        q.shootAt = { id: p.id, until: now + SHOOT_WINDOW, kind: 'back', amt: got };
+        this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got, id: p.id, shoot: this.armed(q) ? 1 : 0, ms: SHOOT_WINDOW }); this.out.send(p.id, { t: 'mugok', who: q.name, n: got });
         if (Math.random() < 0.5 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you mug ' + q.name + '!');
         this.me(p); this.me(q);
         return;

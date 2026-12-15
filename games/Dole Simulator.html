@@ -1528,8 +1528,12 @@ const Net = {
       case 'hqreq': SFX.ok(); flashMsg('🚪 ' + m.n + ' is knocking', 'Open the hideout door to let them in', 3.4); return;
       case 'feud': SFX.whistle(); flashMsg('⚔️ [' + m.a + '] vs [' + m.b + ']', 'War! Mug them for double for 10 minutes — no cooldown', 4); return;
       case 'tax': SFX.cash(); flashMsg('🏴 Your gang paid you ' + eur(m.n), (m.k ? m.k + ' corner' + (m.k > 1 ? 's' : '') + ' held' : '') + (m.b ? (m.k ? ' + ' : '') + 'hideout upgrades' : '') + (m.s ? ' · ' + eur(m.s) + ' to the stash' : ''), 3); return;
-      case 'mugged': SFX.whistle(); flashMsg('🥊 ' + m.by + ' mugged you', 'They took ' + eur(m.n), 3); return;
-      case 'mugok': SFX.cash(); flashMsg('🥊 +' + eur(m.n) + ' off ' + m.who, '', 2); return;
+      case 'mugged': SFX.whistle(); if (m.shoot) { window.__shootT = { id: m.id, n: m.by, kind: 'back', until: performance.now() + (m.ms || 10000) }; } flashMsg((m.gun ? '🔫 ' + m.by + ' stuck you up' : '🥊 ' + m.by + ' mugged you'), 'They took ' + eur(m.n) + (m.shoot ? ' — you\'re armed: press E to shoot back!' : ''), m.shoot ? 5 : 3); return;
+      case 'shootoffer': window.__shootT = { id: m.id, n: m.n, kind: 'cam', until: performance.now() + (m.ms || 10000) }; SFX.whistle(); flashMsg('🔫 You lost on camera', 'You\'re armed — press E to pull a glock on ' + m.n + ' for rep', 5); return;
+      case 'shotok': SFX.cash(); window.__shootT = null; flashMsg(m.kind === 'back' ? '🔫 Shot back at ' + m.who : '🔫 Shot ' + m.who + ' on camera', (m.kind === 'back' ? 'You took ' + eur(m.n) + ' back. ' : '+' + m.n + ' rep. ') + 'The Gards are on the way — leg it', 4); return;
+      case 'shot': SFX.whistle(); flashMsg('🔫 ' + m.by + ' shot you', 'You\'re in no state to rob anyone for a minute', 3.5); return;
+      case 'pressok': SFX.cash(); flashMsg('🔫 You leaned on [' + m.g + ']', 'Took ' + eur(m.n) + ' from their stash. They know your face now', 4); return;
+      case 'mugok': SFX.cash(); flashMsg((m.gun ? '🔫 +' : '🥊 +') + eur(m.n) + ' off ' + m.who, '', 2); return;
       case 'fire': Estate.setFire(m.n, m.lit); return;
       case 'loaned': SFX.cash(); flashMsg('💸 Mags gave you ' + eur(m.amt), 'You owe her ' + eur(m.owe) + ' within 2 days. Don\'t be late.', 3); return;
       case 'repaid': SFX.cash(); flashMsg(m.left ? '💸 Paid ' + eur(m.n) + ' — still owe ' + eur(m.left) : '💸 All square with Mags', '', 2); return;
@@ -1711,6 +1715,7 @@ const near = (p, x, z, r) => Math.hypot(p.x - x, p.z - z) <= r;
 function fmtMs(ms) { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); }
 function doleLeft() { return Math.max(0, G.doleAt - performance.now()); }
 function findAct() {
+  { const sh = window.__shootT; if (sh && performance.now() < sh.until && G.money.armed) { const q = G.players.get(sh.id); if (q && !q.home && !q.cells) return { k: 'shoot', t: sh.kind === 'back' ? '🔫 Shoot back at ' + sh.n + ' (take it all back)' : '🔫 Pull a glock on ' + sh.n + ' (win the rep back, on camera)', key: 'E' }; } }
   const me = G.me; if (!me || me.home || me.cells) return null;
   const h = R.HOUSES[G.house];
   if (h && near(me.pos, h.door[0], h.door[1], 3.2)) return { k: 'home', t: '🏠 Go into your gaff', key: 'E' };
@@ -1729,7 +1734,7 @@ function findAct() {
   if (!me.veh && !G.money.heat) for (let i = 0; i < R.JOBS.length; i++) { const J = R.JOBS[i]; if (near(me.pos, J[0], J[1], 3.5)) return { k: 'job', i, t: J[3] + ' ' + J[2] + ' (hold) — ' + eur(J[5]), key: 'hold E' }; }
   if (!me.veh && near(me.pos, R.GYM[0], R.GYM[1], 5)) { const lv = R.mmaLvl(SAVE.mma | 0); return { k: 'gym', t: lv >= 10 ? `🥋 Dessie's MMA — black belt` : `🥋 Dessie's MMA — take a class (${eur(R.classFee(lv))})`, key: 'E' }; }
   if (!me.veh) for (let i = 0; i < R.HQS.length; i++) { const H = R.HQS[i]; if (!near(me.pos, H.at[0], H.at[1], 4.5)) continue; const o = ((G.hq || [])[i] || {}).g || ''; return { k: 'hq', i, t: o && o === G.money.gang ? '🏴 ' + H.n + ' — [' + o + '] hideout (manage)' : o ? '🏴 ' + H.n + ' — [' + o + '] (knock)' : H.ic + ' ' + H.n + ' — up for grabs (claim it)', key: 'E' }; }
-  if (!me.veh && !me.home) { let best = null, bd = 2.7; for (const q of G.players.values()) { if (q.isMe || q.home || q.cells || !q.ready) continue; const d = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z); if (d < bd && !(G.money.gang && q.name.startsWith('[' + G.money.gang + ']'))) { bd = d; best = q; } } if (best && !R.HQS.some((H) => near(me.pos, H.at[0], H.at[1], 8))) return { k: 'mug', id: best.id, t: '🥊 Mug ' + best.name + ' (they lose a quarter of their cash)', key: 'E' }; }
+  if (!me.veh && !me.home) { let best = null, bd = G.money.armed ? R.STICK_RANGE : 2.7; for (const q of G.players.values()) { if (q.isMe || q.home || q.cells || !q.ready) continue; const d = Math.hypot(q.pos.x - me.pos.x, q.pos.z - me.pos.z); if (d < bd && !(G.money.gang && q.name.startsWith('[' + G.money.gang + ']'))) { bd = d; best = q; } } if (best && !R.HQS.some((H) => near(me.pos, H.at[0], H.at[1], 8))) return G.money.armed ? { k: 'stickup', id: best.id, t: '🔫 Stick up ' + best.name + ' (a third of their cash)', key: 'E' } : { k: 'mug', id: best.id, t: '🥊 Mug ' + best.name + ' (they lose a quarter of their cash)', key: 'E' }; }
   if (G.money.pallet && near(me.pos, R.BONFIRE[0], R.BONFIRE[1], 5.5)) return { k: 'drop', t: '🔥 Throw the pallet on the bonfire', key: 'E' };
   if (!G.money.pallet && !me.veh) for (let i = 0; i < R.PALLETS.length; i++) if (Estate.pal[i] === '1' && near(me.pos, R.PALLETS[i][0], R.PALLETS[i][1], 3.5)) return { k: 'pallet', i, t: '🪵 Grab the pallet for the bonfire', key: 'E' };
   if (!me.veh && near(me.pos, R.GLOCK_SPOT[0], R.GLOCK_SPOT[1], 4)) return { k: 'koray', t: '🕶️ Koray Mc — a word, quietly', key: 'E' };
@@ -1811,6 +1816,8 @@ function doAct(down) {
   else if (a.k === 'gym') Book.gym();
   else if (a.k === 'sulky') Book.sulky();
   else if (a.k === 'mug') Net.send({ t: 'mug', id: a.id });
+  else if (a.k === 'stickup') Net.send({ t: 'stickup', id: a.id });
+  else if (a.k === 'shoot') { Net.send({ t: 'shoot' }); window.__shootT = null; }
   else if (a.k === 'pallet') Net.send({ t: 'pallet', i: a.i });
   else if (a.k === 'drop') Net.send({ t: 'drop' });
   else if (a.k === 'look') Net.send({ t: 'lookout' });
@@ -2226,6 +2233,7 @@ const Book = {
       else h += '<p>Pick a 2–4 letter tag. You\'ll run the gang from here: recruit, stash cash, upgrade the place and take corners (📦). Anyone in your gang can\'t be mugged by you.</p><input id="gTag" maxlength="4" placeholder="TAG" value="' + esc(this.tagV || '') + '" style="width:100%;box-sizing:border-box;font:900 26px Arial;text-align:center;letter-spacing:4px;padding:10px;border-radius:10px;border:2px solid #ffffff40;background:#0006;color:#fff;text-transform:uppercase"><button class="mb gold" id="hClaim"' + (M.cash < H.cost ? ' disabled' : '') + '>Claim it — ' + eur(H.cost) + '</button>' + (M.cash < H.cost ? '<p style="color:#ffb3a8">You\'re ' + eur(H.cost - M.cash) + ' short.</p>' : '');
     } else if (!mine) {
       h += '<p><b>[' + esc(P.g) + ']</b> run this place' + (P.ln ? ' — ' + esc(P.ln) + ' is the boss' : '') + '.</p>' + bar('In the gang', P.n + ' / ' + P.cap) + bar('Door', P.open ? 'open — walk in' : 'knock first');
+      if (M.armed && M.gang !== P.g) h += '<button class="mb gold" id="hPress">🔫 Lean on [' + esc(P.g) + '] — take a cut of their stash</button>';
       if (M.gang) h += '<p style="color:#ffb3a8">You\'re in [' + esc(M.gang) + '] already.</p>';
       else if (P.n >= P.cap) h += '<p style="color:#ffb3a8">They\'re full.</p>';
       else h += '<button class="mb gold" id="hJoin">' + (P.open ? 'Join [' + esc(P.g) + ']' : 'Knock — ask to join') + '</button>';
@@ -2257,6 +2265,7 @@ const Book = {
     if ($('gTag')) $('gTag').addEventListener('input', () => { this.tagV = $('gTag').value; });
     if ($('hClaim')) $('hClaim').addEventListener('click', () => send({ a: 'claim', tag: $('gTag').value }));
     if ($('hJoin')) $('hJoin').addEventListener('click', () => { send({ a: 'join' }); if (P.open) return; done(); });
+    if ($('hPress')) $('hPress').addEventListener('click', () => { Net.send({ t: 'press', i }); this.racing = false; this.close(); });
     if ($('hUp')) $('hUp').addEventListener('click', () => send({ a: 'up' }));
     if ($('hOpen')) $('hOpen').addEventListener('click', () => send({ a: 'open', on: D.open ? 0 : 1 }));
     if ($('gEm')) $('gEm').addEventListener('click', () => { done(); Emb.open('gang'); });
@@ -2631,7 +2640,7 @@ const HELP = (TOUCH
   '<br><b>🧾 Odd jobs:</b> the community scheme jobs on the strip between the houses (🧹🌱🎨) pay a bit of honest cash and lower your Suspicion. Hold the button until the bar fills.' +
   '<br><b>🏴 Gangs:</b> you can\'t just start one — claim a boarded-up trap house, the old flats, the old boozer or the lock-up (🏚️ on the map) for a few quid, pick a 2–4 letter tag and you\'re the boss. Manage the gang from its door: recruit, stash cash, upgrade. Hold the four corners together for 45 seconds with no rival gang there and they\'re yours: a daily payout and a bonus on packages. Other players can mug you for a quarter of your cash — gang mates can\'t.' +
   '<br><b>🔥 Bonfire:</b> grab pallets (🪵 brown dots on the map) and throw them on the pile on the green. Everyone builds it together — the last pallet lights it, and everyone there gets rep.' +
-  '<br><b>🕶️ Koray Mc:</b> shady lad with glocks. €25,000 for you, or €50,000 from the gang stash to arm the whole gang (boss only). Armed = hit harder in a knock and mug half again as much.' +
+  '<br><b>🕶️ Koray Mc:</b> shady lad with glocks. €25,000 for you, or €50,000 from the gang stash to arm the whole gang (boss only). Armed = hit 20% harder in a knock, stick people up from across the road, shoot back when you\'re mugged or lose a knock on camera, sell dearer, lean on rival hideouts, and tax rival dealers on corners your armed gang holds.' +
   '<br><b>💸 Mags:</b> lends you cash, but you owe half again within two days (never more than €3,000). Late and her lads come for your pocket.' +
   '<br><b>👦 Lookouts:</b> pay the young lads on the wall by the green and they\'ll shout when the Gardaí are coming.' +
   '<br><b>🏇 Lucky Bets:</b> bet on the horses or buy scratch cards. The bookies always wins in the end.' +
