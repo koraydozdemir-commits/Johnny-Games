@@ -976,13 +976,14 @@ function scooterModel(k) {
     g.userData.seat = 0; g.userData.car = 1; return g;
   }
   const g = new THREE.Group(), dark = MAT.black.m, col = new THREE.MeshStandardMaterial({ color: k === 2 ? '#e07b12' : '#d9dde2', roughness: 0.4, metalness: 0.3 }), Tm = MAT.tyre.m;
-  if (k === 3) { // Suk-Kon: light electric dirt bike
+  if (k === 3 || k === 7 || k === 8) { // Suk-Kon (light electric dirt bike), the moped and the scrambler share a frame
     const fr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 1.2), new THREE.MeshStandardMaterial({ color: '#1d1f22', metalness: 0.4, roughness: 0.4 })); fr.position.set(0, 0.75, 0); g.add(fr);
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.8), dark); seat.position.set(0, 0.98, -0.25); g.add(seat);
-    const pl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: '#2fd15a', roughness: 0.4 })); pl.position.set(0, 0.85, 0.45); g.add(pl);
+    const pl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.25, 0.5), new THREE.MeshStandardMaterial({ color: k === 3 ? '#2fd15a' : k === 7 ? '#e8c24a' : '#ff6a1a', roughness: 0.4 })); pl.position.set(0, 0.85, 0.45); g.add(pl);
+    if (k === 8) { const fd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.7), new THREE.MeshStandardMaterial({ color: '#ff6a1a' })); fd.position.set(0, 1.12, 0.95); fd.rotation.x = -0.15; g.add(fd); }
     const fork = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), MAT.steel.m); fork.position.set(0, 0.8, 0.75); fork.rotation.x = -0.35; g.add(fork);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.05), dark); bar.position.set(0, 1.22, 0.6); g.add(bar);
-    for (const z of [0.85, -0.7]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.14, 14), Tm); w.rotation.z = Math.PI / 2; w.position.set(0, 0.38, z); g.add(w); }
+    for (const z of [0.85, -0.7]) { const wr = k === 7 ? 0.3 : 0.38, w = new THREE.Mesh(new THREE.CylinderGeometry(wr, wr, k === 8 ? 0.18 : 0.14, 14), Tm); w.rotation.z = Math.PI / 2; w.position.set(0, 0.38, z); g.add(w); }
     g.userData.seat = 0.62; return g;
   }
   const deck = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 1.05), col); deck.position.set(0, 0.16, 0); g.add(deck);
@@ -1074,7 +1075,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { feed: [], hq: [], hqd: null, cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { feed: [], hq: [], hqd: null, cars: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -1248,7 +1249,7 @@ function moveInput() {
 function updateMe(dt) {
   const me = G.me; if (!me || me.home || me.cells) { if (me) me.vel.set(0, 0, 0); return; }
   const mv = (me.stun > 0 || anyMenu() || (Chat && Chat.open)) ? { x: 0, z: 0, m: 0 } : moveInput();
-  const busy = Graft.on || Grind.on || Till.on;
+  const busy = Graft.on || Grind.on || Till.on || HeistHold.on || Wire.on || Chop.on;
   if (busy) { mv.x = mv.z = mv.m = 0; }
   if (me.veh) {
     const V = R.VEH[me.veh];
@@ -1256,7 +1257,7 @@ function updateMe(dt) {
       const want = Math.atan2(mv.x, mv.z), df = Math.atan2(Math.sin(want - me.face), Math.cos(want - me.face));
       const rate = (2.2 + 2.2 / (1 + me.spd * 0.15)) * dt;
       const turn = clamp(df, -rate, rate); me.face += turn; me.turn = turn / dt / 3;
-      const target = Math.abs(df) > 2.2 ? 0 : V.speed * mv.m * (Math.abs(df) > 1.2 ? 0.4 : 1);
+      const target = Math.abs(df) > 2.2 ? 0 : V.speed * (V.off && R.offRoad(me.pos.x, me.pos.z) ? V.off : 1) * mv.m * (Math.abs(df) > 1.2 ? 0.4 : 1);
       me.spd += clamp(target - me.spd, -14 * dt, 7 * Math.max(1, V.speed / 14) * dt);
     } else { me.spd = Math.max(0, me.spd - 9 * dt); me.turn = 0; }
     me.vel.set(Math.sin(me.face) * me.spd, 0, Math.cos(me.face) * me.spd);
@@ -1538,7 +1539,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); setCars(m.cars || []); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1616,6 +1617,9 @@ const Net = {
       }
       case 'heistdone': { SFX.cash(); HeistHold.stop(true); const D = R.HEISTS[m.d]; flashMsg('🕵️ ' + D.n + ' done: ' + eur(m.got) + ' for you', 'Total take ' + eur(m.total) + (m.driven ? ' (getaway bonus)' : '') + ' — now lose the Gardaí', 4.5); return; }
       case 'tills': TILLS_OK = m.s; return;
+      case 'cars': { setCars(m.c); if (m.by && m.by === me.id) { Wire.stop(true); me.veh = m.k; rideLabel(); SFX.snap(); flashMsg('🔓 You nicked a ' + R.VEH[m.k].name + '!', 'Take it to the fixer or the chop shop in town', 3.5); } return; }
+      case 'fixed': SFX.cash(); Book.close(); flashMsg('💶 +' + eur(m.got), 'The fixer took the ' + R.VEH[m.k].name + '. No questions asked.', 3); setTimeout(() => rideLabel(), 0); return;
+      case 'chopped': SFX.cash(); Chop.stop(true); flashMsg('🔧 +' + eur(m.got), 'Stripped the ' + R.VEH[m.k].name + ' for parts. Clean money.', 3); setTimeout(() => rideLabel(), 0); return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
       case 'turfs': Estate.turf = m.s; Estate.tlv = m.l || Estate.tlv; return;
@@ -1832,7 +1836,12 @@ function findAct() {
     if (l > 0) return { k: 'none', t: '📮 Next payment in ' + fmtMs(l), dis: 1 };
     return { k: 'queue', t: '📮 Join the queue for your dole', key: 'E' };
   }
-  if (near(me.pos, R.BIKE[0], R.BIKE[1], 5)) return { k: 'shop', t: G.money.hot ? '🔥 Kujo & Bits — sell the hot bike' : '🛴 Kujo & Bits — rides & grinders', key: 'E' };
+  if (near(me.pos, R.BIKE[0], R.BIKE[1], 5)) return { k: 'shop', t: G.money.hot && !R.isCar(G.money.hot) ? '🔥 Kujo & Bits — sell the hot bike' : '🛴 Kujo & Bits — rides & grinders', key: 'E' };
+  if (R.isCar(G.money.hot) && near(me.pos, R.CAR_FIXER[0], R.CAR_FIXER[1], 5)) return { k: 'fixer', t: '🔧 The fixer — sell or keep the hot ' + R.VEH[G.money.hot].name, key: 'E' };
+  if (near(me.pos, R.CHOP[0], R.CHOP[1], 6)) {
+    if (R.isCar(G.money.hot)) return { k: 'chop', t: '🔧 Strip the ' + R.VEH[G.money.hot].name + ' for parts — ' + eur(R.CAR_FENCE[G.money.hot] * R.CHOP_PCT * R.PAY_MULT[R.rankOf(G.money.rep | 0)]) + ' (hold)', key: 'hold E' };
+    return { k: 'none', t: '🔧 Dazzer\'s Motors — bring a hot car and he\'ll strip it, no questions', dis: 1 };
+  }
   if (near(me.pos, R.SCRAP[0], R.SCRAP[1], 6)) {
     if (G.money.kg <= 0) return { k: 'none', t: '⚖️ Scrap price today: €' + R.priceOn(dayNow()) + '/kg', dis: 1 };
     return { k: 'sell', t: '⚖️ Sell ' + G.money.kg + ' kg for ' + eur(G.money.kg * R.priceOn(dayNow())), key: 'E' };
@@ -1888,6 +1897,15 @@ function findAct() {
       return { k: 'snatch', i: pb.id, t: '📱 Snatch their phone', key: 'E', cr: R.crowdLabel(R.crowdAt(me.pos.x, me.pos.z)) };
     }
   }
+  { let ci = -1, cd = 3.6; R.PARKED.forEach((c, i) => { const k = G.cars[i] | 0; if (!k) return; const d = Math.hypot(me.pos.x - c[0], me.pos.z - c[1]); if (d < cd) { cd = d; ci = i; } });
+    if (ci >= 0) {
+      const k = G.cars[ci], L = R.CAR_LOCK[k], V = R.VEH[k], cr = R.crowdLabel(R.crowdAt(me.pos.x, me.pos.z));
+      if (me.veh) return { k: 'none', t: '🚗 ' + V.name + ' — hop off to hotwire it', dis: 1 };
+      if (G.money.hot) return { k: 'none', t: '🔥 Get rid of your hot ' + (R.isCar(G.money.hot) ? 'car' : 'bike') + ' first', dis: 1 };
+      if (R.rankOf(G.money.rep | 0) < L.rank) return { k: 'none', t: '🚗 ' + V.name + ' — the lock\'s too good, you need to be a ' + R.RANKS[L.rank][1], dis: 1 };
+      return { k: 'wire', i: ci, ms: L.ms, t: '🔑 Hotwire the ' + V.name + ' (hold)', key: 'hold E', cr };
+    }
+  }
   let bb = -1, bbd = 3.2;
   R.BIKE_SPOTS.forEach((b, i) => { if (!BIKES[i] || !BIKES[i][0]) return; const d = Math.hypot(me.pos.x - b[0], me.pos.z - b[1]); if (d < bbd) { bbd = d; bb = i; } });
   if (bb >= 0) {
@@ -1918,11 +1936,11 @@ function findAct() {
 }
 let curAct = null, actKey = '';
 function actFrame(dt) {
-  const a = (Graft.on || Grind.on || Till.on || HeistHold.on) ? curAct : findAct(), el = $('act');
+  const a = (Graft.on || Grind.on || Till.on || HeistHold.on || Wire.on || Chop.on) ? curAct : findAct(), el = $('act');
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Job.frame(dt); Sulky.frame();
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Wire.frame(dt); Chop.frame(dt); Job.frame(dt); Sulky.frame();
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
@@ -1931,6 +1949,8 @@ function doAct(down) {
   if (a.k === 'job') { if (down) Job.start(a.i); else Job.stop(); return; }
   if (a.k === 'till') { if (down) Till.start(a.i); else Till.stop(); return; }
   if (a.k === 'heist') { if (down) HeistHold.start(); else HeistHold.stop(); return; }
+  if (a.k === 'wire') { if (down) Wire.start(a.i, a.ms); else Wire.stop(); return; }
+  if (a.k === 'chop') { if (down) Chop.start(); else Chop.stop(); return; }
   if (!down) return;
   SFX.init();
   if (a.k === 'home') { Net.send({ t: 'home', on: 1 }); G.me.veh = 0; rideLabel(); }
@@ -1953,6 +1973,7 @@ function doAct(down) {
   else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
   else if (a.k === 'buyp') Net.send({ t: 'buyp', n: a.n });
   else if (a.k === 'deal') Net.send({ t: 'deal' });
+  else if (a.k === 'fixer') Book.fixer();
   else if (a.k === 'snatch') { Net.send({ t: 'snatch', i: a.i }); SFX.pop(); }
 }
 // ----- robbing a till: hold it, the alarm goes off straight away -----
@@ -2036,6 +2057,48 @@ const HeistHold = {
     if (this.t >= this.ms) { Net.send({ t: 'hdo' }); this.on = false; }
   }
 };
+const Wire = {
+  on: false, i: -1, t: 0, ms: 1, clk: 0,
+  start(i, ms) { if (this.on || Graft.on || Grind.on || Till.on || HeistHold.on) return; this.on = true; this.i = i; this.t = 0; this.ms = ms; Net.send({ t: 'ws', i }); SFX.init(); const c = R.PARKED[i]; G.me.face = Math.atan2(c[0] - G.me.pos.x, c[1] - G.me.pos.z); },
+  stop(done) { if (!this.on) return; this.on = false; if (!done) Net.send({ t: 'wx' }); const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = '0'; },
+  frame(dt) {
+    if (!this.on) return;
+    if (!G.cars[this.i]) return this.stop();
+    this.t += dt * 1000; this.clk -= dt;
+    if (this.clk <= 0) { this.clk = 0.35; SFX.tone && SFX.tone('square', 700 + Math.random() * 500, 900, 0.1, 0.05); }
+    const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / this.ms * 100) + '%';
+    if (this.t >= this.ms) { Net.send({ t: 'wire', i: this.i }); this.on = false; }
+  }
+};
+const Chop = {
+  on: false, t: 0, clk: 0,
+  start() { if (this.on || !R.isCar(G.money.hot)) return; this.on = true; this.t = 0; Net.send({ t: 'chs' }); SFX.init(); },
+  stop(done) { if (!this.on) return; this.on = false; if (!done) Net.send({ t: 'chx' }); const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = '0'; },
+  frame(dt) {
+    SFX.set('grind', this.on ? 0.05 : 0, this.on ? 1500 + Math.sin(clock * 14) * 500 : 0);
+    if (!this.on) return;
+    if (!R.isCar(G.money.hot)) return this.stop(true);
+    this.t += dt * 1000;
+    const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / R.CHOP_MS * 100) + '%';
+    Sparks.emit(R.CHOP[0] + Math.sin(clock * 5) * 1.2, 0.6, R.CHOP[1] - 1.5, dt);
+    if (this.t >= R.CHOP_MS) { Net.send({ t: 'chop' }); this.on = false; }
+  }
+};
+// parked cars: built when the server tells us which are there; each one is a solid box while it's parked
+const PCARS = [];
+const CARCOL = ['#8a2b2b', '#2a4f8c', '#c9c9c9', '#2f3b2e', '#d6a820', '#6b3f8a'];
+function setCars(list) {
+  if (!list || !scene) return; G.cars = list;
+  R.PARKED.forEach((c, i) => {
+    const k = list[i] | 0, cur = PCARS[i] || (PCARS[i] = { k: 0, m: null, b: null });
+    if (cur.k === k) return;
+    if (cur.m) { scene.remove(cur.m); cur.m = null; } if (cur.b) { const j = BOXES.indexOf(cur.b); if (j >= 0) BOXES.splice(j, 1); cur.b = null; }
+    cur.k = k; if (!k) return;
+    const m = scooterModel(k); if (k === 4) m.children[0].material = m.children[0].material.clone(), m.children[0].material.color.set(CARCOL[c[4]]);
+    m.position.set(c[0], 0, c[1]); m.rotation.y = c[2]; scene.add(m); cur.m = m;
+    cur.b = [c[0] - 1.05, c[1] - 2.3, c[0] + 1.05, c[1] + 2.3]; BOXES.push(cur.b);
+  });
+}
 // ======================= wheelies =======================
 // Hold the trick button while riding to pull it up. Keep the needle in the green: too far and you loop it.
 const Wheelie = {
@@ -2286,7 +2349,7 @@ const Estate = {
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false, hqI: null, tagV: '',
   open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
-  close() { this.isOpen = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
+  close() { this.isOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
   render() {
     if (this.racing) return;
     const M = G.money;
@@ -2358,6 +2421,14 @@ const Book = {
     $('gyGo').addEventListener('click', () => { Net.send({ t: 'train' }); done(); });
     $('gyHow').addEventListener('click', () => { $('bookC').innerHTML = `<h1>🥊 THE <span>MOVES</span></h1>` + R.MOVES.map((m) => `<p style="margin:5px 0"><b>${m.ic} ${m.n}</b> — ${m.tip}</p>`).join('') + `<p style="color:#9fb0c0">Swinging empties your stamina. Gassed hits land at half strength. Guard and Slip win some back.</p><button class="mb" id="bX">Back</button>`; $('bX').addEventListener('click', () => this.gym()); });
     $('bX').addEventListener('click', done);
+  },
+  fixer() {
+    const M = G.money, k = M.hot; if (!R.isCar(k)) return;
+    this.isOpen = true; this.racing = true; $('book').classList.add('open'); const V = R.VEH[k], got = Math.round(R.CAR_FENCE[k] * R.PAY_MULT[R.rankOf(M.rep | 0)]), own = M.own & V.bit;
+    $('bookC').innerHTML = '<h1>🔧 THE <span>FIXER</span></h1><p>"' + (k === 6 ? 'Would you look at that. Audex RZ3. Where did you get it? Actually, don\'t tell me.' : 'Grand motor. Where did you get it? Actually, don\'t tell me.') + '"</p><p style="color:#9fb0c0">Sell it and he takes it off your hands — but someone might clock the handover (30%). Or get it resprayed and keep it. The chop shop pays less but there\'s no risk at all.</p>' +
+      '<button class="mb gold" id="fxS">Sell the ' + esc(V.name) + ' — ' + eur(got) + '</button><button class="mb" id="fxK"' + (own ? ' disabled' : '') + '>' + (own ? 'You have one already' : 'Respray it and keep it') + '</button><button class="mb" id="bX">Walk away</button>';
+    $('fxS').addEventListener('click', () => Net.send({ t: 'fixc' })); $('fxK').addEventListener('click', () => { Net.send({ t: 'keepc' }); this.racing = false; this.close(); });
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
   heistOpen: false,
   heistUI() { this.heistOpen = true; Net.send({ t: 'hget' }); this.heistRender(); },
@@ -2506,14 +2577,14 @@ const Shop = {
       return '<div class="item"><div class="ic">' + V.icon + '</div><h3>' + V.name + '</h3><p>' + esc(V.desc) + '<br><b>' + Math.round(V.speed * 3.6) + ' km/h · carries ' + V.carry + ' kg</b></p>' +
         (own ? '<button class="mb own" data-use="' + k + '">' + (cur ? '✔ Riding this' : 'Ride this') + '</button>' : R.rankOf(M.rep | 0) < R.VEH_RANK[k] ? '<button class="mb" disabled>🔒 Need to be ' + R.RANKS[R.VEH_RANK[k]][1] + '</button>' : '<button class="mb gold" data-buy="' + k + '"' + (M.cash < V.price ? ' disabled' : '') + '>Buy ' + eur(V.price) + '</button>') + '</div>';
     };
-    const hot = M.hot ? '<div class="hotbox"><h2>🔥 That ' + R.VEH[M.hot].name + ' you\'re on…</h2><p>The lad out the back will take it off your hands, no questions asked. Or get it resprayed and keep it.</p><div class="two"><button class="mb gold" id="shFence">Sell it — ' + eur(R.FENCE[M.hot]) + '</button><button class="mb" id="shKeep"' + (M.own & R.VEH[M.hot].bit ? ' disabled' : '') + '>' + (M.own & R.VEH[M.hot].bit ? 'You have one' : 'Keep it') + '</button></div></div>' : '';
+    const hot = M.hot && !R.isCar(M.hot) ? '<div class="hotbox"><h2>🔥 That ' + R.VEH[M.hot].name + ' you\'re on…</h2><p>The lad out the back will take it off your hands, no questions asked. Or get it resprayed and keep it.</p><div class="two"><button class="mb gold" id="shFence">Sell it — ' + eur(R.FENCE[M.hot]) + '</button><button class="mb" id="shKeep"' + (M.own & R.VEH[M.hot].bit ? ' disabled' : '') + '>' + (M.own & R.VEH[M.hot].bit ? 'You have one' : 'Keep it') + '</button></div></div>' : '';
     const gcard = (k) => { const Gd = R.GRINDERS[k], n = (M.gr || [])[k] || 0; return '<div class="item"><div class="ic">⚙️</div><h3>' + Gd.name + ' <small>Lv' + k + '</small></h3><p>' + esc(Gd.desc) + '<br><b>Cuts locks up to Lv' + Math.min(4, k + 1) + '</b>' + (n ? '<br>You have ' + n : '') + '</p><button class="mb gold" data-buyg="' + k + '"' + (M.cash < Gd.price || n >= R.MAX_GRINDERS ? ' disabled' : '') + '>Buy ' + eur(Gd.price) + '</button></div>'; };
     $('shopC').innerHTML = '<h1>🛴 KUJO <span>&amp; BITS</span></h1><p>"No questions asked, cash only, bud." You pay with what\'s in your pocket.</p><div class="bal"><span>💶 Pocket <b>' + eur(M.cash) + '</b></span></div>' + hot +
-      '<div class="shsec">Rides</div><div class="items">' + card(1) + card(2) + card(3) + '</div>' +
+      '<div class="shsec">Rides</div><div class="items">' + card(1) + card(7) + card(2) + card(3) + card(8) + '</div>' +
       '<div class="shsec">Motors — off the lot round the back</div><div class="items">' + card(4) + card(5) + card(6) + '</div>' +
       '<div class="shsec">Angle grinders</div><p>Every grinder has 100% charge. Tougher locks burn through more — a Lv' + 2 + ' D-lock eats more than one cheap grinder. Grinding is loud: busy spots and slow cuts bring the Gardaí.</p><div class="items">' + gcard(1) + gcard(2) + gcard(3) + '</div><button class="mb" id="shX">Back</button>';
     $('shopC').querySelectorAll('[data-buyg]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'buyg', k: +b.dataset.buyg })));
-    if (M.hot) { $('shFence').addEventListener('click', () => Net.send({ t: 'fence' })); $('shKeep').addEventListener('click', () => Net.send({ t: 'keep' })); }
+    if (M.hot && !R.isCar(M.hot)) { $('shFence').addEventListener('click', () => Net.send({ t: 'fence' })); $('shKeep').addEventListener('click', () => Net.send({ t: 'keep' })); }
     $('shopC').querySelectorAll('[data-buy]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'buy', k: +b.dataset.buy })));
     $('shopC').querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () => { settings.veh = +b.dataset.use; saveSettings(); if (G.me.veh) G.me.veh = settings.veh; rideLabel(); this.render(); }));
     $('shX').addEventListener('click', () => this.close());

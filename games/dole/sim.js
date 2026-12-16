@@ -351,7 +351,9 @@ export const VEH = [
   { id: 'sukkon', name: 'Suk-Kon', icon: '🏍️', price: 6000, speed: 17, carry: 28, bit: 4, desc: 'Light electric dirt bike. Rapid, carries loads — but the dole inspector will notice.' },
   { id: 'hatch', name: 'Used hatchback', icon: '🚗', price: 4000, speed: 14, carry: 60, bit: 8, car: 1, col: '#8a2b2b', desc: 'Ninety thousand on the clock and a dodgy clutch. Fits a load of copper.' },
   { id: 'van', name: 'Transit-style van', icon: '🚐', price: 9000, speed: 13, carry: 120, bit: 16, car: 1, col: '#e9ecef', desc: 'The copper-run special. Slow to turn, carries a skipful.' },
-  { id: 'rz3', name: 'Audex RZ3', icon: '🏎️', price: 45000, speed: 25, carry: 20, bit: 32, car: 1, col: '#7a8088', desc: 'The endgame flex. Fastest thing on the estate. The dole inspector will lose his mind.' }
+  { id: 'rz3', name: 'Audex RZ3', icon: '🏎️', price: 45000, speed: 25, carry: 20, bit: 32, car: 1, col: '#7a8088', desc: 'The endgame flex. Fastest thing on the estate. The dole inspector will lose his mind.' },
+  { id: 'moped', name: 'Moped', icon: '🛵', price: 900, speed: 12, carry: 14, bit: 64, desc: 'A 50cc with a rattly exhaust. Cheap, loud, and every young lad on the estate has had a go.' },
+  { id: 'scrambler', name: 'Scrambler', icon: '🏍️', price: 7500, speed: 16, carry: 22, bit: 128, off: 1.4, desc: 'Built for the fields and the park: it flies over grass and mud. A bit slower than the Suk-Kon on the road.' }
 ];
 export const isCar = (k) => !!(VEH[k] && VEH[k].car);
 export const carryOf = (own) => { let c = FOOT_CARRY; for (const v of VEH) if (v && (own & v.bit)) c = Math.max(c, v.carry); return c; };
@@ -403,7 +405,7 @@ for (const i of [2, 6, 9, 15, 19, 24, 33, 41, 52, 58, 63, 66]) {
 // rep: who you are around the estate. Money buys things, rep unlocks them.
 export const RANKS = [[0, 'Scumbag'], [60, 'Runner'], [180, 'Known'], [450, 'Head'], [1000, 'Legend'], [2200, 'Kingpin']];
 export const rankOf = (rep) => { let r = 0; for (let i = 0; i < RANKS.length; i++) if (rep >= RANKS[i][0]) r = i; return r; };
-export const VEH_RANK = [0, 0, 0, 2, 1, 2, 4];   // the dealers only sell to people with a name: Suk-Kon needs Known, the RZ3 Legend   // the Suk-Kon dealer only sells to people who are Known
+export const VEH_RANK = [0, 0, 0, 2, 1, 2, 4, 1, 3];   // the dealers only sell to people with a name: Suk-Kon needs Known, the RZ3 Legend   // the Suk-Kon dealer only sells to people who are Known
 export const FENCE = [0, 120, 450, 1600]; // what the lad out the back of Kujo & Bits gives you for a hot bike
 // how many people are about: 0 quiet .. 1 packed (the client shows this too)
 export function crowdAt(x, z) {
@@ -614,6 +616,29 @@ for (const sh of TOWN_SHOPS) {
 for (const a of ATMS) TILLS.push([a[0], a[1], a[2], 'atm', 9000, 2, 420000, 400, 1100, 3, 18, 1, 'alarm is screaming!']);
 // houses: anyone's front door, unless it's a player's gaff or the loan shark's
 for (let i = 0; i < HOUSES.length; i++) { const h = HOUSES[i]; if (h.boarded || i === 5) continue; TILLS.push([h.door[0], h.door[1], h.area + ' house', 'house', 5000, 0, 150000, 60, 220, 1, 4, 0.45, 'A neighbour rang the Gardaí!', i]); }
+// ---- parked cars you can nick (Dec 2026): better cars have better locks ----
+export const CAR_LOCK = { 4: { ms: 4000, alarm: 0.2, rank: 1 }, 5: { ms: 6500, alarm: 0.35, rank: 2 }, 6: { ms: 11000, alarm: 0.6, rank: 4 } };
+export const CAR_FENCE = { 4: 900, 5: 1700, 6: 7500 }, CHOP_PCT = 0.65, CHOP_MS = 6000;
+export const CAR_FIXER = [-40, 139.6], CHOP = shopById('chop').at;
+export const PARKED = [];   // [x, z, yaw, pool of kinds it can be, colour index]
+const park = (x, z, yaw, pool) => PARKED.push([x, z, yaw, pool, PARKED.length % 6]);
+for (const j of [0, 1, 3, 4, 6, 8, 9, 11, 12, 13]) park(12.25 + 4.5 * j, 91.9, Math.PI, [4, 4, 4, 5]);         // the retail park
+for (const j of [0, 2, 3, 6, 8, 10, 12]) park(-67.75 + 4.5 * j, 128.7, 0, [4, 4, 4, 6]);                       // the town car park
+for (const j of [1, 4, 5, 9, 11, 13]) park(-67.75 + 4.5 * j, 143.4, Math.PI, [4, 4, 5, 6]);
+park(103, 123.5, 0, [4]); park(111, 123.5, 0, [4, 5]); park(94, 135, 0.3, [6]);                                  // the petrol station
+park(-73, 167, 0, [5]); park(-73, 171.5, 0, [5]); park(64, 194, 0, [5]); park(64, 198.5, 0, [5, 4]);          // the industrial estate
+for (const x of [46, 51, 56, 61]) park(x, 228, 0, [4, 4, 6]);                                                  // outside the pub
+park(-66, -50, Math.PI / 2, [4]); park(-12, -50, Math.PI / 2, [4]);                                             // a couple on the estate to start with
+// the fixer's cabin in the town car park
+TOWN_B.push([-44, 134, -36, 138, 3.2, 'The Fixer', 1, '#2a2a2a', 'cabin']); tallT(-44, 134, -36, 138);
+// where it's hard going and where it's mud and grass (scramblers fly off-road)
+const HARD = [[6, 88, 76, 94.2], [-72, 124, -8, 148], [8, 124, 36, 134], [88, 108, 126, 142], [-74, 159, 74, 174], [-74, 186, 56, 204], [-128, 246, 128, 249], [-130, -10, 130, 0]];
+export function offRoad(x, z) {
+  for (const r of ROADS) if (x > r[0] - 2.4 && x < r[2] + 2.4 && z > r[1] - 2.4 && z < r[3] + 2.4) return false;
+  for (const h of HARD) if (x > h[0] && x < h[2] && z > h[1] && z < h[3]) return false;
+  for (const b of TOWN_B) if (x > b[0] - 1 && x < b[2] + 1 && z > b[1] - 1 && z < b[3] + 1) return false;
+  return true;
+}
 // ---- heists (Dec 2026) ----
 export const HEIST_ROLES = { driver: ['🚗', 'Driver', 'Keep a car at the door when it goes down. +40% on the take, and you get paid even if you do nothing else.'], lookout: ['👀', 'Lookout', 'Stay within 35 m. The Gardaí take longer to get there.'], inside: ['🧤', 'Inside man', 'Does the job itself: holds the vault, the shutter or the van door.'] };
 export const HEIST_SPLIT = { inside: 0.45, driver: 0.2, lookout: 0.15 };   // what's left goes in the gang stash
@@ -695,6 +720,7 @@ export class Sim {
     this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
     this.tills = TILLS.map(() => 0);
+    this.cars = PARKED.map((c) => ({ k: c[3][Math.floor(Math.random() * c[3].length)], on: 1, back: 0 }));
     this.heists = new Map(); this.hcool = {}; this.cit = { x: CIT_STOPS[4][0], z: CIT_STOPS[4][1], yaw: Math.PI / 2, i: 4, stop: 1, until: Date.now() + 20000, path: [] };
     this.feed = []; this.feedN = 1;
     this.fights = new Map(); this.fightN = 1; this.kreq = new Map(); this.gemb = {}; this.hq = HQS.map(() => this.hqBlank());
@@ -781,6 +807,7 @@ export class Sim {
   turfLvls() { return this.turf.map((t) => t.lvl); }
   turfAll() { this.out.all({ t: 'turfs', s: this.turfList(), l: this.turfLvls() }); }
   palletList() { const now = Date.now(); return this.pallets.map((t) => now > t ? 1 : 0).join(''); }
+  carList() { return this.cars.map((c) => (c.on ? c.k : 0)); }
   tillList() { const now = Date.now(); return this.tills.map((t) => (now > t ? 1 : 0)).join(''); }
   bikeList() { return this.bikes.map((b) => [b.on ? b.k : 0, b.L]); }
   get size() { return this.players.size; }
@@ -958,7 +985,7 @@ export class Sim {
   }
   caught(p, g) {
     const lost = Math.floor(p.cash), kg = r2(p.kg);
-    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; this.addRep(p, -20); p.veh = 0; p.graft = null; p.grind = null; p.hot = 0; p.phones = []; p.rob = null; p.hold = null; p.pk = 0; p.buyer = null; p.pallet = 0;
+    p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; this.addRep(p, -20); p.veh = 0; p.graft = null; p.grind = null; p.hot = 0; p.phones = []; p.rob = null; p.hold = null; p.wire = null; p.chop = 0; p.pk = 0; p.buyer = null; p.pallet = 0;
     this.addSusp(p, 6);
     this.out.all({ t: 'caught', id: p.id, by: g ? g.id : 0, cash: lost, kg });
     p.heat = 0; this.out.all({ t: 'heat', id: p.id, h: 0, why: 'caught' });
@@ -1278,14 +1305,14 @@ export class Sim {
       if (taken.has(p.name.toLowerCase())) { let i = 2; while (taken.has((p.name.slice(0, 15) + ' ' + i).toLowerCase())) i++; p.name = p.name.slice(0, 15) + ' ' + i; }
       // progress is saved on the player's device for now (until it's tied to Johnny Games accounts)
       const s = m.save && typeof m.save === 'object' ? m.save : {};
-      p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 63) | 0) | 1;
+      p.cash = Math.floor(num(s.cash, 0, 50000)); p.stash = Math.floor(num(s.stash, 0, 250000)); p.own = (num(s.own, 0, 255) | 0) | 1;
       p.kg = Math.min(carryOf(p.own), num(s.kg, 0, 60)); p.susp = num(s.susp, 0, 100); p.cut = !!s.cut && p.susp >= 100;
       p.doleAt = now + num(s.dole, 0, WEEK_MS);
       const st = s.stats || {}; p.stats = { dole: num(st.dole, 0, 1e6) | 0, kg: Math.round(num(st.kg, 0, 1e8)), esc: num(st.esc, 0, 1e6) | 0, caught: num(st.caught, 0, 1e6) | 0, bikes: num(st.bikes, 0, 1e6) | 0, phones: num(st.phones, 0, 1e6) | 0, robs: num(st.robs, 0, 1e6) | 0, deals: num(st.deals, 0, 1e6) | 0, jobs: num(st.jobs, 0, 1e6) | 0, won: num(st.won, 0, 1e9) | 0, wh: num(st.wh, 0, 60), kw: num(st.kw, 0, 1e6) | 0 };
       const gr = Array.isArray(s.gr) ? s.gr : [], gc = Array.isArray(s.gc) ? s.gc : [];
       p.gr = [0, 1, 2, 3].map((i) => (i ? num(gr[i], 0, MAX_GRINDERS) | 0 : 0));
       p.gc = [0, 1, 2, 3].map((i) => (i ? (gc[i] == null ? 100 : num(gc[i], 1, 100)) : 0));
-      p.hot = num(s.hot, 0, 3) | 0;
+      p.hot = num(s.hot, 0, 6) | 0;
       p.up = num(s.up, 0, 31) | 0; p.shed = num(s.shed, 0, SHED_KG); p.power = num(s.power == null ? 7 : s.power, 0, MAX_POWER) | 0; p.pk = num(s.pk, 0, MAX_PK) | 0;
       p.gang = cleanTag(s.gang); p.hq = -1; p.parka = s.parka || rankOf(num(s.rep, 0, 1e6)) >= PARKA_RANK ? 1 : 0; p.pw = s.pw === 0 ? 0 : 1; p.goals = num(s.goals, 0, 65535) | 0; p.mma = num(s.mma, 0, MMA_XP[10]) | 0;
       if (p.gang) { // a gang only exists while it holds a hideout; whoever's first back after a restart takes the keys
@@ -1304,7 +1331,7 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), hq: this.hqList(), turfs: this.turfList(), tlv: this.turfLvls(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), cars: this.carList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), hq: this.hqList(), turfs: this.turfList(), tlv: this.turfLvls(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       if (p.gang && this.gemb[p.gang]) this.out.all({ t: 'gemb', g: p.gang, e: this.gemb[p.gang].e }, p.id);
@@ -1499,13 +1526,58 @@ export class Sim {
         this.hcool[D.id] = now + D.cool; this.heistEnd(h, '', 1);
         return;
       }
+      case 'ws': { // hotwire a parked car
+        const i = m.i | 0, c = this.cars[i], P = PARKED[i]; if (!c || !c.on || busy || p.home || p.veh || !near(p.pos, P, 4.4)) return;
+        const L = CAR_LOCK[c.k];
+        if (p.hot) return this.note(p, 'Get rid of the hot ' + (isCar(p.hot) ? 'car' : 'bike') + ' you have first', 1);
+        if (rankOf(p.rep) < L.rank) return this.note(p, 'That ' + VEH[c.k].name + ' has a lock you can\'t beat yet — you need to be a ' + RANKS[L.rank][1], 1);
+        p.wire = { i, t: now };
+        if (Math.random() < L.alarm + crowdAt(p.pos[0], p.pos[1]) * 0.15) this.setHeat(p, Math.max(p.heat, c.k === 6 ? 2 : 1), 'The car alarm went off!');
+        return;
+      }
+      case 'wx': p.wire = null; return;
+      case 'wire': {
+        const i = m.i | 0, c = this.cars[i], P = PARKED[i], w = p.wire; p.wire = null;
+        if (!c || !w || w.i !== i || busy || p.home || p.hot) return;
+        const L = CAR_LOCK[c.k]; if (now - w.t < L.ms * 0.8 || !near(p.pos, P, 5)) return;
+        if (!c.on) return this.note(p, 'Someone else got there first!');
+        c.on = 0; c.back = now + rnd(150, 260) * 1000;
+        p.hot = c.k; p.hotT = now; p.veh = c.k; p.stats.bikes++; this.addRep(p, 8 * (c.k - 3), 'nicked a car');
+        this.out.all({ t: 'cars', c: this.carList(), by: p.id, i, k: c.k }); this.me(p);
+        return;
+      }
+      case 'fixc': { // sell the hot car to the fixer
+        if (busy || !isCar(p.hot) || !near(p.pos, CAR_FIXER, 7)) return;
+        const k = p.hot, got = Math.round(CAR_FENCE[k] * PAY_MULT[rankOf(p.rep)]);
+        p.cash += got; p.hot = 0; p.veh = p.own & VEH[k].bit ? k : 0;
+        if (Math.random() < 0.3) this.setHeat(p, Math.max(1, p.heat), 'Someone clocked the handover!');
+        this.out.send(p.id, { t: 'fixed', k, got }); this.me(p); return;
+      }
+      case 'keepc': { // get it resprayed and keep it
+        if (busy || !isCar(p.hot) || !near(p.pos, CAR_FIXER, 7)) return;
+        const k = p.hot; if (p.own & VEH[k].bit) return this.note(p, 'You already have one of those — sell it');
+        p.own |= VEH[k].bit; p.hot = 0;
+        if (k === 6) this.addSusp(p, 8, 'an Audex RZ3 turned up at your gaff');
+        this.out.send(p.id, { t: 'kept', k }); this.me(p); return;
+      }
+      case 'chs': { if (busy || !isCar(p.hot) || !near(p.pos, CHOP, 8)) return; p.chop = now; return; }
+      case 'chx': p.chop = 0; return;
+      case 'chop': { // strip it for parts: less money, but no questions and no heat
+        const t = p.chop; p.chop = 0;
+        if (!t || busy || !isCar(p.hot) || !near(p.pos, CHOP, 9) || now - t < CHOP_MS * 0.8) return;
+        const k = p.hot, got = Math.round(CAR_FENCE[k] * CHOP_PCT * PAY_MULT[rankOf(p.rep)]);
+        p.cash += got; p.hot = 0; p.veh = p.own & VEH[k].bit ? k : 0; this.addRep(p, 6, 'stripped a car for parts');
+        this.out.send(p.id, { t: 'chopped', k, got }); this.me(p); return;
+      }
       case 'fence': { // sell the hot bike out the back of Kujo & Bits
+        if (isCar(p.hot)) return this.note(p, 'Cars go to the fixer or the chop shop in town', 1);
         if (busy || !p.hot || !near(p.pos, BIKE, 8)) return;
         const got = FENCE[p.hot]; p.cash += got; const k = p.hot; p.hot = 0; if (!(p.own & VEH[k].bit)) p.veh = 0; else p.veh = k;
         this.out.send(p.id, { t: 'fenced', k, got }); this.me(p);
         return;
       }
       case 'keep': { // keep the hot bike for yourself
+        if (isCar(p.hot)) return this.note(p, 'Cars go to the fixer in town', 1);
         if (busy || !p.hot || !near(p.pos, BIKE, 8)) return;
         const k = p.hot; if (p.own & VEH[k].bit) return this.note(p, 'You already have one of those — sell it');
         p.own |= VEH[k].bit; p.hot = 0;
@@ -2012,7 +2084,7 @@ export class Sim {
       if (p.hot && p.veh === p.hot && !p.heat && now > p.hotT + 2000) {
         p.hotT = now + 1000;
         const g = this.gardai.find((q) => q.st !== 2 && this.canSee(q, p));
-        if (g && Math.random() < 0.35) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, 1, 'That bike\'s reported stolen!'); }
+        if (g && Math.random() < 0.35) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, 1, 'That ' + (isCar(p.hot) ? 'car' : 'bike') + '\'s reported stolen!'); }
       }
       // Suspicion cools off slowly, unless you're flashing a Suk-Kon around the post office
       if (now > p.susT) {
@@ -2078,6 +2150,8 @@ export class Sim {
     for (const d of this.peds) this.movePed(d, now, dt);
     if (now > (this.tillT || 0)) { this.tillT = now + 5000; const s = this.tillList(); if (s !== this.tillS) { this.tillS = s; this.out.all({ t: 'tills', s }); } }
     this.citTick(now, dt); this.heistTick(now);
+    for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (!c.on && now > c.back) { const pool = PARKED[i][3]; c.k = pool[Math.floor(Math.random() * pool.length)]; c.on = 1; } }
+    if (now > (this.carT || 0)) { this.carT = now + 3000; const s = this.carList().join(','); if (s !== this.carS) { this.carS = s; this.out.all({ t: 'cars', c: this.carList() }); } }
     // the Gardai
     for (const g of this.gardai) { this.moveGarda(g, now, dt); this.catchCheck(g, now, dt); }
     this.gardai = this.gardai.filter((g) => !(g.st === 2 && now > g.bye));
