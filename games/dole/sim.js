@@ -637,6 +637,9 @@ export const GOALS = [
 export const goalsReady = (p, claimed) => GOALS.reduce((m, g, i) => (!(claimed >> i & 1) && g[1](p) ? m | 1 << i : m), 0);
 export const PARKA_RANK = 4; // Legend — the goose-down parka for the avatar
 export const PEACE_COST = 300;
+// how two gangs feel about each other, as a name (rep -100..100)
+export const REL_TIERS = [[-80, '☠️ Mortal Blood Enemy'], [-60, '🔥 Sworn Enemy'], [-40, '😡 Bitter Rivals'], [-20, '😠 Beefing'], [-5, '🙄 Bad Blood'], [5, ''], [20, '🙂 Cordial'], [40, '😎 Friendly'], [60, '🤙 Tight'], [80, '🤝 Allies'], [101, '🩸 Blood Brothers']];
+export const relTier = (v) => { for (const [t, n] of REL_TIERS) if (v < t) return n; return REL_TIERS[REL_TIERS.length - 1][1]; };
 export const TURF_ATK_MS = 600000, TURF_ATK_COST = 150, TURF_CLAIM_COST = 50, REL_HOSTILE = -30, REL_WAR = -70;   // taking a corner is a decision: the boss declares it, it costs stash, and only then does standing there push
 export const FEUD_MS = 600000, FEUD_PCT = 0.4, FEUD_MAX = 800;
 export function cleanTag(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return t.length < 2 || new RegExp(RUDE.source, 'i').test(t) ? '' : t; }
@@ -741,6 +744,9 @@ export function pedPos(a, b, t, side) {
 export const crowdLabel = (c) => c < 0.15 ? ['Quiet spot', 0] : c < 0.45 ? ['A few people about', 1] : c < 0.8 ? ['Busy — risky', 2] : ['Packed — very risky', 3];
 // heat: what the Gardai send for each level
 // 0 = on foot, 1 = squad car, 2 = the helicopter, 3 = the Response Unit van
+const GARDA_FERGIE = ['Ah lads, not again. Everyone on the scumbag, will ye?', 'Right, who nicked the thing this time? Get after them.', 'Ah here, stop running, I have a bad knee. Still nicking you though.', 'Fergie to all units: cut him off at the shops, and I want a Twix.'];
+const GARDA_ELAINE = ['All units: take them down. No excuses and no warnings.', 'This is Garda Elaine. I want them in a cell tonight.', 'They think they can run? Lock down the roads. Now.', 'Elaine here. Nobody gets away from me. Move.'];
+let _radioT = new WeakMap(); const now_ok = (p) => { const t = Date.now(), l = _radioT.get(p) || 0; if (t - l < 20000) return false; _radioT.set(p, t); return true; };
 export const HEAT_SQUAD = [[], [0], [0, 1], [0, 0, 1, 1], [0, 0, 1, 1, 2], [0, 0, 1, 1, 1, 2, 3]];
 export const MAX_HEAT = 5;
 export const HELI_MS = 50000;   // the helicopter has to go back and refuel after this long
@@ -951,7 +957,9 @@ export class Sim {
     if (p.susp >= 100 && !p.cut) { p.cut = true; this.out.send(p.id, { t: 'cut' }); }
   }
   // ---------- heat and the Gardai ----------
-  setHeat(p, h, why) {
+  // cap: petty crime can raise you to this many stars and no further (repeats never stack past it)
+  setHeat(p, h, why, cap) {
+    if (cap != null) h = Math.min(h, Math.max(cap, p.heat));
     h = Math.max(0, Math.min(MAX_HEAT, h));
     if (h === 0) p.changed = false;
     if (h === p.heat) return;
@@ -960,6 +968,8 @@ export class Sim {
     this.out.all({ t: 'heat', id: p.id, h, why: why || '' });
     if (!up) { for (const g of this.gardai) if (g.tgt === p.id) this.release(g); return; }
     for (const g of this.gardai) if (g.tgt === p.id) { g.last = [p.pos[0], p.pos[1]]; g.look = 0; g.path = []; }
+    // the two Garda bosses talk on the radio: Fergie is the goofy one, Elaine is ruthless
+    if (why && h >= 1 && now_ok(p)) { const E = h >= 3, L = E ? GARDA_ELAINE : GARDA_FERGIE; this.out.send(p.id, { t: 'chat', id: 0, n: E ? '👮‍♀️ Garda Elaine' : '👮 Garda Fergie', m: L[Math.floor(Math.random() * L.length)] }); }
     // send what this level needs (gardai already chasing count towards it)
     const want = HEAT_SQUAD[h].slice();
     for (const g of this.gardai) if (g.tgt === p.id) { const i = want.indexOf(g.kind); if (i >= 0) want.splice(i, 1); }
@@ -1534,7 +1544,7 @@ export class Sim {
         if (Array.isArray(m.v)) p.v = [num(m.v[0], -40, 40), num(m.v[1], -40, 40)];
         p.yaw = num(m.y, -1e4, 1e4); p.an = Math.round(num(m.a, 0, 9));
         const veh = Math.round(num(m.veh, 0, VEH.length - 1));
-        p.veh = veh && ((p.own & VEH[veh].bit) || veh === p.hot) && now > p.stun ? veh : 0;
+        p.veh = veh && p.inn < 0 && ((p.own & VEH[veh].bit) || veh === p.hot) && now > p.stun ? veh : 0;
         return;
       }
       case 'gs': { // graft start
@@ -1556,9 +1566,9 @@ export class Sim {
         // was anyone watching?
         let seen = null;
         seen = this.seenBy(p);
-        if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda saw you!'); }
-        else if (Math.random() < K.risk) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), K.tip);
-        else if (p.heat) this.setHeat(p, p.heat + 1, 'Grafting while wanted!');
+        if (seen) { if (!seen.tgt) { seen.tgt = p.id; seen.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda saw you!', 1); }
+        else if (Math.random() < K.risk) this.setHeat(p, Math.max(1, p.heat), K.tip, 1);
+        else if (p.heat) this.setHeat(p, p.heat + 1, 'Grafting while wanted!', 1);
         this.me(p);
         return;
       }
@@ -1623,7 +1633,7 @@ export class Sim {
         if (g) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(2, p.heat), 'A Garda saw you snatch a phone!'); }
         else {
           let wit = 0; for (const o of this.peds) if (o !== d && Math.hypot(o.x - p.pos[0], o.z - p.pos[1]) < 14) wit++;
-          if (Math.random() < 0.1 + crowdAt(p.pos[0], p.pos[1]) * 0.35 + wit * 0.1) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'They rang the Gardaí on someone else\'s phone!');
+          if (Math.random() < 0.1 + crowdAt(p.pos[0], p.pos[1]) * 0.35 + wit * 0.1) this.setHeat(p, Math.max(1, p.heat), 'They rang the Gardaí on someone else\'s phone!', 1);
         }
         this.me(p);
         return;
@@ -1938,7 +1948,7 @@ export class Sim {
           if (this.armed(p)) got = Math.round(got * GLOCK_DEAL);
           got = Math.round(got * (1 + STYLE_DEAL * styleOf(p.fw)) * (1 + 0.06 * rankOf(p.rep)));
           p.cash += got; p.stats.deals++; this.addRep(p, P.rep, 'shifted ' + P.n.toLowerCase()); this.out.send(p.id, { t: 'dealt', got, tax, k: b.k });
-          if (b.i >= CORNERS.length && Math.random() < P.risk) this.setHeat(p, Math.max(P.heat, p.heat), 'Someone saw the handover on ' + DEAL_NAMES[b.i] + '!');
+          if (b.i >= CORNERS.length && Math.random() < P.risk) this.setHeat(p, Math.max(P.heat, p.heat), 'Someone saw the handover on ' + DEAL_NAMES[b.i] + '!', 1);
         }
         this.me(p);
         return;
@@ -2003,7 +2013,7 @@ export class Sim {
         const ci = i < CORNERS.length ? i : CORNERS.findIndex((c) => near(c, sp, TURF_R + 8));
         if (ci >= 0) { const T = this.turf[ci]; if (T.own !== p.gang && !this.friendly(T.own, p.gang) && ((T.atk || {})[p.gang] || 0) > now) { T.prog[p.gang] = (T.prog[p.gang] || 0) + TAG_PUSH; this.turfCheck(ci, now); } }
         if (old) { const oi = this.hqIdx(old); if (oi >= 0) for (const q of this.hqMembers(oi)) this.note(q, '🎨 [' + p.gang + '] sprayed over your tag at ' + sp[4], 1); }
-        if (Math.random() < 0.25 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat), 'Someone saw you spraying graffiti!');
+        if (Math.random() < 0.25 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat), 'Someone saw you spraying graffiti!', 1);
         this.out.send(p.id, { t: 'tagok', i, over: old ? 1 : 0 }); this.me(p); return;
       }
       case 'gdip': { // alliances, beefs, ranks (the boss only)
@@ -2089,8 +2099,8 @@ export class Sim {
         if (p.inn >= 0) p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
         else { // out in the open: the Gardaí do not love it
           const g = this.seenBy(p), crowd = crowdAt(p.pos[0], p.pos[1]), loud = S[2] === 0 ? 1 : S[2] === 2 ? 0.6 : 0.4;
-          if (g) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda smelled the ' + S[0].toLowerCase() + '!'); }
-          else if (Math.random() < (0.08 + crowd * 0.3) * loud) this.setHeat(p, Math.max(1, p.heat), 'Someone rang the Gardaí about the smell!');
+          if (g) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda smelled the ' + S[0].toLowerCase() + '!', 1); }
+          else if (Math.random() < (0.08 + crowd * 0.3) * loud) this.setHeat(p, Math.max(1, p.heat), 'Someone rang the Gardaí about the smell!', 1);
           else this.addSusp(p, Math.round(12 + 14 * loud), 'using in the open');
         }
         this.out.all({ t: 'use', id: p.id, k: 's' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'usedok', k: 's' + (m.k | 0) }); this.me(p); return;
@@ -2102,7 +2112,7 @@ export class Sim {
         p.cash -= cost; p.drunk = Math.min(DRUNK_MAX, p.drunk + D[3]); p.drunkT = now;
         if (p.inn < 0 && !pub) { // drinking in public: a fine waiting to happen
           const g = this.seenBy(p);
-          if (g && p.drunk >= 3) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda caught you drunk in public!'); }
+          if (g && p.drunk >= 3) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda caught you drunk in public!', 1); }
           else this.addSusp(p, 3 + Math.round(p.drunk), 'drinking in the street');
         }
         this.out.all({ t: 'use', id: p.id, k: 'd' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'drunk', v: r2(p.drunk), k: m.k | 0 }); this.me(p); return;
@@ -2175,7 +2185,7 @@ export class Sim {
         q.shootAt = { id: p.id, until: now + SHOOT_WINDOW, kind: 'back', amt: got };
         this.bang(p, 1); this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got, id: p.id, gun: 1, shoot: this.armed(q) ? 1 : 0, ms: SHOOT_WINDOW });
         this.out.send(p.id, { t: 'mugok', who: q.name, n: got, gun: 1 });
-        if (Math.random() < 0.7 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you wave a glock at ' + q.name + '!');
+        if (Math.random() < 0.7 || this.seenBy(p)) this.setHeat(p, Math.max(3, p.heat), 'Someone saw you wave a glock at ' + q.name + '!', 3);
         this.me(p); this.me(q);
         return;
       }
@@ -2199,7 +2209,7 @@ export class Sim {
           const f2 = { i: this.feedN++, n: '🎥 Footage', m: this.dn(p) + ' lost the knock then pulled a glock on ' + this.dn(q) + ' — it\'s all on camera', by: new Set(), at: now };
           this.feed.push(f2); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f2.i, f2.n, f2.m, 0, f2.at] });
         }
-        this.setHeat(p, Math.max(2, p.heat + 1), 'Shots fired!');
+        this.setHeat(p, Math.max(4, p.heat), 'Shots fired!');
         this.out.send(q.id, { t: 'shot', by: this.dn(p) });
         this.out.send(p.id, { t: 'shotok', kind: sa.kind, n, who: q.name });
         this.me(p); this.me(q);
@@ -2218,7 +2228,7 @@ export class Sim {
         this.addRep(p, 6, 'leaned on [' + H.own + ']');
         this.out.all({ t: 'chat', id: 0, n: '🔫', m: this.dn(p) + ' turned up at ' + D.n + ' and leaned on [' + H.own + '] — ' + '€' + take + ' from their stash' });
         for (const q of this.hqMembers(i)) this.note(q, '🔫 ' + this.dn(p) + ' is at the door with a glock — they took €' + take + ' from the stash', 1);
-        if (hard || Math.random() < 0.6 || this.seenBy(p)) this.setHeat(p, Math.max(hard ? 2 : 1, p.heat), 'Someone rang the Gards about a gunman at ' + D.n + '!');
+        if (hard || Math.random() < 0.6 || this.seenBy(p)) this.setHeat(p, Math.max(hard ? 4 : 3, p.heat), 'Someone rang the Gards about a gunman at ' + D.n + '!');
         this.out.send(p.id, { t: 'pressok', n: take, g: H.own });
         this.hqSync(i); this.me(p);
         return;
@@ -2239,7 +2249,7 @@ export class Sim {
         this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name); if (p.gang && q.gang) this.relAdd(q.gang, p.gang, -6);
         q.shootAt = { id: p.id, until: now + SHOOT_WINDOW, kind: 'back', amt: got };
         this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got, id: p.id, shoot: this.armed(q) ? 1 : 0, ms: SHOOT_WINDOW }); this.out.send(p.id, { t: 'mugok', who: q.name, n: got });
-        if (Math.random() < 0.5 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you mug ' + q.name + '!');
+        if (Math.random() < 0.5 || this.seenBy(p)) this.setHeat(p, Math.max(2, p.heat), 'Someone saw you mug ' + q.name + '!', 2);
         this.me(p); this.me(q);
         return;
       }
