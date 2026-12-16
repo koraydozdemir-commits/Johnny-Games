@@ -30,7 +30,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #clS.go{color:#7dff9a}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,#0000 55%,#0000004d 100%)}
 #fmap{display:none;position:fixed;inset:0;z-index:70;background:#0b0d10ee;align-items:center;justify-content:center;gap:12px;padding:10px;box-sizing:border-box;color:#fff;font-family:system-ui,Arial,sans-serif}#fmap.open{display:flex}
-#fmC{border-radius:12px;border:2px solid #ffffff40;touch-action:manipulation;max-width:62vw}#fmL{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 24px);overflow:auto;width:min(230px,34vw)}
+#fmC{border-radius:12px;border:2px solid #ffffff40;touch-action:none;max-width:100%;flex:none}#fmXX{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));width:46px;height:46px;border-radius:50%;border:2px solid #fff6;background:#000a;color:#fff;font:900 22px system-ui;z-index:2;padding:0;display:grid;place-items:center}#fmZ{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));left:10px;display:flex;gap:6px;z-index:2}#fmZ button{width:42px;height:42px;border-radius:12px;border:0;background:#000a;color:#fff;font:900 22px system-ui;padding:0}
+@media (max-aspect-ratio:1/1){#fmL{display:grid!important;grid-template-columns:1fr 1fr;align-content:start}#fmL button{padding:12px 10px}#fmap{flex-direction:column;justify-content:flex-start;padding-top:calc(62px + env(safe-area-inset-top,0px))}#fmL{width:100%;max-height:none;flex:1;min-height:0;-webkit-overflow-scrolling:touch;padding-bottom:20px}#fmL h2{display:none}}#fmL{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 24px);overflow:auto;width:min(230px,34vw)}
 #fmL button{border:0;border-radius:9px;background:#ffffff1c;color:#fff;font:700 14px system-ui;padding:9px 10px;text-align:left}#fmL button.on{background:#ffd23a;color:#222}#fmL h2{margin:0 0 2px;font-size:17px}
 #goalC{position:absolute;top:calc(62px + var(--st));left:50%;transform:translateX(-50%);max-width:52vw;padding:5px 12px;border:0;color:#fff;font:700 13px system-ui;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#goalC.rdy{background:#e8a317;color:#222}#heistB{position:absolute;top:calc(92px + var(--st));left:50%;transform:translateX(-50%);max-width:70vw;padding:5px 12px;border:0;color:#fff;font:800 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#7a1e1ecc;pointer-events:none}
 #diaryB{position:absolute;top:calc(60px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:21px;padding:0}#diaryN{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e8412f;font:900 12px/18px Arial;font-style:normal;text-align:center}
@@ -59,6 +60,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (max-width:600px),(max-height:450px){#money{padding:4px 7px}#money .r{font-size:12px;line-height:1.25}#hr{width:min(160px,42vw)}#hr #money{width:100%;box-sizing:border-box}#sus .l{font-size:9px}#stars{font-size:12px;margin-top:2px}}
 @media (max-width:600px) and (orientation:portrait){#clock{left:calc(8px + var(--sl));transform:none;min-width:0;max-width:calc(100vw - 190px)}#clT{font-size:14px}#clS{font-size:11px}#goalC{left:calc(8px + var(--sl));transform:none;top:calc(64px + var(--st));max-width:calc(100vw - 190px)}#heistB{left:calc(8px + var(--sl))!important;transform:none!important;top:calc(94px + var(--st))!important;max-width:calc(100vw - 190px)}#diaryB{top:calc(124px + var(--st))}#fxC{left:calc(8px + var(--sl))!important;transform:none!important;top:calc(172px + var(--st))!important}}
 @media (max-width:430px){#hud .jb-slots button,#hud #jbItems button{width:35px!important;height:35px!important;font-size:17px!important}#hud #jbItems button i{font-size:9px!important}}
+#jbTop #phoneB{position:relative!important;font-size:20px!important;line-height:1;color:#fff;display:flex!important;align-items:center;justify-content:center;background:transparent}#phoneB i{position:absolute;top:2px;right:4px;min-width:15px;height:15px;border-radius:8px;background:#e8412f;color:#fff;font:900 10px/15px Arial;font-style:normal;text-align:center;display:none}
+#bookC .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 12px}#bookC .apps button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;border:0;border-radius:16px;background:#ffffff18;color:#fff;font:700 13px system-ui;padding:8px 4px}#bookC .apps button span{font-size:30px;line-height:1}#bookC .apps button:active{background:#ffffff33}
 html,body{overscroll-behavior:none}.touch body,.touch #hud,.touch #tc{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.touch button{touch-action:manipulation}
 #fxC{position:absolute;left:50%;transform:translateX(-50%);top:calc(130px + var(--st));padding:3px 10px;font:800 12px system-ui;white-space:nowrap;display:none;pointer-events:none}
 #msg{position:absolute;top:30%;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(17px,3.8vw,30px);text-shadow:0 2px 0 #000,0 0 14px #000a;opacity:0;transition:opacity .35s;text-align:center;width:min(92vw,720px)}
@@ -79,7 +82,7 @@ html,body{overscroll-behavior:none}.touch body,.touch #hud,.touch #tc{-webkit-us
 #stam.on{opacity:1}#stam i{position:absolute;inset:0;background:#7fd3ff}
 #net{position:absolute;bottom:calc(8px + var(--sb));left:calc(8px + var(--sl));padding:4px 9px;font-size:11px;font-weight:800;opacity:.85}
 .touch #net{bottom:auto;top:calc(58px + var(--st))}
-@media (max-width:600px) and (orientation:portrait){.touch #net{top:auto;bottom:calc(282px + var(--sb));left:calc(8px + var(--sl))}}
+@media (max-width:600px) and (orientation:portrait){.touch #net{top:auto;bottom:calc(6px + var(--sb));left:50%;transform:translateX(-50%);font-size:10px;padding:2px 8px;white-space:nowrap}}
 #hurt{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#2d6bff 140%);opacity:0;transition:opacity .4s}
 #hurt.on{opacity:.75;animation:sir .6s steps(1) infinite}
 @keyframes sir{50%{background:radial-gradient(ellipse at center,transparent 45%,#ff2d2d 140%)}}
@@ -115,7 +118,9 @@ html,body{overscroll-behavior:none}.touch body,.touch #hud,.touch #tc{-webkit-us
 .mb:disabled{opacity:.45}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two .mb{margin-top:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-weight:800;font-size:14px}
-input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
+input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:34px;touch-action:pan-x;-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#ffffff40}input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#ffffff40}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:#3ad154;border:3px solid #fff;box-shadow:0 1px 4px #0008}input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#3ad154;border:3px solid #fff}
 .sw{width:52px;height:30px;border-radius:15px;border:0;background:#ffffff26;position:relative}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
 .sw.on{background:#3ad154}.sw.on::after{left:25px}
@@ -169,7 +174,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 .touch #tc #ride{bottom:calc(124px + var(--sb))}
 #tc #jump{width:80px;height:80px;right:calc(26px + var(--sr));bottom:calc(30px + var(--sb))}
 @media (max-height:420px){.touch #tc #ride{right:calc(98px + var(--sr));bottom:calc(92px + var(--sb))}#tc #jump{width:66px;height:66px;bottom:calc(16px + var(--sb))}#act{bottom:calc(64px + var(--sb))!important}#stam{bottom:calc(57px + var(--sb))!important}}
-@media (max-width:600px){.touch #hud #jbItems{bottom:calc(224px + var(--sb))}.touch #act{bottom:calc(276px + var(--sb))!important}}
+@media (max-width:600px){.touch #act{bottom:calc(236px + var(--sb))!important}}
 @media (max-height:420px){#hud #mini{width:72px;height:72px}}
 #emb .ecard{background:#1b1f23;border:1px solid #ffffff24;border-radius:14px;width:min(880px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;color:#fff;font-family:system-ui,Arial,sans-serif}
 .eh{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid #ffffff18}.eh b{font:900 17px system-ui;flex:1;white-space:nowrap}.eh b span{color:#ffcf3a}
@@ -264,7 +269,7 @@ body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,bo
   <div class="efoot"><button class="mb gold" id="eSave">Save emblem</button></div>
 </div></div>
 <div id="vig"></div>
-<div id="fmap"><canvas id="fmC"></canvas><div id="fmL"></div></div>
+<div id="fmap"><button id="fmXX" aria-label="Close map">✕</button><canvas id="fmC"></canvas><div id="fmZ"><button id="fmZi">＋</button><button id="fmZo">－</button></div><div id="fmL"></div></div>
 <div id="photoUI"><button id="phShot" aria-label="Take photo">📸</button><button id="phX" aria-label="Exit photo mode">✕</button></div>
 <div class="ov" id="title"><div class="card">
   <h1>DOLE <span>SIMULATOR</span></h1>
@@ -323,7 +328,7 @@ const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, 
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
-document.addEventListener('touchmove', (e) => { if (!e.target.closest('.card')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (!e.target.closest('.card,.ecard,#fmL,#bookC,#shopC,input[type=range],textarea,[data-scroll]')) e.preventDefault(); }, { passive: false });
 
 let THREE, AV, API = null, R;
 const S = 0.35; // avatar scale: avatar units -> metres
@@ -2481,7 +2486,7 @@ function syncProp() {
 }
 // ----- the phone -----
 function sms(from, ic, body) { G.sms.unshift({ from, ic, body, at: Date.now() }); if (G.sms.length > 40) G.sms.pop(); phoneBadge(); }
-function phoneBadge() { const b = $('mPhone'); if (b && !Book.phoneOpen) b.dataset.n = (+b.dataset.n || 0) + 1; if (b) b.textContent = '📱 Phone' + (+b.dataset.n ? ' (' + b.dataset.n + ')' : ''); }
+function phoneBadge() { const b = $('mPhone'); if (b && !Book.phoneOpen) b.dataset.n = (+b.dataset.n || 0) + 1; if (b) b.textContent = '📱 Phone' + (+b.dataset.n ? ' (' + b.dataset.n + ')' : ''); const pn = $('phoneN'); if (pn) { pn.textContent = b && +b.dataset.n ? b.dataset.n : ''; pn.style.display = pn.textContent ? '' : 'none'; } }
 // ----- music videos -----
 const Vid = {
   on: false, t: 0, ms: 20000, at: null, el: null,
@@ -2996,13 +3001,19 @@ const Book = {
   },
   phoneOpen: false, phoneTab: 'msg',
   phone(tab) {
-    this.isOpen = true; this.racing = true; this.phoneOpen = true; this.phoneTab = tab || 'msg'; $('book').classList.add('open'); const b = $('mPhone'); if (b) { b.dataset.n = 0; b.textContent = '📱 Phone'; }
-    const tabs = [['msg', '💬'], ['jobs', '💼 Jobs'], ['gps', '📍 GPS'], ['people', '👤']];
-    let h = '<div style="display:flex;gap:6px;margin-bottom:10px">' + tabs.map(([k, l]) => '<button class="mb' + (k === this.phoneTab ? ' gold' : '') + '" data-tab="' + k + '" style="flex:1;padding:8px 4px">' + l + '</button>').join('') + '</div>';
+    this.isOpen = true; this.racing = true; this.phoneOpen = true; this.phoneTab = tab || 'home'; $('book').classList.add('open'); const b = $('mPhone'); if (b) { b.dataset.n = 0; b.textContent = '📱 Phone'; } { const pn = $('phoneN'); if (pn) { pn.textContent = ''; pn.style.display = 'none'; } }
+    const tabs = [['home', '🏠'], ['msg', '💬'], ['jobs', '💼 Jobs'], ['gps', '📍 GPS'], ['people', '👤']];
+    let h = this.phoneTab === 'home' ? '<h1 style="margin:0 0 10px">📱 PHONE</h1>' : '<div style="display:flex;gap:6px;margin-bottom:10px">' + tabs.map(([k, l]) => '<button class="mb' + (k === this.phoneTab ? ' gold' : '') + '" data-tab="' + k + '" style="flex:1;padding:8px 4px">' + l + '</button>').join('') + '</div>';
     const ago = (t) => { const s2 = Math.round((Date.now() - t) / 1000); return s2 < 60 ? 'now' : s2 < 3600 ? Math.round(s2 / 60) + 'm' : Math.round(s2 / 3600) + 'h'; };
     const gpsB = (d) => '<button class="mb" style="width:auto;padding:6px 10px" data-g="' + encodeURIComponent(JSON.stringify(d)) + '">📍 GPS</button>';
     const row = (a, bb) => '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><span style="flex:1;min-width:0">' + a + '</span>' + (bb || '') + '</div>';
-    if (this.phoneTab === 'msg') h += G.sms.length ? G.sms.map((m) => row('<b>' + m.ic + ' ' + esc(m.from) + '</b> <span style="color:#9fb0c0;font-size:12px">' + ago(m.at) + '</span><br><span>' + esc(m.body) + '</span>')).join('') : '<p style="color:#9fb0c0">No messages yet. People text you when there\'s work about.</p>';
+    const leave = (fn) => { this.phoneOpen = false; this.racing = false; this.close(); setTimeout(fn, 140); };
+    this._leave = leave;
+    if (this.phoneTab === 'home') {
+      const apps = [['💬', 'Messages', () => this.phone('msg'), G.sms.length], ['💼', 'Jobs', () => this.phone('jobs')], ['📍', 'GPS', () => this.phone('gps')], ['🗺️', 'Map', () => leave(() => FMap.open())], ['📓', 'Diary', () => leave(() => $('mDiary').click())], ['📰', 'Grapevine', () => leave(() => $('mFeed').click())], ['📸', 'Snap', () => leave(() => $('mSnap').click())], ['📷', 'Photo mode', () => leave(() => $('mPhoto').click())], ['💨', 'Use', () => leave(() => Book.chill('smoke'))], ['🛡️', 'Emblem', () => leave(() => $('mEmb').click())], ['👁️', 'View', () => leave(() => $('mFp').click())], ['👤', 'People', () => this.phone('people')]];
+      this._apps = apps;
+      h += '<div class="apps">' + apps.map((a, i) => '<button data-app="' + i + '"><span>' + a[0] + '</span><small>' + a[1] + '</small></button>').join('') + '</div>';
+    } else if (this.phoneTab === 'msg') h += G.sms.length ? G.sms.map((m) => row('<b>' + m.ic + ' ' + esc(m.from) + '</b> <span style="color:#9fb0c0;font-size:12px">' + ago(m.at) + '</span><br><span>' + esc(m.body) + '</span>')).join('') : '<p style="color:#9fb0c0">No messages yet. People text you when there\'s work about.</p>';
     else if (this.phoneTab === 'jobs') {
       const fx = [...R.CAR_FIXER]; h += '<p style="margin:2px 0"><b>Wanted</b> <span style="color:#9fb0c0">— bring it to Dazzer\'s fixer for a bonus</span></p>';
       h += (G.orders || []).length ? G.orders.map((o) => row('🔧 <b>' + R.VEH[o[1]].name + '</b> <span style="color:#7dff9a">+' + eur(o[2]) + '</span> <span style="color:#9fb0c0;font-size:12px">' + Math.max(1, Math.round(o[3] / 60)) + 'm left</span>', gpsB(['🔧', 'Dazzer\'s fixer', fx[0], fx[1]]))).join('') : '<p style="color:#9fb0c0;margin:2px 0">Nothing wanted right now.</p>';
@@ -3016,6 +3027,7 @@ const Book = {
     }
     h += '<button class="mb" id="bX">Close</button>'; $('bookC').innerHTML = h;
     $('bookC').querySelectorAll('[data-tab]').forEach((b2) => b2.addEventListener('click', () => this.phone(b2.dataset.tab)));
+    $('bookC').querySelectorAll('[data-app]').forEach((b2) => b2.addEventListener('click', () => { SFX.pop(); this._apps[+b2.dataset.app][2](); }));
     $('bookC').querySelectorAll('[data-g]').forEach((b2) => b2.addEventListener('click', () => { setGps(JSON.parse(decodeURIComponent(b2.dataset.g))); SFX.ok(); this.phoneOpen = false; this.racing = false; this.close(); }));
     $('bookC').querySelectorAll('[data-pf]').forEach((b2) => b2.addEventListener('click', () => Net.send({ t: 'prof', id: +b2.dataset.pf })));
     if ($('myProf')) $('myProf').addEventListener('click', () => Net.send({ t: 'prof', id: G.me.id }));
@@ -3359,19 +3371,26 @@ function gpsFrame() {
 const FMap = {
   isOpen: false,
   open() {
-    if (!miniStatic) return; this.isOpen = true; $('fmap').classList.add('open'); G.fmapOpen = true; this.render();
+    if (!miniStatic) return; this.isOpen = true; this.z = 1; this.tx = this.ty = 0; $('fmap').classList.add('open'); G.fmapOpen = true; this.render();
   },
   close() { this.isOpen = false; G.fmapOpen = false; $('fmap').classList.remove('open'); },
   render() {
-    const cv = $('fmC'), N = Math.floor(Math.min(innerHeight - 24, innerWidth * 0.6, 520)), dpr = Math.min(2, devicePixelRatio || 1);
-    cv.style.width = cv.style.height = N + 'px'; cv.width = cv.height = N * dpr; const x = cv.getContext('2d'), k = N * dpr / MINI.N;
-    x.imageSmoothingEnabled = true; x.drawImage(miniStatic, 0, 0, N * dpr, N * dpr);
-    const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + MINI.N / 2) * k, ((wz - MINI.cz) * MINI.s + MINI.N / 2) * k], D = destinations(); this.D = D; this.P = P; this.dpr = dpr;
+    const port = innerWidth <= innerHeight, cv = $('fmC'), N = Math.floor(port ? Math.min(innerWidth - 20, innerHeight * 0.5, 560) : Math.min(innerHeight - 24, innerWidth * 0.6, 520)), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.style.width = cv.style.height = N + 'px'; cv.width = cv.height = N * dpr; this.N = N; this.D = destinations(); this.listUi(); this.draw();
+  },
+  clamp() { const W = this.N * this.dpr, z = this.z || 1; this.z = clamp(z, 1, 5); this.tx = clamp(this.tx || 0, W * (1 - this.z), 0); this.ty = clamp(this.ty || 0, W * (1 - this.z), 0); },
+  zoomAt(f, px, py) { const z0 = this.z || 1, z1 = clamp(z0 * f, 1, 5), r = z1 / z0; this.tx = px - (px - this.tx) * r; this.ty = py - (py - this.ty) * r; this.z = z1; this.draw(); },
+  draw() {
+    this.clamp(); const cv = $('fmC'), N = this.N, dpr = this.dpr = Math.min(2, devicePixelRatio || 1), z = this.z, x = cv.getContext('2d'), k = N * dpr / MINI.N * z, D = this.D;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.imageSmoothingEnabled = true; x.drawImage(miniStatic, this.tx, this.ty, N * dpr * z, N * dpr * z);
+    const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + MINI.N / 2) * k + this.tx, ((wz - MINI.cz) * MINI.s + MINI.N / 2) * k + this.ty]; this.P = P;
     x.textAlign = 'center'; x.textBaseline = 'middle';
     D.forEach((d) => { const p = P(d[2], d[3]); x.font = (18 * dpr) + 'px sans-serif'; x.fillText(d[0], p[0], p[1]); });
     if (G.gps) { const p = P(G.gps.x, G.gps.z); x.strokeStyle = '#ffd23a'; x.lineWidth = 3 * dpr; x.beginPath(); x.arc(p[0], p[1], 14 * dpr, 0, 7); x.stroke(); }
     const me = G.me; if (me) { const p = P(me.pos.x, me.pos.z); x.save(); x.translate(p[0], p[1]); x.rotate(-me.face + Math.PI); x.fillStyle = '#3ad154'; x.strokeStyle = '#000'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.moveTo(0, -8 * dpr); x.lineTo(6 * dpr, 7 * dpr); x.lineTo(-6 * dpr, 7 * dpr); x.closePath(); x.fill(); x.stroke(); x.restore(); }
-    $('fmL').innerHTML = '<h2>🗺️ Map</h2>' + D.map((d, i) => '<button data-d="' + i + '" class="' + (G.gps && G.gps.name === d[1] ? 'on' : '') + '">' + d[0] + ' ' + esc(d[1]) + '</button>').join('') + '<button id="fmClr">✖ Clear GPS</button><button id="fmX">Close</button>';
+  },
+  listUi() {
+    const D = this.D; $('fmL').innerHTML = '<h2>🗺️ Map</h2>' + D.map((d, i) => '<button data-d="' + i + '" class="' + (G.gps && G.gps.name === d[1] ? 'on' : '') + '">' + d[0] + ' ' + esc(d[1]) + '</button>').join('') + '<button id="fmClr">✖ Clear GPS</button><button id="fmX">Close</button>';
     $('fmL').querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => { setGps(this.D[+b.dataset.d]); this.close(); }));
     $('fmClr').addEventListener('click', () => { setGps(null); this.close(); }); $('fmX').addEventListener('click', () => this.close());
   }
@@ -3589,13 +3608,30 @@ function bindInput() {
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
   $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
   $('mini').addEventListener('click', () => { if (G.state === 'play' && !anyMenu()) FMap.open(); });
-  $('fmC').addEventListener('click', (e) => { const cv = $('fmC'), r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height; let best = null, bd = 30 * FMap.dpr; FMap.D.forEach((d) => { const p = FMap.P(d[2], d[3]), dd = Math.hypot(p[0] - px, p[1] - py); if (dd < bd) { bd = dd; best = d; } }); if (best) { setGps(best); FMap.close(); } });
+  { // map: drag to pan, pinch / wheel / +- to zoom, tap a place to set GPS, X to close
+    const cv = $('fmC'), ptr = new Map(); let moved = 0, pinch = 0;
+    const loc = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, loc(e)); moved = 0; pinch = 0; });
+    cv.addEventListener('pointermove', (e) => {
+      if (!ptr.has(e.pointerId)) return; const o = ptr.get(e.pointerId), n = loc(e); ptr.set(e.pointerId, n);
+      if (ptr.size === 1) { FMap.tx += n[0] - o[0]; FMap.ty += n[1] - o[1]; moved += Math.abs(n[0] - o[0]) + Math.abs(n[1] - o[1]); FMap.draw(); }
+      else if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) FMap.zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; moved += 99; }
+    });
+    const up = (e) => { ptr.delete(e.pointerId); pinch = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = loc(e); FMap.zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); }, { passive: false });
+    $('fmZi').addEventListener('click', () => { const w = cv.width / 2; FMap.zoomAt(1.4, w, w); }); $('fmZo').addEventListener('click', () => { const w = cv.width / 2; FMap.zoomAt(1 / 1.4, w, w); });
+    $('fmXX').addEventListener('click', () => FMap.close());
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && FMap.isOpen) FMap.close(); });
+    addEventListener('resize', () => { if (FMap.isOpen) FMap.render(); });
+    cv._moved = () => moved;
+  }
+  $('fmC').addEventListener('click', (e) => { if ($('fmC')._moved() > 8) return; const cv = $('fmC'), r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height; let best = null, bd = 26 * FMap.dpr; FMap.D.forEach((d) => { const p = FMap.P(d[2], d[3]), dd = Math.hypot(p[0] - px, p[1] - py); if (dd < bd) { bd = dd; best = d; } }); if (best) { setGps(best); FMap.close(); } });
   addEventListener('keydown', (e) => { if ((e.key === 'm' || e.key === 'M') && G.state === 'play' && !e.repeat && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) { if (FMap.isOpen) FMap.close(); else if (!anyMenu()) FMap.open(); } });
   $('goalC').addEventListener('click', () => { if (G.goalReady) { Net.send({ t: 'goal', i: G.goalI }); return; } const d = goalDest(G.goalI); if (d) { setGps(d); flashMsg('📍 ' + d[1], 'Follow the arrow', 2.5); } else Book.diary(); });
   $('mDiary').addEventListener('click', () => { toggleMenu(false); Book.diary(); });
   $('diaryB').addEventListener('click', () => Book.diary());
   $('mFeed').addEventListener('click', () => { toggleMenu(false); Book.feed(); });
-  $('mPhone').addEventListener('click', () => { toggleMenu(false); Book.phone('msg'); });
+  $('mPhone').addEventListener('click', () => { toggleMenu(false); Book.phone('home'); });
   $('phX').addEventListener('click', () => document.body.classList.remove('photo'));
   $('phShot').addEventListener('click', () => { renderer.render(scene, cam); const a = document.createElement('a'); a.download = 'dole-simulator.png'; a.href = $('c').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
   $('mHome').addEventListener('click', () => { toggleMenu(false); const h = R.HOUSES[G.house]; if (h && !G.money.heat) { G.me.pos.set(h.door[0], 0, h.door[1]); G.me.veh = 0; rideLabel(); } else flashMsg('Not while the Gardaí are after you!', '', 2); });
@@ -3619,21 +3655,18 @@ function hopFrame(dt) {
 let hrKey = '';
 function setupBase() {
   { const hr = document.createElement('div'); hr.id = 'hr'; $('hud').insertBefore(hr, $('money')); hr.appendChild($('money')); hr.appendChild($('mini')); }
-  const items = document.createElement('div'); items.id = 'jbItems'; $('hud').appendChild(items);
   const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
-  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📸', 'Snap', () => $('mSnap').click()], ['💨', 'Use', () => Book.chill('smoke')], ['👁️', 'View', () => $('mFp').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
-  const use = (i) => { if (G.state === 'play' && !anyMenu() && LIST[i]) LIST[i][2](); };
-  items.innerHTML = LIST.map((it, i) => '<button data-i="' + i + '" aria-label="' + it[1] + '"><i>' + (i + 1) + '</i>' + it[0] + '<small>' + it[1] + '</small></button>').join('');
-  items.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); b.blur(); use(+b.dataset.i); } });
   addEventListener('keydown', (e) => {
-    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
-    if (e.key === ' ') hop(); else if (e.key >= '1' && e.key <= '9' && !e.repeat) use(+e.key - 1); else if ((e.key === 'u' || e.key === 'U') && !e.repeat) { if (Book.chillOpen) Book.close(); else use(4); }
+    if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (e.key === ' ') hop();
+    else if ((e.key === 'u' || e.key === 'U') && !e.repeat && G.state === 'play') { if (Book.chillOpen) Book.close(); else if (!anyMenu()) Book.chill('smoke'); }
+    else if ((e.key === 'p' || e.key === 'P') && !e.repeat && G.state === 'play') { if (Book.phoneOpen) { Book.phoneOpen = false; Book.racing = false; Book.close(); } else if (!anyMenu()) Book.phone('home'); }
   });
   $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SFX.init(); hop(); });
   const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let lsig = '';
   window.JBase({
-    name: () => G.me && G.me.name, hp: () => 100, bag: 'jbItems',
+    name: () => G.me && G.me.name, hp: () => 100,
     tick: () => {
       const all = [...G.players.values()];
       const h = '<div class="hd"><span>Players (' + all.length + ')</span></div>' + all.slice(0, 8).map((p) => '<div class="r' + (p.isMe ? ' me' : '') + '"><span>' + esc2(p.name) + '</span></div>').join('');
@@ -4171,6 +4204,7 @@ async function init() {
   // the title camera looks over the green until you hit Play
   me.pos.set(-40, 0, -30); G.camT = me.pos.clone(); G.cam.dist = 38;
   bindInput(); setupChat(); setupBase(); rideLabel(); Emb.init(); Knock.init();
+  { const pb = document.createElement('button'); pb.id = 'phoneB'; pb.setAttribute('aria-label', 'Phone'); pb.innerHTML = '📱<i id="phoneN"></i>'; const top = $('jbTop'); top.insertBefore(pb, $('jbMe')); pb.addEventListener('click', (e) => { e.stopPropagation(); SFX.init(); if (G.state !== 'play') return; if (Book.phoneOpen) { Book.phoneOpen = false; Book.racing = false; Book.close(); } else if (!anyMenu()) Book.phone('home'); }); }
   $('load').style.display = 'none';
   G.state = 'title';
   requestAnimationFrame(frame);
