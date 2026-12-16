@@ -623,6 +623,14 @@ export function cleanTag(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-
 export const BONFIRE = [-40, -34], BONFIRE_GOAL = 30, BONFIRE_LIT_MS = 45000;
 export const PALLETS = [[-118, -80], [-100, -96], [30, -92], [60, -80], [-60, -100], [-10, -90], [80, 56], [-120, 30], [124, -40], [0, 66]];
 export const PALLET_BACK = [60000, 110000];
+// ----- Bonfire Night: a big event every so often. Pallets turn up three times as fast, it only takes 20 to light the green,
+// the fire burns for three minutes, the beach fires on the seafront light up with it, and the rep for being there doubles -----
+export const BN_EVERY = 1500000, BN_FIRST = 240000, BN_MS = 300000, BN_GOAL = 20, BN_LIT_MS = 180000, BN_RADIUS = 45;
+// ----- Drill Studio: record a track, climb the chart, film a video -----
+export const STUDIO_FEE = 150, STUDIO_COOL = 90000, TRACK_MAX = 3, TRACK_ALL = 40, VIDEO_MS = 20000, VIDEO_COOL = 300000, VIDEO_REACH = 12, VOTE_ROYALTY = 8;
+export const BEATS = [['Cold Winter', 140, '#6aa6ff'], ['Pressure', 142, '#ff5a5a'], ['Slide Season', 144, '#b46bff']];
+export const CHART_PAY = [500, 300, 150];
+export const SNAP_MAX = 6, SNAP_LEN = 14000;
 export const LENDER_HOUSE = 5, LENDER = [-39, 8]; // Mags's gaff in Darndeel — nobody else gets it
 export const LOANS = [500, 1000, 2000], LOAN_RATE = 1.5, LOAN_DAYS = 2;
 export const LOOKOUT = [-56, -30], LOOKOUT_COST = 50; // the young lads on the wall by the green
@@ -780,7 +788,7 @@ export class Sim {
     this.fights = new Map(); this.fightN = 1; this.kreq = new Map(); this.gemb = {}; this.hq = HQS.map(() => this.hqBlank());
     this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
     this.turf = CORNERS.map(() => ({ own: '', prog: {}, lvl: 0, warT: 0 })); this.turfT = 0;
-    this.tags = TAG_SPOTS.map(() => ''); this.allies = {}; this.wins = {}; this.orders = []; this.orderT = Date.now() + 60000; this.orderN = 1;
+    this.tags = TAG_SPOTS.map(() => ''); this.allies = {}; this.wins = {}; this.orders = []; this.orderT = Date.now() + 60000; this.orderN = 1; this.bn = 0; this.bnT = Date.now() + BN_FIRST; this.tracks = []; this.trackN = 1; this.chartDay = -1;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
     this.train = { at: Date.now() + 20000, dir: 1 };
     this.lastTick = Date.now(); this.dayT = 0;
@@ -872,7 +880,7 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, pd: [0, 0, 0], fo: 0, fw: [-1, -1, -1], prop: 0, pup: 0, vault: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, emb: null, hq: -1, mma: 0, fight: 0, knT: 0, clsT: 0, rec: false, embT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0, kw: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, snaps: [], recT: 0, vid: null, pd: [0, 0, 0], fo: 0, fw: [-1, -1, -1], prop: 0, pup: 0, vault: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, emb: null, hq: -1, mma: 0, fight: 0, knT: 0, clsT: 0, rec: false, embT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0, kw: 0 } };
     this.players.set(p.id, p);
     return p;
   }
@@ -1054,6 +1062,22 @@ export class Sim {
   grank(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; if (i < 0) return -1; const h = this.hq[i]; return h.lead === p.id ? 2 : (h.rk[(p.name || '').toLowerCase()] ? 1 : 0); }
   tagList() { return this.tags.join(','); }
   bang(p, hit) { this.out.all({ t: 'bang', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]), hit: hit ? 1 : 0 }); }
+  trackList(p) { const sc = (t) => t.q / 10 + t.votes.size * 3 + t.vb; return this.tracks.slice().sort((a, b) => sc(b) - sc(a)).slice(0, 10).map((t) => [t.id, t.title, t.by, t.beat, Math.round(sc(t)), p && t.votes.has(p.name.toLowerCase()) ? 1 : 0, t.q, t.vid ? 1 : 0]); }
+  bnTick(now) {
+    if (this.bn && now > this.bn && this.bn !== -1) { this.bn = -1; this.out.all({ t: 'bn', ms: 0 }); this.out.all({ t: 'chat', id: 0, n: '🔥', m: 'Bonfire night is over. See you next time.' }); }
+    if (now < this.bnT || ![...this.players.values()].some((q) => q.ready)) return;
+    this.bnT = now + BN_EVERY; this.bn = now + BN_MS; this.fire = 0; this.litT = 0; this.pallets = PALLETS.map(() => 0);
+    this.out.all({ t: 'bn', ms: BN_MS, goal: BN_GOAL }); this.out.all({ t: 'pallets', s: this.palletList() }); this.out.all({ t: 'fire', n: 0, lit: 0, goal: BN_GOAL, bn: BN_MS });
+    this.out.all({ t: 'chat', id: 0, n: '🔥', m: 'BONFIRE NIGHT! Pallets everywhere — only ' + BN_GOAL + ' to light the green. Five minutes. Bring the lot.' });
+    this.out.all({ t: 'sms', from: 'The Lads', ic: '🔥', body: 'Bonfire night is on! Grab pallets and get them to the green — the fire burns for 3 minutes and everyone there gets double rep.' });
+  }
+  chartTick(now) {
+    const d = this.day(now); if (this.chartDay === d) return; const first = this.chartDay === -1; this.chartDay = d; if (first || !this.tracks.length) return;
+    const top = this.trackList(null).slice(0, 3);
+    top.forEach((r, n) => { const o = [...this.players.values()].find((q) => q.ready && q.name === r[2]); if (o) { o.cash += CHART_PAY[n]; this.addRep(o, 6 - n * 2, 'on the drill chart'); this.out.send(o.id, { t: 'sms', from: 'Drill Chart', ic: '🎤', body: '"' + r[1] + '" finished #' + (n + 1) + ' on the chart — €' + CHART_PAY[n] + ' in your pocket.' }); this.me(o); } });
+    this.out.all({ t: 'chat', id: 0, n: '🎤', m: 'Drill chart: #1 is "' + top[0][1] + '" by ' + top[0][2] });
+    this.tracks.forEach((t) => { t.vb = Math.max(0, t.vb - 2); }); this.tracks = this.tracks.filter((t) => t.votes.size || t.q > 30 || this.tracks.length < 12).slice(-TRACK_ALL);
+  }
   orderList() { const n = Date.now(); return this.orders.filter((o) => o.exp > n).map((o) => [o.id, o.k, o.bonus, Math.round((o.exp - n) / 1000)]); }
   orderTick(now) {
     if (now < this.orderT) return; this.orderT = now + ORDER_GAP; this.orders = this.orders.filter((o) => o.exp > now);
@@ -1414,7 +1438,7 @@ export class Sim {
       const h = HOUSES[p.house]; p.pos = [h.door[0], h.door[1]];
       p.ready = true;
       this.out.send(p.id, { t: 'welcome', id: p.id, name: p.name, house: p.house, clk: this.clock(now), players: [...this.players.values()].filter((o) => o.ready).map((o) => this.pub(o)),
-        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), cars: this.carList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), tags: this.tagList(), orders: this.orderList(), hq: this.hqList(), turfs: this.turfList(), tlv: this.turfLvls(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), train: { in: this.train.at - now, dir: this.train.dir } });
+        copper: this.copper.map((c) => (c.on ? 1 : 0)).join(''), bikes: this.bikeList(), tills: this.tillList(), cars: this.carList(), sk: this.skInfo(), feed: this.feedList(), gemb: this.gembList(), tags: this.tagList(), orders: this.orderList(), hq: this.hqList(), turfs: this.turfList(), tlv: this.turfLvls(), pallets: this.palletList(), fire: this.fire, lit: Math.max(0, this.litT - now), bn: Math.max(0, this.bn - now), tracks: this.trackList(null), train: { in: this.train.at - now, dir: this.train.dir } });
       this.me(p);
       this.out.all({ t: 'join', p: this.pub(p) }, p.id);
       if (p.gang && this.gemb[p.gang]) this.out.all({ t: 'gemb', g: p.gang, e: this.gemb[p.gang].e }, p.id);
@@ -1949,6 +1973,54 @@ export class Sim {
         else { const x = Math.min(n, Math.floor(p.vault)); if (x < 1) return; p.vault -= x; p.cash += x; }
         this.me(p); return;
       }
+      case 'drec': { // record a track
+        const sh = shopById('booth'); if (busy || !near(p.pos, sh.at, 5)) return;
+        const title = String(m.title || '').replace(/[^\p{L}\p{N} '!?.\-&]/gu, '').trim().slice(0, 22), bt = BEATS[m.beat | 0];
+        if (!title || !bt) return this.note(p, 'Give the track a name', 1);
+        if (now < p.recT) return this.note(p, 'The booth\'s booked — give it a minute', 1);
+        if (this.tracks.filter((t) => t.by === p.name).length >= TRACK_MAX) return this.note(p, 'Three tracks is plenty — bin one first', 1);
+        const fee = Math.round(STUDIO_FEE * (p.pup & 4 ? 0.7 : 1)); if (p.cash < fee) return this.note(p, 'The booth costs €' + fee, 1);
+        const cap = 55 + 8 * rankOf(p.rep) + 2 * styleOf(p.fw) + (p.pup & 4 ? 6 : 0), q = Math.max(5, Math.min(cap, Math.min(100, Math.round(Number(m.q) || 0))));
+        p.cash -= fee; p.recT = now + STUDIO_COOL; const t = { id: this.trackN++, title, by: p.name, beat: m.beat | 0, q, votes: new Set(), vb: 0, vid: 0, vidT: 0 };
+        this.tracks.push(t); this.addRep(p, 2 + Math.floor(q / 25), 'dropped a track');
+        this.out.send(p.id, { t: 'drecok', id: t.id, q, title }); this.out.all({ t: 'chart', l: this.trackList(null) });
+        const f = { i: this.feedN++, n: '🎤 ' + this.dn(p), m: 'dropped "' + title + '" — ' + bt[0] + ' beat', by: new Set(), at: now }; this.feed.push(f); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f.i, f.n, f.m, 0, f.at] });
+        this.me(p); return;
+      }
+      case 'dvote': {
+        const t = this.tracks.find((x) => x.id === (m.id | 0)); if (!t) return; const k = p.name.toLowerCase();
+        if (t.by === p.name) return this.note(p, 'You can\'t vote for your own track', 1); if (t.votes.has(k)) return this.note(p, 'You\'ve voted for that already', 1);
+        t.votes.add(k); const o = [...this.players.values()].find((q) => q.ready && q.name === t.by); if (o) { o.cash += VOTE_ROYALTY; this.addRep(o, 1, 'got a vote'); this.me(o); }
+        this.addRep(p, 0.5); this.out.all({ t: 'chart', l: this.trackList(null) }); this.out.send(p.id, { t: 'chart', l: this.trackList(p) }); return;
+      }
+      case 'dchart': this.out.send(p.id, { t: 'chart', l: this.trackList(p) }); return;
+      case 'dbin': { const i = this.tracks.findIndex((x) => x.id === (m.id | 0) && x.by === p.name); if (i < 0) return; this.tracks.splice(i, 1); this.out.all({ t: 'chart', l: this.trackList(null) }); this.out.send(p.id, { t: 'chart', l: this.trackList(p) }); return; }
+      case 'vs': { // start filming a video
+        const t = this.tracks.find((x) => x.id === (m.id | 0) && x.by === p.name); if (!t || busy || p.veh || p.heat) return this.note(p, p.heat ? 'Not with the Gards on you' : 'You need one of your own tracks', 1);
+        if (now < t.vidT) return this.note(p, 'You only just filmed that one', 1);
+        p.vid = { id: t.id, at: [p.pos[0], p.pos[1]], t: now }; this.out.send(p.id, { t: 'vsok', ms: VIDEO_MS }); return;
+      }
+      case 'vx': p.vid = null; return;
+      case 'video': {
+        const V = p.vid; p.vid = null; if (!V || busy || p.heat) return; const t = this.tracks.find((x) => x.id === V.id); if (!t) return;
+        if (now - V.t < VIDEO_MS - 500 || !near(p.pos, V.at, VIDEO_REACH)) return this.note(p, 'You wandered off — the shot\'s ruined', 1);
+        const crew = [...this.players.values()].filter((q) => q !== p && q.ready && !q.home && q.gang && q.gang === p.gang && near(q.pos, V.at, VIDEO_REACH)).length;
+        const far = Math.hypot(V.at[0] - shopById('booth').at[0], V.at[1] - shopById('booth').at[1]) > 60 ? 2 : 0, bonus = 4 + crew * 3 + far + styleOf(p.fw) / 2;
+        t.vb += bonus; t.vidT = now + VIDEO_COOL; t.vid = 1; this.addRep(p, 3 + crew, 'filmed a music video');
+        const place = DEAL_NAMES.map((n, i) => [n, DEAL_SPOTS[i]]).concat(TOWN_POI.map((x) => [x[1], [x[2], x[3]]])).sort((a, b) => Math.hypot(a[1][0] - V.at[0], a[1][1] - V.at[1]) - Math.hypot(b[1][0] - V.at[0], b[1][1] - V.at[1]))[0][0];
+        this.out.send(p.id, { t: 'videook', crew, bonus: Math.round(bonus), title: t.title, place }); this.out.all({ t: 'chart', l: this.trackList(null) });
+        const f = { i: this.feedN++, n: '🎬 ' + this.dn(p), m: 'dropped the video for "' + t.title + '" shot at ' + place + (crew ? ' with ' + crew + ' of the gang' : ''), by: new Set(), at: now }; this.feed.push(f); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f.i, f.n, f.m, 0, f.at] });
+        this.me(p); return;
+      }
+      case 'snapfx': { if (now - (p.snapT || 0) < 3000) return; p.snapT = now; this.out.all({ t: 'snapfx', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]) }); return; }
+      case 'snaps': {
+        const l = Array.isArray(m.l) ? m.l.slice(-SNAP_MAX) : []; p.snaps = l.filter((x) => x && typeof x.img === 'string' && x.img.length < SNAP_LEN && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img)).map((x) => ({ img: x.img, cap: String(x.cap || '').slice(0, 60), w: String(x.w || '').slice(0, 20), at: Number(x.at) || now })); return;
+      }
+      case 'prof': {
+        const q = this.players.get(m.id | 0); if (!q || !q.ready) return;
+        this.out.send(p.id, { t: 'prof', id: q.id, name: this.dn(q), rank: rankOf(q.rep), rep: Math.floor(q.rep), gang: q.gang, style: styleOf(q.fw), prop: q.prop, fw: q.fw, tracks: this.tracks.filter((x) => x.by === q.name).map((x) => [x.id, x.title, x.beat, x.q, x.votes.size, x.vid]), snaps: q.snaps });
+        return;
+      }
       case 'glb': this.out.send(p.id, { t: 'glb', l: this.gangBoard() }); return;
       case 'gang': { if (!m.tag && p.gang) this.hqOut(p, 'You left your gang'); else if (m.tag) this.note(p, 'Claim a hideout to start a gang', 1); return; }
       case 'hq': { if (!busy) this.hqMsg(p, m, now); return; }
@@ -2106,19 +2178,19 @@ export class Sim {
         const i = m.i | 0, P = PALLETS[i];
         if (!P || busy || p.pallet || p.veh || now < this.pallets[i] || !near(p.pos, P, 3.5)) return;
         if (now < this.litT) return this.note(p, 'The bonfire\'s already going — enjoy it');
-        p.pallet = 1; this.pallets[i] = now + rnd(PALLET_BACK[0], PALLET_BACK[1]);
+        p.pallet = 1; this.pallets[i] = now + rnd(PALLET_BACK[0], PALLET_BACK[1]) / (now < this.bn ? 3 : 1);
         this.out.all({ t: 'pallets', s: this.palletList() }); this.me(p);
         return;
       }
       case 'drop': {
         if (!p.pallet || busy || !near(p.pos, BONFIRE, 5.5)) return;
-        p.pallet = 0; this.fire++; this.addRep(p, 3, 'added to the bonfire');
-        if (this.fire >= BONFIRE_GOAL) {
-          this.fire = 0; this.litT = now + BONFIRE_LIT_MS;
-          for (const q of this.players.values()) if (q.ready && !q.home && near(q.pos, BONFIRE, 40)) this.addRep(q, 20, 'bonfire night');
+        const ev = now < this.bn; p.pallet = 0; this.fire++; this.addRep(p, ev ? 6 : 3, 'added to the bonfire');
+        if (this.fire >= (ev ? BN_GOAL : BONFIRE_GOAL)) {
+          this.fire = 0; this.litT = now + (ev ? BN_LIT_MS : BONFIRE_LIT_MS);
+          for (const q of this.players.values()) if (q.ready && !q.home && near(q.pos, BONFIRE, 40)) this.addRep(q, ev ? 40 : 20, 'bonfire night');
           this.out.all({ t: 'chat', id: 0, n: '🔥', m: p.name + ' threw on the last pallet — the bonfire is LIT! Everyone to the green!' });
         }
-        this.out.all({ t: 'fire', n: this.fire, lit: Math.max(0, this.litT - now) }); this.me(p);
+        this.out.all({ t: 'fire', n: this.fire, lit: Math.max(0, this.litT - now), goal: now < this.bn ? BN_GOAL : BONFIRE_GOAL, bn: Math.max(0, this.bn - now) }); this.me(p);
         return;
       }
       case 'loan': {
@@ -2319,7 +2391,7 @@ export class Sim {
     // people walking about
     for (const d of this.peds) this.movePed(d, now, dt);
     if (now > (this.tillT || 0)) { this.tillT = now + 5000; const s = this.tillList(); if (s !== this.tillS) { this.tillS = s; this.out.all({ t: 'tills', s }); } }
-    this.citTick(now, dt); this.heistTick(now); this.orderTick(now);
+    this.citTick(now, dt); this.heistTick(now); this.orderTick(now); this.bnTick(now); this.chartTick(now);
     for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (!c.on && now > c.back) { const pool = PARKED[i][3]; c.k = pool[Math.floor(Math.random() * pool.length)]; c.on = 1; } }
     if (now > (this.carT || 0)) { this.carT = now + 3000; const s = this.carList().join(','); if (s !== this.carS) { this.carS = s; this.out.all({ t: 'cars', c: this.carList() }); } }
     // the Gardai

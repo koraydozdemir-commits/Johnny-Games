@@ -274,6 +274,7 @@ body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,bo
   <button class="mb" id="mPhone">📱 Phone</button>
   <button class="mb" id="mFeed">📱 Grapevine</button>
   <button class="mb" id="mEmb">🛡️ Emblem</button>
+  <button class="mb" id="mSnap">📸 Take a snap</button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
   <div class="row">Camera speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
   <div class="row">Sound<button class="sw" id="oSnd" aria-label="Sound"></button></div>
@@ -408,6 +409,16 @@ const SFX = {
   oof() { this.tone('sawtooth', 260, 80, 0.35, 0.2); this.burst(0.2, 0.25, 500); },
   pop() { this.tone('sine', 500, 900, 0.08, 0.12); },
   bang(v = 0.5) { this.burst(0.09, v * 0.55, 2400, 0.9, 'bandpass'); this.burst(0.4, v * 0.45, 320, 0.6); this.tone('sawtooth', 190, 38, 0.28, v * 0.4); this.burst(0.5, v * 0.15, 900, 0.5, 'lowpass', 0.12); },
+  drillBeat(bpm, bars, vol = 1, seed = 0, lead = 0) {
+    if (!this.ctx) return; const b = 60 / bpm, sc = [0, 3, 7, 10, 7, 3, 12, 10];
+    for (let bar = 0; bar < bars; bar++) { const t0 = lead + bar * 4 * b;
+      this.tone('sine', 64, 34, b * 1.7, 0.34 * vol, t0); this.tone('sine', 58, 32, b * 1.2, 0.3 * vol, t0 + 2.5 * b);
+      this.burst(0.2, 0.3 * vol, 1900, 1, 'bandpass', t0 + 2 * b); this.burst(0.05, 0.1 * vol, 6000, 1, 'highpass', t0 + 2 * b);
+      for (let k = 0; k < 16; k++) { const t = t0 + k * b / 4; this.burst(0.03, (k % 4 === 2 ? 0.1 : 0.06) * vol, 9500, 1, 'highpass', t); if (k >= 12 || k === 5) this.burst(0.025, 0.07 * vol, 9500, 1, 'highpass', t + b / 8); }
+      for (let i = 0; i < 6; i++) { const f = 261.6 * Math.pow(2, (sc[(i + seed + bar) % 8] + 12 * (i % 2)) / 12); this.tone('triangle', f, f, 0.5, 0.05 * vol, t0 + i * b * 0.66); }
+    }
+  },
+  sting(v = 0.6) { this.drillBeat(142, 1, v, (Math.random() * 8) | 0); },
   hiss() { this.burst(0.11, 0.05, 5200, 0.6, 'highpass'); },
   sirenT: 0,
   tick(dt, siren, motor) {
@@ -1546,7 +1557,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); setCars(m.cars || []); setTags(m.tags || ''); G.orders = m.orders || []; TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); setCars(m.cars || []); setTags(m.tags || ''); G.chart = m.tracks || []; Estate.setBn(m.bn | 0, 20); if (SAVE.snaps && SAVE.snaps.length) Net.send({ t: 'snaps', l: SAVE.snaps }); G.orders = m.orders || []; TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1663,7 +1674,14 @@ const Net = {
       case 'shot': SFX.whistle(); flashMsg('🔫 ' + m.by + ' shot you', 'You\'re in no state to rob anyone for a minute', 3.5); return;
       case 'pressok': SFX.cash(); flashMsg('🔫 You leaned on [' + m.g + ']', 'Took ' + eur(m.n) + ' from their stash. They know your face now', 4); return;
       case 'mugok': SFX.cash(); flashMsg((m.gun ? '🔫 +' : '🥊 +') + eur(m.n) + ' off ' + m.who, '', 2); return;
-      case 'fire': Estate.setFire(m.n, m.lit); return;
+      case 'fire': Estate.setFire(m.n, m.lit, m.goal, m.bn); return;
+      case 'bn': Estate.setBn(m.ms, m.goal); if (m.ms) { SFX.horn(); flashMsg('🔥 BONFIRE NIGHT', 'Grab pallets — only ' + (m.goal || 20) + ' to light the green. Double rep at the fire. Beach fires too!', 6); } return;
+      case 'snapfx': { const me = G.me, d = me ? Math.hypot(me.pos.x - m.x, me.pos.z - m.z) : 99; if (d < 60 && !(me && m.id === me.id)) SFX.sting(clamp(1 - d / 60, 0.05, 1) * 0.5); return; }
+      case 'chart': G.chart = m.l || []; if (Book.studioOpen) Book.studio(Book.studioTab); return;
+      case 'drecok': SFX.cash(); flashMsg('🎤 "' + m.title + '" is out', 'Quality ' + m.q + '/100 — go and get votes', 4); Book.studio('chart'); return;
+      case 'vsok': Vid.start(m.ms); return;
+      case 'videook': SFX.cash(); Vid.end(); flashMsg('🎬 Video dropped', '"' + m.title + '" shot at ' + m.place + ' — ' + (m.crew ? m.crew + ' of the gang in shot, ' : '') + '+' + m.bonus + ' chart points', 5); return;
+      case 'prof': Book.profile(m); return;
       case 'loaned': SFX.cash(); flashMsg('💸 Mags gave you ' + eur(m.amt), 'You owe her ' + eur(m.owe) + ' within 2 days. Don\'t be late.', 3); return;
       case 'repaid': SFX.cash(); flashMsg(m.left ? '💸 Paid ' + eur(m.n) + ' — still owe ' + eur(m.left) : '💸 All square with Mags', '', 2); return;
       case 'mags': SFX.whistle(); flashMsg('💢 Mags\'s lads paid you a visit', (m.took ? 'They took ' + eur(m.took) + '. ' : 'You had nothing on you. ') + (m.left ? 'You still owe ' + eur(m.left) + ' and it\'s going up.' : 'You\'re square now.'), 3.5); return;
@@ -1922,6 +1940,7 @@ function findAct() {
       else if (o !== M.gang && !((G.hqd && G.hqd.al) || []).includes(o)) return { k: 'spray', i: ti, t: o ? '🎨 Spray over [' + o + ']\'s tag (hold)' : '🎨 Spray [' + M.gang + '] on the wall (hold)', key: 'hold E' }; } }
   { const cl = R.shopById('clothes').at, ag = R.shopById('agent').at, M = G.money;
     if (near(me.pos, cl[0], cl[1], 4)) return { k: 'clothes', t: '🛍️ Trackie Palace — tracksuits, chains and trainers', key: 'E' };
+    const bo = R.shopById('booth').at; if (near(me.pos, bo[0], bo[1], 4)) return { k: 'studio', t: '🎤 The Booth — record a drill track', key: 'E' };
     if (near(me.pos, ag[0], ag[1], 4)) return { k: 'agent', t: '🔑 Key Properties — flats for sale', key: 'E' };
     if (M.prop && near(me.pos, R.PROPS[M.prop].door[0], R.PROPS[M.prop].door[1], 3)) return { k: 'prop', t: '🔑 Your ' + R.PROPS[M.prop].n + ' — safe, rent and upgrades', key: 'E' }; }
   { let ci = -1, cd = 3.6; R.PARKED.forEach((c, i) => { const k = G.cars[i] | 0; if (!k) return; const d = Math.hypot(me.pos.x - c[0], me.pos.z - c[1]); if (d < cd) { cd = d; ci = i; } });
@@ -1967,7 +1986,7 @@ function actFrame(dt) {
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Wire.frame(dt); Chop.frame(dt); Spray.frame(dt); Job.frame(dt); Sulky.frame();
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Wire.frame(dt); Chop.frame(dt); Spray.frame(dt); Vid.frame(dt); Job.frame(dt); Sulky.frame();
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
@@ -2005,6 +2024,7 @@ function doAct(down) {
   else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
   else if (a.k === 'plug') Book.plug(a.w);
   else if (a.k === 'clothes') Book.clothes();
+  else if (a.k === 'studio') Book.studio('rec');
   else if (a.k === 'agent') Book.agent();
   else if (a.k === 'prop') Book.prop();
   else if (a.k === 'deal') Net.send({ t: 'deal' });
@@ -2226,6 +2246,42 @@ function syncProp() {
 // ----- the phone -----
 function sms(from, ic, body) { G.sms.unshift({ from, ic, body, at: Date.now() }); if (G.sms.length > 40) G.sms.pop(); phoneBadge(); }
 function phoneBadge() { const b = $('mPhone'); if (b && !Book.phoneOpen) b.dataset.n = (+b.dataset.n || 0) + 1; if (b) b.textContent = '📱 Phone' + (+b.dataset.n ? ' (' + b.dataset.n + ')' : ''); }
+// ----- music videos -----
+const Vid = {
+  on: false, t: 0, ms: 20000, at: null, el: null,
+  start(ms) {
+    this.on = true; this.t = 0; this.ms = ms || 20000; this.at = [G.me.pos.x, G.me.pos.z];
+    if (!this.el) { const e = document.createElement('div'); e.id = 'vidB'; e.style.cssText = 'position:absolute;top:calc(104px + var(--st,0px));left:50%;transform:translateX(-50%);z-index:30;padding:6px 14px;border-radius:20px;background:#000c;color:#fff;font:800 14px system-ui;pointer-events:none;white-space:nowrap'; $('hud').appendChild(e); this.el = e; }
+    this.el.style.display = ''; SFX.init(); const tr = (G.chart || []).find((c) => c[2] === G.me.name); SFX.drillBeat(142, 5, 0.5, 2);
+  },
+  end() { this.on = false; if (this.el) this.el.style.display = 'none'; },
+  cancel(why) { if (!this.on) return; Net.send({ t: 'vx' }); this.end(); flashMsg('🎬 Cut!', why, 3); },
+  frame(dt) {
+    if (!this.on) return; const me = G.me; this.t += dt * 1000;
+    if (Math.hypot(me.pos.x - this.at[0], me.pos.z - this.at[1]) > R.VIDEO_REACH - 1) return this.cancel('You wandered out of shot');
+    if (G.money.heat || me.veh) return this.cancel(G.money.heat ? 'The Gards are on you' : 'Hop off the bike');
+    let crew = 0; if (G.money.gang) for (const q of G.players.values()) if (q !== me && q.gang === G.money.gang && q.pos && Math.hypot(q.pos.x - this.at[0], q.pos.z - this.at[1]) < R.VIDEO_REACH) crew++;
+    this.el.textContent = '🔴 REC ' + Math.ceil((this.ms - this.t) / 1000) + 's · ' + (G.money.gang ? crew + ' of the gang in shot' : 'solo — gangs score more');
+    if (this.t >= this.ms) { Net.send({ t: 'video' }); this.el.textContent = '🎬 Wrapping…'; this.on = false; setTimeout(() => this.end(), 1500); }
+  }
+};
+// ----- snaps -----
+const Snap = {
+  take() {
+    const me = G.me; if (!me || !me.ready || me.home || Knock.fighting()) return;
+    let mate = null, md = 7; for (const q of G.players.values()) if (q !== me && q.ready && !q.home && q.pos) { const d = q.pos.distanceTo(me.pos); if (d < md) { md = d; mate = q; } }
+    const sp = cam.position.clone(), sq = cam.quaternion.clone(), cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
+    cam.position.set(cx + f[0] * back, 2.2, cz + f[1] * back); cam.lookAt(cx, 1.9, cz); cam.updateMatrixWorld();
+    const hidden = [me.mark, me.plate, mate && mate.plate].filter(Boolean).map((o) => [o, o.visible]); hidden.forEach(([o]) => { o.visible = false; });
+    renderer.render(scene, cam);
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d'), src = renderer.domElement, sw = src.width, sh = src.height, ar = 16 / 9; let cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
+    x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, 320, 180); const img = c.toDataURL('image/jpeg', 0.55);
+    hidden.forEach(([o, v]) => { o.visible = v; }); cam.position.copy(sp); cam.quaternion.copy(sq); cam.updateMatrixWorld();
+    SFX.init(); SFX.sting(0.6); Net.send({ t: 'snapfx' }); buzz(20);
+    const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:90;opacity:.9;transition:opacity .5s;pointer-events:none'; document.body.appendChild(fl); requestAnimationFrame(() => { fl.style.opacity = 0; }); setTimeout(() => fl.remove(), 600);
+    Book.snapPreview({ img, w: mate ? mate.name : '', at: Date.now() });
+  }
+};
 // ======================= wheelies =======================
 // Hold the trick button while riding to pull it up. Keep the needle in the green: too far and you loop it.
 const Wheelie = {
@@ -2429,6 +2485,9 @@ const Estate = {
     this.flames = new THREE.Mesh(new THREE.ConeGeometry(2.4, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     this.flames.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); this.flames.visible = false; scene.add(this.flames);
     this.light = new THREE.PointLight('#ff7a1a', 0, 40, 1.4); this.light.position.set(R.BONFIRE[0], 6, R.BONFIRE[1]); scene.add(this.light);
+    this.beach = R.BEACH_FIRES.map((c) => { const pile = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.6, 7), wood); pile.position.set(c[0], 0.8, c[1]); scene.add(pile);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(1.5, 4, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); fl.position.set(c[0], 3.2, c[1]); fl.visible = false; scene.add(fl);
+      const li = new THREE.PointLight('#ff7a1a', 0, 26, 1.5); li.position.set(c[0], 3, c[1]); scene.add(li); return { fl, li }; });
     box(R.GANG_HQ[0] - 3, 0, R.GANG_HQ[1] - 7, R.GANG_HQ[0] + 3, 2.6, R.GANG_HQ[1] - 4, 'black', { solid: true }); box(R.GANG_HQ[0] - 1.4, 0, R.GANG_HQ[1] - 4.02, R.GANG_HQ[0] + 1.4, 2.1, R.GANG_HQ[1] - 4, 'concrete');
     { // two derelict hideouts: the old flats and the old boozer
       const sign = (txt, sub, bg, fg, w, h, x, y, z) => { const c = document.createElement('canvas'); c.width = 512; c.height = 512 * h / w; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(6, 6, c.width - 12, c.height - 12); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 ' + Math.round(c.height * 0.42) + 'px Georgia'; g.fillText(txt, c.width / 2, c.height * 0.42); g.font = '800 ' + Math.round(c.height * 0.16) + 'px Arial'; g.fillText(sub, c.width / 2, c.height * 0.8); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); scene.add(m); };
@@ -2460,11 +2519,15 @@ const Estate = {
     for (const k in STATIC) { const fresh = STATIC[k].slice(n0[k] || 0); if (!fresh.length) continue; const m = new THREE.Mesh(mergeGeos(fresh), MAT[k].m); m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); }
   },
   setPallets(s) { this.pal = s || ''; if (!this.built) this.build(); this.palM.forEach((g, i) => { g.visible = this.pal[i] === '1'; }); },
-  setFire(n, lit) { if (!this.built) this.build(); this.fireN = n; this.litUntil = performance.now() + (lit || 0); },
+  goal: 30, bnUntil: 0, beach: null,
+  setFire(n, lit, goal, bn) { if (!this.built) this.build(); this.fireN = n; this.litUntil = performance.now() + (lit || 0); if (goal) this.goal = goal; if (bn != null) this.bnUntil = performance.now() + (bn || 0); },
+  setBn(ms, goal) { if (!this.built) this.build(); this.bnUntil = performance.now() + (ms || 0); this.goal = ms ? (goal || 20) : 30; },
   dirTo(x, z) { const me = G.me, a = Math.atan2(x - me.pos.x, -(z - me.pos.z)) * 180 / Math.PI; return ['from the north', 'from the north-east', 'from the east', 'from the south-east', 'from the south', 'from the south-west', 'from the west', 'from the north-west'][((Math.round(a / 45) % 8) + 8) % 8]; },
   frame() {
     if (!this.built) return;
-    const lit = performance.now() < this.litUntil, h = lit ? 4 : 0.4 + this.fireN / R.BONFIRE_GOAL * 4.6;
+    const now = performance.now(), lit = now < this.litUntil, bn = now < this.bnUntil, h = lit ? 4.6 : 0.4 + Math.min(1, this.fireN / (this.goal || R.BONFIRE_GOAL)) * 4.2;
+    if (this.beach) this.beach.forEach((b, i) => { const on = lit || bn; b.fl.visible = on; b.li.intensity = on ? 28 + Math.sin(clock * 15 + i) * 8 : 0; if (on) { b.fl.scale.set(1 + Math.sin(clock * 9 + i) * 0.1, 1 + Math.sin(clock * 12 + i * 2) * 0.15, 1); b.fl.rotation.y = clock + i; } });
+    if (lit && now > (this.fwT || 0)) { this.fwT = now + 350; const a = Math.random() * 6.28, r = 3 + Math.random() * 8; Sparks.emit(R.BONFIRE[0] + Math.cos(a) * r, 8 + Math.random() * 8, R.BONFIRE[1] + Math.sin(a) * r, 0.12); }
     this.pile.scale.set(1, h, 1); this.pile.position.y = h / 2;
     this.flames.visible = lit; this.light.intensity = lit ? 60 + Math.sin(clock * 17) * 15 : 0;
     if (lit) { this.flames.scale.set(1 + Math.sin(clock * 9) * 0.08, 1 + Math.sin(clock * 13) * 0.12, 1); this.flames.rotation.y = clock; }
@@ -2476,7 +2539,7 @@ const Estate = {
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false, hqI: null, tagV: '',
   open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
-  close() { this.isOpen = false; this.phoneOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
+  close() { this.isOpen = false; this.studioOpen = false; this.phoneOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
   render() {
     if (this.racing) return;
     const M = G.money;
@@ -2627,10 +2690,66 @@ const Book = {
     $('bookC').querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'pup', u: +b.dataset.u }); setTimeout(() => this.isOpen && this.racing && this.prop(), 250); }));
     $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
+  studioOpen: false, studioTab: 'rec', rec: null,
+  studio(tab) {
+    this.isOpen = true; this.racing = true; this.studioOpen = true; this.studioTab = tab || 'rec'; $('book').classList.add('open'); const M = G.money;
+    const tabs = [['rec', '🎤 Record'], ['chart', '📈 Chart']];
+    let h = '<h1>🎤 THE <span>BOOTH</span></h1><div style="display:flex;gap:6px;margin-bottom:10px">' + tabs.map(([k, l]) => '<button class="mb' + (k === this.studioTab ? ' gold' : '') + '" data-st="' + k + '" style="flex:1;padding:8px 4px">' + l + '</button>').join('') + '</div>';
+    const fee = Math.round(R.STUDIO_FEE * (M.pup & 4 ? 0.7 : 1)), mine = (G.chart || []).filter((c) => c[2] === (G.me && G.me.name));
+    if (this.studioTab === 'rec') {
+      const R2 = this.rec = this.rec || { beat: 0, title: '', q: -1, running: false, hits: 0 };
+      h += '<p style="color:#9fb0c0;margin:2px 0 6px">Pick a beat, name it and nail the 8 taps on the beat. Better flow = higher quality. Studio time ' + eur(fee) + '. Style and rank raise your ceiling.</p>';
+      h += '<div class="two">' + R.BEATS.map((b, i) => '<button class="mb' + (i === R2.beat ? ' gold' : '') + '" data-bt="' + i + '">' + b[0] + ' · ' + b[1] + '</button>').join('') + '</div>';
+      h += '<input id="trT" maxlength="22" placeholder="Track name" value="' + esc(R2.title) + '" style="width:100%;margin:8px 0;padding:10px;border-radius:10px;border:0;font:700 16px system-ui">';
+      h += '<div id="trDots" style="display:flex;gap:6px;justify-content:center;margin:8px 0">' + Array.from({ length: 8 }, (_, i) => '<i style="width:26px;height:26px;border-radius:50%;background:#fff3;display:block" data-d="' + i + '"></i>').join('') + '</div>';
+      h += '<div style="position:relative;height:10px;background:#fff2;border-radius:5px;margin-bottom:10px"><i id="trHead" style="position:absolute;left:0;top:-3px;width:4px;height:16px;background:#ffd84a;border-radius:2px"></i></div>';
+      if (R2.q >= 0 && !R2.running) h += '<p style="text-align:center;font:800 18px system-ui;margin:4px 0">' + R2.hits + '/8 on the beat — quality <span style="color:#ffd84a">' + R2.q + '</span></p><button class="mb gold" id="trGo"' + (M.cash < fee || !R2.title.trim() ? ' disabled' : '') + '>Release it — ' + eur(fee) + '</button>';
+      h += '<button class="mb ' + (R2.running ? '' : 'pri') + '" id="trTap" style="font-size:20px;padding:16px">' + (R2.running ? '🥁 TAP!' : R2.q >= 0 ? '🔁 Record again' : '⏺ Start recording') + '</button>';
+    } else {
+      const rows = (G.chart || []).map((c, n) => '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><span style="font:900 18px Arial;width:28px">' + (n + 1) + '</span><span style="flex:1;min-width:0"><b>' + esc(c[1]) + '</b>' + (c[7] ? ' 🎬' : '') + '<br><span style="color:#9fb0c0;font-size:12px">' + esc(c[2]) + ' · ' + R.BEATS[c[3]][0] + ' · ' + c[4] + ' pts</span></span><button class="mb" style="width:auto;padding:6px 10px" data-pl="' + c[0] + '">▶</button>' +
+        (c[2] === (G.me && G.me.name) ? '<button class="mb" style="width:auto;padding:6px 10px" data-fm="' + c[0] + '">🎬</button><button class="mb" style="width:auto;padding:6px 10px" data-bn="' + c[0] + '">🗑</button>' : '<button class="mb' + (c[5] ? '' : ' gold') + '" style="width:auto;padding:6px 10px" data-vt="' + c[0] + '"' + (c[5] ? ' disabled' : '') + '>👍</button>') + '</div>').join('');
+      h += '<p style="color:#9fb0c0;margin:2px 0 6px">Top 3 at the end of the day get ' + R.CHART_PAY.map(eur).join(' / ') + '. 👍 votes pay the artist. 🎬 films a video (20s, stay in shot, bring the gang) for chart points.</p>' + (rows || '<p>Nobody has dropped a track yet. Be the first.</p>');
+    }
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h; const C = $('bookC');
+    C.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { if (this.rec) this.rec.running = false; Net.send({ t: 'dchart' }); this.studio(b.dataset.st); }));
+    C.querySelectorAll('[data-bt]').forEach((b) => b.addEventListener('click', () => { this.rec.title = ($('trT') || {}).value || this.rec.title; this.rec.beat = +b.dataset.bt; this.rec.q = -1; this.studio('rec'); }));
+    C.querySelectorAll('[data-pl]').forEach((b) => b.addEventListener('click', () => { const c = (G.chart || []).find((z) => z[0] === +b.dataset.pl); SFX.init(); if (c) SFX.drillBeat(R.BEATS[c[3]][1], 2, 0.8, c[1].length); }));
+    C.querySelectorAll('[data-vt]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'dvote', id: +b.dataset.vt })));
+    C.querySelectorAll('[data-bn]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'dbin', id: +b.dataset.bn })));
+    C.querySelectorAll('[data-fm]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'vs', id: +b.dataset.fm }); this.studioOpen = false; this.racing = false; this.close(); }));
+    if ($('trT')) $('trT').addEventListener('input', () => { this.rec.title = $('trT').value; const g = $('trGo'); if (g) g.disabled = !this.rec.title.trim() || M.cash < fee; });
+    if ($('trGo')) $('trGo').addEventListener('click', () => { Net.send({ t: 'drec', title: this.rec.title, beat: this.rec.beat, q: this.rec.q }); this.rec.q = -1; this.rec.title = ''; });
+    if ($('trTap')) $('trTap').addEventListener('click', () => {
+      const R2 = this.rec; if (!R2.running) { // start: count-in, then eight targets
+        R2.title = ($('trT') || {}).value || R2.title; SFX.init(); const bpm = R.BEATS[R2.beat][1], b = 60 / bpm, lead = 0.9; R2.running = true; R2.hits = 0; R2.taps = []; R2.q = -1; R2.t0 = performance.now() + lead * 1000; R2.iv = b * 2000;
+        SFX.drillBeat(bpm, 4, 0.9, R2.title.length, lead); const dots = [...C.querySelectorAll('[data-d]')]; dots.forEach((d) => { d.style.background = '#fff3'; });
+        const tick = () => { if (!this.rec || !this.rec.running) return; const t = performance.now() - R2.t0, hd = $('trHead'); if (hd) hd.style.left = clamp(t / (R2.iv * 7.5), 0, 1) * 99 + '%';
+          if (t > R2.iv * 7 + 500) { R2.running = false; const cap = 55 + 8 * R.rankOf(M.rep | 0) + 2 * R.styleOf(M.fw) + (M.pup & 4 ? 6 : 0); R2.q = Math.min(cap, Math.round(25 + 75 * R2.hits / 8)); this.studio('rec'); return; } requestAnimationFrame(tick); }; requestAnimationFrame(tick); $('trTap').textContent = '🥁 TAP!'; return;
+      }
+      const t = performance.now() - R2.t0, n = Math.round(t / R2.iv); if (n < 0 || n > 7 || R2.taps.includes(n)) { SFX.nope(); return; }
+      if (Math.abs(t - n * R2.iv) < 170) { R2.taps.push(n); R2.hits++; const d = C.querySelector('[data-d="' + n + '"]'); if (d) d.style.background = '#7dff9a'; SFX.pop(); } else { R2.taps.push(n); const d = C.querySelector('[data-d="' + n + '"]'); if (d) d.style.background = '#ff6a5a'; SFX.nope(); }
+    });
+    $('bX').addEventListener('click', () => { if (this.rec) this.rec.running = false; this.studioOpen = false; this.racing = false; this.close(); });
+  },
+  snapPreview(sn) {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    $('bookC').innerHTML = '<h1>📸 <span>SNAP</span></h1><img src="' + sn.img + '" style="width:100%;border-radius:12px;display:block;margin-bottom:8px"><input id="snC" maxlength="60" placeholder="Add a caption…" style="width:100%;padding:10px;border-radius:10px;border:0;font:700 16px system-ui;margin-bottom:8px"><button class="mb gold" id="snP">Post to your profile</button><button class="mb" id="bX">Bin it</button>';
+    $('snP').addEventListener('click', () => { sn.cap = $('snC').value; SAVE.snaps = (SAVE.snaps || []).concat([sn]).slice(-R.SNAP_MAX); saveGame(); Net.send({ t: 'snaps', l: SAVE.snaps }); SFX.ok(); flashMsg('📸 Posted', 'It\'s on your profile', 2); this.racing = false; this.close(); });
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  profile(m) {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open');
+    let h = '<h1>👤 <span>' + esc(m.name.toUpperCase()) + '</span></h1><p style="color:#9fb0c0">' + R.RANKS[m.rank][1] + ' · ' + m.rep + ' rep' + (m.gang ? ' · [' + esc(m.gang) + ']' : '') + ' · style ' + m.style + (m.prop ? ' · ' + R.PROPS[m.prop].n : '') + '</p>';
+    h += '<p style="margin:8px 0 2px"><b>Snaps</b></p>' + (m.snaps && m.snaps.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + m.snaps.map((s2) => '<div><img src="' + s2.img + '" style="width:100%;border-radius:8px;display:block"><div style="font-size:12px;color:#cfd8e0">' + esc(s2.cap || '') + (s2.w ? ' <span style="color:#9fb0c0">with ' + esc(s2.w) + '</span>' : '') + '</div></div>').join('') + '</div>' : '<p style="color:#9fb0c0;margin:2px 0">No snaps posted yet.</p>');
+    h += '<p style="margin:10px 0 2px"><b>Tracks</b></p>' + (m.tracks && m.tracks.length ? m.tracks.map((t) => '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff2"><span style="flex:1"><b>' + esc(t[1]) + '</b>' + (t[5] ? ' 🎬' : '') + ' <span style="color:#9fb0c0;font-size:12px">· ' + R.BEATS[t[2]][0] + ' · quality ' + t[3] + ' · ' + t[4] + ' votes</span></span><button class="mb" style="width:auto;padding:6px 10px" data-pl="' + t[2] + ':' + esc(t[1]) + '">▶</button></div>').join('') : '<p style="color:#9fb0c0;margin:2px 0">No tracks.</p>');
+    h += '<button class="mb" id="bX">Back</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-pl]').forEach((b) => b.addEventListener('click', () => { const [bt, ti] = b.dataset.pl.split(':'); SFX.init(); SFX.drillBeat(R.BEATS[+bt][1], 2, 0.8, ti.length); }));
+    $('bX').addEventListener('click', () => this.phone('people'));
+  },
   phoneOpen: false, phoneTab: 'msg',
   phone(tab) {
     this.isOpen = true; this.racing = true; this.phoneOpen = true; this.phoneTab = tab || 'msg'; $('book').classList.add('open'); const b = $('mPhone'); if (b) { b.dataset.n = 0; b.textContent = '📱 Phone'; }
-    const tabs = [['msg', '💬 Messages'], ['jobs', '💼 Jobs'], ['gps', '📍 GPS']];
+    const tabs = [['msg', '💬'], ['jobs', '💼 Jobs'], ['gps', '📍 GPS'], ['people', '👤']];
     let h = '<div style="display:flex;gap:6px;margin-bottom:10px">' + tabs.map(([k, l]) => '<button class="mb' + (k === this.phoneTab ? ' gold' : '') + '" data-tab="' + k + '" style="flex:1;padding:8px 4px">' + l + '</button>').join('') + '</div>';
     const ago = (t) => { const s2 = Math.round((Date.now() - t) / 1000); return s2 < 60 ? 'now' : s2 < 3600 ? Math.round(s2 / 60) + 'm' : Math.round(s2 / 3600) + 'h'; };
     const gpsB = (d) => '<button class="mb" style="width:auto;padding:6px 10px" data-g="' + encodeURIComponent(JSON.stringify(d)) + '">📍 GPS</button>';
@@ -2641,12 +2760,17 @@ const Book = {
       h += (G.orders || []).length ? G.orders.map((o) => row('🔧 <b>' + R.VEH[o[1]].name + '</b> <span style="color:#7dff9a">+' + eur(o[2]) + '</span> <span style="color:#9fb0c0;font-size:12px">' + Math.max(1, Math.round(o[3] / 60)) + 'm left</span>', gpsB(['🔧', 'Dazzer\'s fixer', fx[0], fx[1]]))).join('') : '<p style="color:#9fb0c0;margin:2px 0">Nothing wanted right now.</p>';
       h += '<p style="margin:10px 0 2px"><b>Honest work</b></p>' + R.JOBS.map((j) => row(j[3] + ' ' + esc(j[2].replace(/ for the community scheme$/, '')) + ' <span style="color:#7dff9a">' + eur(j[5]) + '</span>', gpsB([j[3], j[2], j[0], j[1]]))).join('');
       h += '<p style="margin:10px 0 2px"><b>Bigger jobs</b></p>' + Object.keys(R.HEISTS).map((k) => { const D = R.HEISTS[k], at = D.van ? [G.cit.x, G.cit.z] : D.at; return row('🕵️ ' + esc(D.n) + ' <span style="color:#9fb0c0;font-size:12px">plan it at your hideout</span>', gpsB(['🕵️', D.n, at[0], at[1]])); }).join('');
+    } else if (this.phoneTab === 'people') {
+      const ps = [...G.players.values()].filter((q) => q.ready && q !== G.me && q.name);
+      h += '<button class="mb" id="myProf">👤 My profile</button><p style="margin:10px 0 2px"><b>Who\'s on</b></p>' + (ps.length ? ps.map((q) => row('<b>' + esc(q.name) + '</b>' + (q.gang ? ' <span style="color:#9fb0c0">[' + esc(q.gang) + ']</span>' : ''), '<button class="mb" style="width:auto;padding:6px 10px" data-pf="' + q.id + '">View</button>')).join('') : '<p style="color:#9fb0c0;margin:2px 0">Nobody else is on this server.</p>');
     } else {
       h += '<p style="color:#9fb0c0;margin:2px 0 6px">Tap one and the arrow on your screen points the way.</p>' + (G.gps ? '<button class="mb" id="gpsOff">✖ Clear GPS (' + esc(G.gps.name) + ')</button>' : '') + destinations().map((d) => row(d[0] + ' ' + esc(d[1]), gpsB(d))).join('');
     }
     h += '<button class="mb" id="bX">Close</button>'; $('bookC').innerHTML = h;
     $('bookC').querySelectorAll('[data-tab]').forEach((b2) => b2.addEventListener('click', () => this.phone(b2.dataset.tab)));
     $('bookC').querySelectorAll('[data-g]').forEach((b2) => b2.addEventListener('click', () => { setGps(JSON.parse(decodeURIComponent(b2.dataset.g))); SFX.ok(); this.phoneOpen = false; this.racing = false; this.close(); }));
+    $('bookC').querySelectorAll('[data-pf]').forEach((b2) => b2.addEventListener('click', () => Net.send({ t: 'prof', id: +b2.dataset.pf })));
+    if ($('myProf')) $('myProf').addEventListener('click', () => Net.send({ t: 'prof', id: G.me.id }));
     if ($('gpsOff')) $('gpsOff').addEventListener('click', () => { setGps(null); this.phone('gps'); });
     $('bX').addEventListener('click', () => { this.phoneOpen = false; this.racing = false; this.close(); });
   },
@@ -3209,6 +3333,7 @@ function bindInput() {
   // not while you're wanted or in the cells: hopping server would shake the Gardaí
   $('mSrv').addEventListener('click', () => { toggleMenu(false); if (G.money.heat || (G.me && G.me.cells)) return flashMsg('Not while the Gardaí are after you!', '', 2); Servers.open(); });
   $('mAdmin').addEventListener('click', () => { toggleMenu(false); Admin.open(); });
+  $('mSnap').addEventListener('click', () => { toggleMenu(false); setTimeout(() => Snap.take(), 120); });
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
   $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
   $('mini').addEventListener('click', () => { if (G.state === 'play' && !anyMenu()) FMap.open(); });
@@ -3242,7 +3367,7 @@ function hopFrame(dt) {
 function setupBase() {
   const items = document.createElement('div'); items.id = 'jbItems'; $('hud').appendChild(items);
   const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
-  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
+  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📸', 'Snap', () => $('mSnap').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
   const use = (i) => { if (G.state === 'play' && !anyMenu() && LIST[i]) LIST[i][2](); };
   items.innerHTML = LIST.map((it, i) => '<button data-i="' + i + '" aria-label="' + it[1] + '"><i>' + (i + 1) + '</i>' + it[0] + '<small>' + it[1] + '</small></button>').join('');
   items.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); b.blur(); use(+b.dataset.i); } });
