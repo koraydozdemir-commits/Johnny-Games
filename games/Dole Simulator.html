@@ -1332,7 +1332,7 @@ function fpCamera(dt, me, C, ldy) {
   C.fpPitch = clamp((C.fpPitch || 0) - ldy * 0.004 * settings.sens, -1.25, 1.25);
   if (me.veh && !(IN.look.dx)) C.yaw = angLerp(C.yaw, me.face + Math.PI, Math.min(1, dt * 2.5));
   const sit = me.sit >= 0, bob = !sit && me.spd > 0.5 ? Math.sin(clock * (me.spd > 6 ? 14 : 9)) * 0.045 : 0;
-  const eye = (me.veh ? (R.isCar(me.veh) ? 1.35 : 1.5) : sit ? 1.0 : 1.55) + bob, yw = C.yaw, p = C.fpPitch;
+  const eye = (me.veh ? (R.isCar(me.veh) ? 1.35 : 1.5) : sit ? 1.3 : 1.55) + bob, yw = C.yaw, p = C.fpPitch;
   cam.position.set(me.pos.x, eye, me.pos.z);
   const dx = -Math.sin(yw) * Math.cos(p), dz = -Math.cos(yw) * Math.cos(p);
   cam.lookAt(me.pos.x + dx, eye + Math.sin(p), me.pos.z + dz);
