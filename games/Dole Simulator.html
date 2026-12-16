@@ -274,6 +274,7 @@ body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,bo
   <button class="mb" id="mPhone">📱 Phone</button>
   <button class="mb" id="mFeed">📱 Grapevine</button>
   <button class="mb" id="mEmb">🛡️ Emblem</button>
+  <button class="mb" id="mFp">👁️ First person: off</button>
   <button class="mb" id="mSnap">📸 Take a snap</button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
   <div class="row">Camera speed<input type="range" id="oSens" min="0.3" max="2.5" step="0.05"></div>
@@ -735,6 +736,7 @@ function buildTown() {
   for (const w of R.TOWN_WALLS) BOXES.push(w);
   for (const b of R.TAG_BOARDS) { box(b[0], 0, b[1], b[2], 2.9, b[3], 'concrete'); BOXES.push(b); }
   buildTags();
+  buildHideouts();
 }
 const CIT = { m: null, x: 0, z: 0, yaw: 0, stop: 1, got: false };
 function setCit(c) {
@@ -1091,7 +1093,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { feed: [], hq: [], hqd: null, cars: [], sms: [], orders: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { fp: false, inn: -1, drunk: 0, high: 0, ceil: [], feed: [], hq: [], hqd: null, cars: [], sms: [], orders: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -1193,7 +1195,7 @@ function setVeh(a, k) {
 }
 function animatePlayer(a, dt) {
   const r = a.root; r.position.copy(a.pos); if (a.kfx) a.face = a.kfx.face;
-  r.visible = !a.home && !a.cells;
+  r.visible = !a.home && !a.cells && !(a.isMe && G.fp);
   if (!r.visible) return;
   setVeh(a, a.veh);
   a.rideG.rotation.y = angLerp(a.rideG.rotation.y, a.face, Math.min(1, dt * 14));
@@ -1212,7 +1214,9 @@ function animatePlayer(a, dt) {
     a.model.visible = true; a.rideG.rotation.z = 0; a.rideG.rotation.x = 0; a.rideG.position.y = 0; a.pitch = 0;
     if (Rg.legL) { Rg.legL.rotation.z = 0; Rg.legR.rotation.z = 0; }
     if (a.kfx) kPose(a, dt);
-    else if (a.anim === 3) { // grinding: arms out front, sparks
+    else if (a.anim === 9) { // sat on a couch
+      a.model.position.y = -0.95; a.model.position.z = -0.2; if (Rg.legL) { Rg.legL.rotation.x = -1.5; Rg.legR.rotation.x = -1.5; } if (Rg.armL) { Rg.armL.rotation.x = -0.5; Rg.armR.rotation.x = -0.4; }
+    } else if (a.anim === 3) { // grinding: arms out front, sparks
       if (Rg.armL) { Rg.armL.rotation.x = -1.4 + Math.sin(clock * 40) * 0.04; Rg.armR.rotation.x = -1.4; }
       if (Rg.legL) { Rg.legL.rotation.x = 0.5; Rg.legR.rotation.x = -0.3; }
       a.model.position.y = -0.2;
@@ -1248,7 +1252,7 @@ function collide(p, Rr) {
       if (m === o[0]) p.x = b[0] - Rr; else if (m === o[1]) p.x = b[2] + Rr; else if (m === o[2]) p.z = b[1] - Rr; else p.z = b[3] + Rr;
     }
   }
-  const W = R.BOUNDS; p.x = clamp(p.x, W.x0 + 0.5, W.x1 - 0.5); p.z = clamp(p.z, W.z0 - 3.5, W.z1 - 0.5);
+  const W = R.BOUNDS; p.x = clamp(p.x, W.x0 + 0.5, W.x1 - 0.5); p.z = clamp(p.z, W.z0 - 3.5, (G.inn >= 0 ? R.INN_Z1 : W.z1) - 0.5);
   return hit;
 }
 
@@ -1267,6 +1271,8 @@ function updateMe(dt) {
   const mv = (me.stun > 0 || anyMenu() || (Chat && Chat.open)) ? { x: 0, z: 0, m: 0 } : moveInput();
   const busy = Graft.on || Grind.on || Till.on || HeistHold.on || Wire.on || Chop.on || Spray.on;
   if (busy) { mv.x = mv.z = mv.m = 0; }
+  if (me.sit >= 0) { if (mv.m > 0.5) standUp(); else { mv.x = mv.z = mv.m = 0; } }
+  if (G.drunk >= 2.5 && mv.m > 0.05) { const d = G.drunk / 8; mv.x += Math.sin(clock * 1.9) * 0.45 * d; mv.z += Math.cos(clock * 1.4) * 0.45 * d; }
   if (me.veh) {
     const V = R.VEH[me.veh];
     if (mv.m > 0.15) {
@@ -1285,6 +1291,7 @@ function updateMe(dt) {
     me.vel.x = lerp(me.vel.x, mv.x * top, Math.min(1, dt * 12)); me.vel.z = lerp(me.vel.z, mv.z * top, Math.min(1, dt * 12));
     if (mv.m > 0.1) me.face = angLerp(me.face, Math.atan2(mv.x, mv.z), Math.min(1, dt * 14));
     me.spd = Math.hypot(me.vel.x, me.vel.z);
+    if (G.fp) me.face = G.cam.yaw + Math.PI;
   }
   const steps = Math.max(1, Math.ceil(Math.hypot(me.vel.x, me.vel.z) * dt / 0.3));
   let bumped = false;
@@ -1293,7 +1300,7 @@ function updateMe(dt) {
     if (collide(me.pos, R.isCar(me.veh) ? 1.1 : me.veh ? 0.55 : RAD)) bumped = true;
   }
   if (bumped && me.veh && me.spd > 7) { me.spd *= 0.45; SFX.burst(0.1, 0.2, 400); }
-  me.anim = Grind.on ? 3 : busy ? 2 : me.veh ? (Wheelie.a > 0.25 ? 5 : 4) : 0;
+  me.anim = me.sit >= 0 ? 9 : Grind.on ? 3 : busy ? 2 : me.veh ? (Wheelie.a > 0.25 ? 5 : 4) : 0;
 }
 function toggleRide() {
   const me = G.me; if (!me || me.home || me.cells || G.state !== 'play') return;
@@ -1315,12 +1322,31 @@ function rideLabel() {
 }
 
 // ======================= camera =======================
+// ----- first person -----
+function setFp(on) {
+  G.fp = !!on; if (!cam) return; cam.fov = on ? 72 : 45; cam.near = on ? 0.12 : 0.5; cam.updateProjectionMatrix();
+  document.body.classList.toggle('fp', !!on); const b = $('mFp'); if (b) b.textContent = '👁️ First person: ' + (on ? 'on' : 'off'); updateCeil();
+}
+function toggleFp() { if (G.inn >= 0) return flashMsg('👁️ First person', 'It stays on while you\'re inside', 1.6); setFp(!G.fp); SFX.pop(); flashMsg(G.fp ? '👁️ First person' : '🎥 Third person', 'Press V to switch', 1.4); }
+function fpCamera(dt, me, C, ldy) {
+  C.fpPitch = clamp((C.fpPitch || 0) - ldy * 0.004 * settings.sens, -1.25, 1.25);
+  if (me.veh && !(IN.look.dx)) C.yaw = angLerp(C.yaw, me.face + Math.PI, Math.min(1, dt * 2.5));
+  const sit = me.sit >= 0, bob = !sit && me.spd > 0.5 ? Math.sin(clock * (me.spd > 6 ? 14 : 9)) * 0.045 : 0;
+  const eye = (me.veh ? (R.isCar(me.veh) ? 1.35 : 1.5) : sit ? 1.0 : 1.55) + bob, yw = C.yaw, p = C.fpPitch;
+  cam.position.set(me.pos.x, eye, me.pos.z);
+  const dx = -Math.sin(yw) * Math.cos(p), dz = -Math.cos(yw) * Math.cos(p);
+  cam.lookAt(me.pos.x + dx, eye + Math.sin(p), me.pos.z + dz);
+  if (G.drunk > 0.3 || G.high > 0) { const k = G.drunk * 0.012 + (G.high > 0 ? 0.01 : 0); cam.rotateZ(Math.sin(clock * 1.3) * k * 2); cam.rotateX(Math.sin(clock * 0.9) * k); }
+  G.camT = G.camT || me.pos.clone(); G.camT.copy(me.pos);
+}
+function updateCeil() { (G.ceil || []).forEach((c, i) => { c.visible = !!G.fp && G.inn === i; }); }
 function updateCamera(dt) {
   const me = G.me; if (!me) return;
   if (Knock.fighting()) { Knock.camera(dt); return; }
   const C = G.cam;
-  C.yaw -= IN.look.dx * 0.005 * settings.sens; IN.look.dx = 0; IN.look.dy = 0;
+  const ldy = IN.look.dy; C.yaw -= IN.look.dx * 0.005 * settings.sens; IN.look.dx = 0; IN.look.dy = 0;
   C.dist = clamp(C.dist * Math.exp(IN.zoom * 0.0012), 10, 40); IN.zoom = 0;
+  if (G.fp && !me.home) { fpCamera(dt, me, C, ldy); return; }
   let d = C.dist * (me.veh ? 1.15 : 1);
   if (me.home) { const h = R.HOUSES[G.house]; if (h) { G.camT = G.camT || new THREE.Vector3(); G.camT.set(h.door[0], 0, h.door[1]); } }
   else { G.camT = G.camT || me.pos.clone(); G.camT.lerp(new THREE.Vector3(me.pos.x + me.vel.x * 0.35, 0, me.pos.z + me.vel.z * 0.35), Math.min(1, dt * 5)); }
@@ -1656,6 +1682,12 @@ const Net = {
       case 'hqd': G.hqd = m; Book.hqRender(); return;
       case 'hqreq': SFX.ok(); flashMsg('🚪 ' + m.n + ' is knocking', 'Open the hideout door to let them in', 3.4); return;
       case 'tags': setTags(m.s); return;
+      case 'entered': enterRoom(m); return;
+      case 'left': leaveRoom(m); return;
+      case 'sitok': { const me = G.me; me.sit = m.s; me.pos.set(m.pos[0], 0, m.pos[1]); me.vel.set(0, 0, 0); me.face = m.yaw; if (G.fp) G.cam.yaw = m.yaw + Math.PI; SFX.pop(); return; }
+      case 'usedok': useFx(m.k); if (m.k[0] === 's') { G.high = m.k === 's1' ? 70 : m.k === 's2' ? 14 : 45; SFX.burst(0.5, 0.06, 1200); } return;
+      case 'drunk': G.drunk = m.v; useFx('d' + m.k); SFX.tone('sine', 300, 200, 0.25, 0.1); SFX.burst(0.3, 0.06, 900); if (m.v >= 5) flashMsg('🥴 Locked', 'The room is moving', 2.5); return;
+      case 'use': { const q = G.players.get(m.id), me = G.me; if (!q || !me) return; const d = Math.hypot(me.pos.x - m.x, me.pos.z - m.z); if (d > 40) return; if (m.k[0] === 's') puff(m.x, 1.5, m.z, m.k === 's2' || m.k === 's1'); else SFX.tone('sine', 400, 300, 0.15, 0.05); if (q !== me && d < 14) flashMsg((m.k[0] === 's' ? R.SMOKES[+m.k.slice(1)][1] : R.DRINKS[+m.k.slice(1)][1]) + ' ' + q.name, m.k[0] === 's' ? 'lit up' : 'cracked one open', 1.4); return; }
       case 'sms': G.sms.unshift({ from: m.from, ic: m.ic, body: m.body, at: Date.now() }); if (G.sms.length > 40) G.sms.pop(); SFX.pop(); flashMsg(m.ic + ' ' + m.from, m.body, 4.5); phoneBadge(); if (Book.phoneOpen) Book.phone(Book.phoneTab); return;
       case 'orders': G.orders = m.l || []; if (Book.phoneOpen) Book.phone(Book.phoneTab); return;
       case 'fit': { const q = G.players.get(m.id); if (q) { q.fw = m.w; refreshFit(q); } return; }
@@ -1733,7 +1765,7 @@ const Net = {
 function onMe(m) {
   const was = G.money;
   G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
-  if (G.me && G.me.ready) { G.me.fw = G.money.fw; refreshFit(G.me); } syncProp();
+  if (G.me && G.me.ready) { G.me.fw = G.money.fw; refreshFit(G.me); } syncProp(); if (m.inn < 0 && G.inn >= 0) leaveRoom(null); if (m.drunk != null && Math.abs(G.drunk - m.drunk) > 1.5) G.drunk = m.drunk;
   G.doleAt = performance.now() + m.dole;
   Object.assign(SAVE, { gun: m.gun | 0, cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
   syncParka(); G.goals = m.goals | 0; diaryBadge(m);
@@ -1865,6 +1897,16 @@ function doleLeft() { return Math.max(0, G.doleAt - performance.now()); }
 function findAct() {
   { const sh = window.__shootT; if (sh && performance.now() < sh.until && G.money.armed) { const q = G.players.get(sh.id); if (q && !q.home && !q.cells) return { k: 'shoot', t: sh.kind === 'back' ? '🔫 Shoot back at ' + sh.n + ' (take it all back)' : '🔫 Pull a glock on ' + sh.n + ' (win the rep back, on camera)', key: 'E' }; } }
   const me = G.me; if (!me || me.home || me.cells) return null;
+  if (G.inn >= 0) {
+    const r = R.HQ_ROOMS[G.inn]; if (me.sit >= 0) return { k: 'stand', t: '🛋️ Get up', key: 'E' };
+    if (near(me.pos, r.exit[0], r.exit[1], 2.2)) return { k: 'exit', t: '🚪 Leave', key: 'E' };
+    let si = -1, sd = 2.3; r.seats.forEach((st, i) => { const d = Math.hypot(me.pos.x - st[0], me.pos.z - st[1]); if (d < sd) { sd = d; si = i; } });
+    if (si >= 0) return { k: 'sit', s: si, t: '🛋️ Sit down', key: 'E' };
+    for (const f of r.fur) { if (f[0] === 'fridge' || f[0] === 'bar') { if (Math.hypot(me.pos.x - f[1], me.pos.z - f[2]) < f[3] / 2 + f[4] / 2 + 1.6) return { k: 'chill', w: 'drink', t: f[0] === 'bar' ? '🍺 The bar — pour a drink' : '🍺 The fridge — grab a drink', key: 'E' }; }
+      if (f[0] === 'table' && Math.hypot(me.pos.x - f[1], me.pos.z - f[2]) < 2.6) return { k: 'chill', w: 'smoke', t: '🚬 The table — light up', key: 'E' }; }
+    return null;
+  }
+  { const pb = R.shopById('pub').at; if (near(me.pos, pb[0], pb[1], 2.6)) return { k: 'chill', w: 'drink', t: '🍺 The Salty Dog — get a round in', key: 'E' }; }
   const h = R.HOUSES[G.house];
   if (h && near(me.pos, h.door[0], h.door[1], 3.2)) return { k: 'home', t: '🏠 Go into your gaff', key: 'E' };
   if (near(me.pos, R.POST[0], R.POST[1], 5)) {
@@ -1986,7 +2028,7 @@ function actFrame(dt) {
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Wire.frame(dt); Chop.frame(dt); Spray.frame(dt); Vid.frame(dt); Job.frame(dt); Sulky.frame();
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Wire.frame(dt); Chop.frame(dt); Spray.frame(dt); Vid.frame(dt); puffFrame(dt); Job.frame(dt); Sulky.frame();
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
@@ -2023,6 +2065,10 @@ function doAct(down) {
   else if (a.k === 'koray') Book.koray();
   else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
   else if (a.k === 'plug') Book.plug(a.w);
+  else if (a.k === 'exit') Net.send({ t: 'exit' });
+  else if (a.k === 'sit') Net.send({ t: 'sit', s: a.s });
+  else if (a.k === 'stand') standUp();
+  else if (a.k === 'chill') Book.chill(a.w);
   else if (a.k === 'clothes') Book.clothes();
   else if (a.k === 'studio') Book.studio('rec');
   else if (a.k === 'agent') Book.agent();
@@ -2205,6 +2251,78 @@ function bangFx(m) {
   if (me && m.id === me.id) { G.kick = 1; buzz(30); }
   const pl = G.players && G.players.get(m.id); if (pl && pl.mesh) { pl.recoil = 0.25; }
 }
+// ----- inside the hideouts -----
+const FURN = { couch: ['red', 0.8], armchair: ['blue', 0.85], table: ['board', 0.5], tv: ['black', 1.5], fridge: ['white', 2.0], speaker: ['black', 1.3], bar: ['brick', 1.1], crate: ['board', 1.0] };
+function buildHideouts() {
+  const mats = {}; const mk = (c, o) => mats[c + (o ? 'e' : '')] || (mats[c + (o ? 'e' : '')] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: o ? c : '#000', emissiveIntensity: o ? 0.6 : 0 }));
+  box(-128, -0.5, 322, 128, -0.05, 412, 'dark');
+  G.ceil = []; G.tvMats = [];
+  R.HQ_ROOMS.forEach((r, i) => {
+    const { ox, oz, w, d } = r, H = R.HQS[i], T = 0.5;
+    const wallM = H.k === 'pub' ? 'brick' : H.k === 'lockup' ? 'concrete' : 'wall';
+    box(ox - 0.1, -0.05, oz - 0.1, ox + w + 0.1, 0.12, oz + d + 0.1, H.k === 'lockup' ? 'concrete' : 'board', { tile: 3 });
+    for (const b of [[ox - T, oz - T, ox + w + T, oz], [ox - T, oz + d, ox + w + T, oz + d + T], [ox - T, oz, ox, oz + d], [ox + w, oz, ox + w + T, oz + d]]) { box(b[0], 0, b[1], b[2], 3.6, b[3], wallM, { solid: true }); }
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.5, d * 0.34), new THREE.MeshStandardMaterial({ color: '#5a2330', roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(ox + w / 2, 0.14, oz + d * 0.36); scene.add(rug);
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * T, 0.2, d + 2 * T), new THREE.MeshStandardMaterial({ color: '#3a3733', roughness: 1 })); ceil.position.set(ox + w / 2, 3.7, oz + d / 2); ceil.visible = false; scene.add(ceil); G.ceil[i] = ceil;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mk('#ffd9a0', true)); bulb.position.set(ox + w / 2, 3.35, oz + d * 0.45); scene.add(bulb);
+    for (const f of r.fur) {
+      const [k, x, z, fw, fd, yaw] = f, rot = Math.abs(Math.sin(yaw)) > 0.5, hw = (rot ? fd : fw) / 2, hd = (rot ? fw : fd) / 2;
+      if (k === 'couch' || k === 'armchair') {
+        const gx = new THREE.Group(), cc = k === 'couch' ? '#7a2a2a' : '#2c4a7a', cd = k === 'couch' ? '#6a2222' : '#25406a', seat = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.5, fd), mk(cc)), bk = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.9, 0.35), mk(cd));
+        seat.position.y = 0.45; bk.position.set(0, 0.95, -fd / 2 + 0.17); gx.add(seat, bk);
+        for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, fd), mk(cd)); arm.position.set(sx * (fw / 2 - 0.15), 0.65, 0); gx.add(arm); }
+        gx.position.set(x, 0.1, z); gx.rotation.y = yaw + Math.PI; scene.add(gx);
+      } else if (k === 'tv') {
+        box(x - hw, 0.1, z - hd, x + hw, 0.9, z + hd, 'black'); const scr = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.7), new THREE.MeshBasicMaterial({ color: '#4a8fe0' })); scr.position.set(x, 1.95, z + 0.16); scene.add(scr); G.tvMats.push(scr.material);
+        box(x - 1.65, 1.05, z - 0.1, x + 1.65, 2.9, z + 0.1, 'black');
+      } else if (k === 'table') {
+        box(x - hw, 0.5, z - hd, x + hw, 0.62, z + hd, 'board'); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(x + dx * (hw - 0.15) - 0.07, 0.1, z + dz * (hd - 0.15) - 0.07, x + dx * (hw - 0.15) + 0.07, 0.5, z + dz * (hd - 0.15) + 0.07, 'dark');
+        const ash = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 0.08, 10), mk('#cfcfcf')); ash.position.set(x - 0.5, 0.66, z); scene.add(ash);
+        for (const dx of [0.3, 0.7]) { const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 8), mk(dx > 0.5 ? '#2f7a3a' : '#7a4a1a')); bt.position.set(x + dx, 0.8, z + 0.2); scene.add(bt); }
+      } else if (k === 'fridge') { box(x - hw, 0.1, z - hd, x + hw, 2.1, z + hd, 'white'); box(x - hw - 0.02, 1.1, z + hd, x + hw + 0.02, 1.15, z + hd + 0.03, 'dark'); }
+      else if (k === 'bar') { box(x - hw, 0.1, z - hd, x + hw, 1.15, z + hd, 'brick'); box(x - hw - 0.1, 1.15, z - hd - 0.1, x + hw + 0.1, 1.25, z + hd + 0.1, 'board'); for (let sz = -2; sz <= 2; sz += 2) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.8, 8), mk('#222')); st.position.set(x - 1.3, 0.5, z + sz); scene.add(st); } }
+      else if (k === 'speaker') box(x - hw, 0.1, z - hd, x + hw, 1.5, z + hd, 'black');
+      else box(x - hw, 0.1, z - hd, x + hw, 1.0, z + hd, 'board');
+      BOXES.push([x - hw, z - hd, x + hw, z + hd]);
+    }
+    const dm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, 0.1), mk('#3a2a1a')); dm.position.set(r.exit[0], 1.25, oz + d - 0.1); scene.add(dm);
+    const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, (x, n) => { x.fillStyle = '#000a'; x.fillRect(0, 90, n, 70); x.fillStyle = '#ffd84a'; x.font = '900 34px Arial'; x.textAlign = 'center'; x.fillText('🚪 EXIT', n / 2, 138); }), transparent: true, depthTest: false })); sg.scale.set(2.2, 2.2, 1); sg.position.set(r.exit[0], 2.9, oz + d - 0.5); scene.add(sg);
+  });
+  G.roomLight = new THREE.PointLight('#ffb36b', 0, 28, 1.2); scene.add(G.roomLight);
+}
+const PUFFS = [];
+function puff(x, y, z, big) {
+  const t = G.puffTex || (G.puffTex = canvasTex(64, (c, n) => { const g = c.createRadialGradient(n / 2, n / 2, 2, n / 2, n / 2, n / 2); g.addColorStop(0, '#fffd'); g.addColorStop(1, '#fff0'); c.fillStyle = g; c.fillRect(0, 0, n, n); }));
+  for (let k = 0; k < (big ? 9 : 5); k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.55, color: '#d8dce0' })); sp.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3); sp.scale.setScalar(0.3); scene.add(sp); PUFFS.push({ sp, v: [(Math.random() - 0.5) * 0.4, 0.35 + Math.random() * 0.3, (Math.random() - 0.5) * 0.4], age: -k * 0.12 }); }
+}
+function puffFrame(dt) {
+  for (let i = PUFFS.length - 1; i >= 0; i--) { const q = PUFFS[i]; q.age += dt; if (q.age < 0) continue; q.sp.position.x += q.v[0] * dt; q.sp.position.y += q.v[1] * dt; q.sp.position.z += q.v[2] * dt; const a = q.age / 3.2; q.sp.scale.setScalar(0.3 + a * 1.4); q.sp.material.opacity = Math.max(0, 0.55 * (1 - a)); if (a >= 1) { scene.remove(q.sp); q.sp.material.dispose(); PUFFS.splice(i, 1); } }
+  if (!G.me) return;
+  G.drunk = Math.max(0, (G.drunk || 0) - dt / 45); G.high = Math.max(0, (G.high || 0) - dt);
+  const bl = G.drunk > 1 ? Math.min(3, (G.drunk - 1) * 0.6) : 0, hi = G.high > 0 ? 1 : 0, f = (bl || hi) ? 'blur(' + bl.toFixed(1) + 'px)' + (hi ? ' saturate(1.5) hue-rotate(' + Math.round(Math.sin(clock * 0.5) * 18) + 'deg)' : '') : '';
+  if (f !== G.fxF) { G.fxF = f; $('c').style.filter = f; }
+  if (G.tvMats) for (const m of G.tvMats) m.color.setHSL((clock * 0.15) % 1, 0.5, 0.45 + Math.sin(clock * 9) * 0.05);
+  if (G.roomLight && G.inn >= 0) G.roomLight.intensity = 26 + Math.sin(clock * 3) * 1.5;
+}
+function enterRoom(m) {
+  const me = G.me, r = R.HQ_ROOMS[m.i]; G.inn = m.i; me.pos.set(m.pos[0], 0, m.pos[1]); me.vel.set(0, 0, 0); me.spd = 0; me.sit = -1; me.veh = 0; rideLabel();
+  G.fpPrev = G.fp; setFp(true); G.cam.yaw = 0; G.cam.fpPitch = 0; if (G.camT) G.camT.copy(me.pos);
+  if (G.roomLight) G.roomLight.position.set(r.ox + r.w / 2, 3, r.oz + r.d * 0.45); SFX.pop(); flashMsg('🚪 ' + R.HQS[m.i].n, 'Grab a couch. Fridge is by the wall.', 3); updateChill();
+}
+function leaveRoom(m) {
+  const me = G.me; if (G.inn < 0) return; G.inn = -1; me.sit = -1; if (m && m.pos) me.pos.set(m.pos[0], 0, m.pos[1]); me.vel.set(0, 0, 0); if (G.camT) G.camT.copy(me.pos);
+  setFp(!!G.fpPrev); if (G.roomLight) G.roomLight.intensity = 0; updateChill(); SFX.pop();
+}
+function standUp() { const me = G.me; if (me.sit < 0) return; me.sit = -1; Net.send({ t: 'standup' }); }
+function updateChill() {
+  let b = $('chillB'); if (!b) { b = document.createElement('button'); b.id = 'chillB'; b.className = 'gb'; b.textContent = '🍺🚬'; b.style.cssText = 'position:absolute;left:12px;bottom:calc(150px + var(--sb,0px));z-index:30;padding:10px 14px;font:800 18px system-ui;border-radius:14px;border:0;background:#000b;color:#fff;pointer-events:auto'; b.addEventListener('click', () => Book.chill('drink')); $('hud').appendChild(b); }
+  b.style.display = G.inn >= 0 ? '' : 'none';
+}
+function useFx(k) {
+  let h = $('fpHand'); if (!h) { h = document.createElement('div'); h.id = 'fpHand'; h.style.cssText = 'position:fixed;right:8%;bottom:-10%;font-size:110px;z-index:40;pointer-events:none;transition:transform .6s,opacity .6s;transform:translateY(120%);filter:drop-shadow(0 6px 8px #000a)'; document.body.appendChild(h); }
+  h.textContent = k[0] === 'd' ? R.DRINKS[+k.slice(1)][1] : R.SMOKES[+k.slice(1)][1]; h.style.opacity = 1; h.style.transform = 'translateY(-10%) rotate(-15deg)';
+  setTimeout(() => { h.style.transform = 'translateY(-30%) rotate(-30deg)'; }, 700); setTimeout(() => { h.style.opacity = 0; h.style.transform = 'translateY(120%)'; }, 2200);
+}
 // ----- clothes: overlays on the avatar -----
 const FITM = {};
 const fitMat = (c, e) => FITM[c + (e || '')] || (FITM[c + (e || '')] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: e ? 0.5 : 0.05, emissive: e || '#000', emissiveIntensity: e ? 0.5 : 0 }));
@@ -2270,13 +2388,13 @@ const Snap = {
   take() {
     const me = G.me; if (!me || !me.ready || me.home || Knock.fighting()) return;
     let mate = null, md = 7; for (const q of G.players.values()) if (q !== me && q.ready && !q.home && q.pos) { const d = q.pos.distanceTo(me.pos); if (d < md) { md = d; mate = q; } }
-    const sp = cam.position.clone(), sq = cam.quaternion.clone(), cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
+    const sp = cam.position.clone(), sq = cam.quaternion.clone(), sf = cam.fov, sn = cam.near; cam.fov = 45; cam.near = 0.5; cam.updateProjectionMatrix(); const cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
     cam.position.set(cx + f[0] * back, 2.2, cz + f[1] * back); cam.lookAt(cx, 1.9, cz); cam.updateMatrixWorld();
     const hidden = [me.mark, me.plate, mate && mate.plate].filter(Boolean).map((o) => [o, o.visible]); hidden.forEach(([o]) => { o.visible = false; });
-    renderer.render(scene, cam);
+    const wasV = me.root.visible; me.root.visible = true; renderer.render(scene, cam); me.root.visible = wasV;
     const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d'), src = renderer.domElement, sw = src.width, sh = src.height, ar = 16 / 9; let cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
     x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, 320, 180); const img = c.toDataURL('image/jpeg', 0.55);
-    hidden.forEach(([o, v]) => { o.visible = v; }); cam.position.copy(sp); cam.quaternion.copy(sq); cam.updateMatrixWorld();
+    hidden.forEach(([o, v]) => { o.visible = v; }); cam.position.copy(sp); cam.quaternion.copy(sq); cam.fov = sf; cam.near = sn; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     SFX.init(); SFX.sting(0.6); Net.send({ t: 'snapfx' }); buzz(20);
     const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:90;opacity:.9;transition:opacity .5s;pointer-events:none'; document.body.appendChild(fl); requestAnimationFrame(() => { fl.style.opacity = 0; }); setTimeout(() => fl.remove(), 600);
     Book.snapPreview({ img, w: mate ? mate.name : '', at: Date.now() });
@@ -2539,7 +2657,7 @@ const Estate = {
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false, hqI: null, tagV: '',
   open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
-  close() { this.isOpen = false; this.studioOpen = false; this.phoneOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
+  close() { this.isOpen = false; this.chillOpen = false; this.studioOpen = false; this.phoneOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
   render() {
     if (this.racing) return;
     const M = G.money;
@@ -2690,6 +2808,18 @@ const Book = {
     $('bookC').querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'pup', u: +b.dataset.u }); setTimeout(() => this.isOpen && this.racing && this.prop(), 250); }));
     $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
   },
+  chillOpen: false,
+  chill(tab) {
+    this.isOpen = true; this.racing = true; this.chillOpen = true; $('book').classList.add('open'); const M = G.money, t = tab || 'drink';
+    let h = '<h1>🍺 <span>CHILL</span></h1><div style="display:flex;gap:6px;margin-bottom:10px"><button class="mb' + (t === 'drink' ? ' gold' : '') + '" data-ct="drink" style="flex:1">🍺 Drinks</button><button class="mb' + (t === 'smoke' ? ' gold' : '') + '" data-ct="smoke" style="flex:1">🚬 Smoke</button></div>';
+    if (t === 'drink') h += '<p style="color:#9fb0c0;margin:2px 0 6px">Cash ' + eur(M.cash) + '. Drunk: <b style="color:#ffd84a">' + (G.drunk < 0.5 ? 'sober' : '🍺'.repeat(Math.min(8, Math.round(G.drunk)))) + '</b>. It wears off in a while — and the room spins at 5.</p>' + R.DRINKS.map((D, k) => '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><span style="font-size:24px">' + D[1] + '</span><span style="flex:1"><b>' + D[0] + '</b> <span style="color:#9fb0c0">· ' + eur(D[2]) + '</span></span><button class="mb" style="width:auto;padding:6px 12px" data-dr="' + k + '"' + (M.cash < D[2] ? ' disabled' : '') + '>Drink</button></div>').join('');
+    else h += '<p style="color:#9fb0c0;margin:2px 0 6px">Use what you\'re carrying. Only works inside a hideout. Smoking takes the heat off your suspicion.</p>' + R.SMOKES.map((S, k) => { const n = (M.pd || [])[S[2]] | 0; return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><span style="font-size:24px">' + S[1] + '</span><span style="flex:1"><b>' + S[0] + '</b> <span style="color:#9fb0c0">· you have ' + n + '</span></span><button class="mb" style="width:auto;padding:6px 12px" data-sm="' + k + '"' + (n < 1 || G.inn < 0 ? ' disabled' : '') + '>Use</button></div>'; }).join('') + (G.inn < 0 ? '<p style="color:#ffb3a8">Not out here — get inside a hideout.</p>' : '');
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h; const C = $('bookC');
+    C.querySelectorAll('[data-ct]').forEach((b) => b.addEventListener('click', () => this.chill(b.dataset.ct)));
+    C.querySelectorAll('[data-dr]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'drink', k: +b.dataset.dr }); setTimeout(() => this.chillOpen && this.chill('drink'), 350); }));
+    C.querySelectorAll('[data-sm]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'smoke', k: +b.dataset.sm }); this.chillOpen = false; this.racing = false; this.close(); }));
+    $('bX').addEventListener('click', () => { this.chillOpen = false; this.racing = false; this.close(); });
+  },
   studioOpen: false, studioTab: 'rec', rec: null,
   studio(tab) {
     this.isOpen = true; this.racing = true; this.studioOpen = true; this.studioTab = tab || 'rec'; $('book').classList.add('open'); const M = G.money;
@@ -2804,7 +2934,7 @@ const Book = {
       else h += '<button class="mb gold" id="hJoin">' + (P.open ? 'Join [' + esc(P.g) + ']' : 'Knock — ask to join') + '</button>';
     } else {
       const lvN = P.lvl ? R.HQ_UP_NAMES[P.lvl - 1] : 'Bare walls';
-      h += '<p><b>[' + esc(P.g) + ']</b> — ' + esc(lvN) + (lead ? ' · you\'re the boss 👑' : '') + '</p>';
+      h += '<p><b>[' + esc(P.g) + ']</b> — ' + esc(lvN) + (lead ? ' · you\'re the boss 👑' : '') + '</p><button class="mb gold" id="hIn">🚪 Go inside</button>';
       if (!D) h += '<p style="color:#9fb0c0">Getting the books…</p>';
       else {
         h += bar('Members', D.m.length + ' in / ' + P.cap + ' max') + bar('Corners held', D.turf + ' of ' + R.CORNERS.length) + bar('Gang stash', eur(D.cash)) + (D.gun ? bar('Armed', '🔫 glocks') : '');
@@ -2833,8 +2963,10 @@ const Book = {
         h += '<div class="two" style="margin-top:6px"><button class="mb" id="hLv">Leave gang</button>' + (lead ? '<button class="mb" id="hDis">Give up the place</button>' : '<span></span>') + '</div>';
       }
     }
+    if (P.g && !mine && P.open) h += '<button class="mb gold" id="hIn">🚪 Walk in (door\'s open)</button>';
     h += '<button class="mb" id="bX">Back</button>';
     $('bookC').innerHTML = h;
+    { const hi = $('hIn'); if (hi) hi.addEventListener('click', () => { Net.send({ t: 'enter', i }); this.racing = false; this.close(); }); }
     { const ge = gangEmblemOf(P.g); if (ge) { const hh = $('bookC').querySelector('h1'); const c = emblemEl(ge, 64); c.style.cssText = 'width:44px;height:44px;vertical-align:middle;margin-right:8px'; hh.prepend(c); } }
     const send = (o) => Net.send(Object.assign({ t: 'hq', i }, o)), C = $('bookC');
     { const hb = $('hHeist'); if (hb) hb.addEventListener('click', () => this.heistUI()); }
@@ -3262,6 +3394,7 @@ function bindInput() {
     IN.keys[k] = true;
     if (k === 'e' && !e.repeat) doAct(true);
     if (k === 'f' || k === 'q') toggleRide();
+    if (k === 'v') toggleFp();
     if (k === 'i' || k === 'o') IN.zoom += k === 'i' ? -300 : 300;
   });
   addEventListener('keyup', (e) => { const k = keyName(e); IN.keys[k] = false; if (k === 'e') doAct(false); });
@@ -3333,6 +3466,7 @@ function bindInput() {
   // not while you're wanted or in the cells: hopping server would shake the Gardaí
   $('mSrv').addEventListener('click', () => { toggleMenu(false); if (G.money.heat || (G.me && G.me.cells)) return flashMsg('Not while the Gardaí are after you!', '', 2); Servers.open(); });
   $('mAdmin').addEventListener('click', () => { toggleMenu(false); Admin.open(); });
+  $('mFp').addEventListener('click', () => { toggleMenu(false); toggleFp(); });
   $('mSnap').addEventListener('click', () => { toggleMenu(false); setTimeout(() => Snap.take(), 120); });
   $('mPhoto').addEventListener('click', () => { toggleMenu(false); document.body.classList.add('photo'); flashMsg('📷 Photo mode', 'Drag to look around, tap 📸 to save', 2); });
   $('mParka').addEventListener('click', () => { const on = SAVE.pw ? 0 : 1; Net.send({ t: 'parka', on }); });
@@ -3367,7 +3501,7 @@ function hopFrame(dt) {
 function setupBase() {
   const items = document.createElement('div'); items.id = 'jbItems'; $('hud').appendChild(items);
   const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
-  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📸', 'Snap', () => $('mSnap').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
+  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📸', 'Snap', () => $('mSnap').click()], ['👁️', 'View', () => $('mFp').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
   const use = (i) => { if (G.state === 'play' && !anyMenu() && LIST[i]) LIST[i][2](); };
   items.innerHTML = LIST.map((it, i) => '<button data-i="' + i + '" aria-label="' + it[1] + '"><i>' + (i + 1) + '</i>' + it[0] + '<small>' + it[1] + '</small></button>').join('');
   items.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); b.blur(); use(+b.dataset.i); } });

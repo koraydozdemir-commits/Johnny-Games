@@ -462,6 +462,23 @@ export const HQS = [
   { n: 'The Old Boozer', k: 'pub', at: [111, -26], ic: '🍺', cost: 600, cap: 10, d: 'A shut-down pub with a cellar, a back room and a cracking sign. Biggest hideout around.' }
 ];
 export const GANG_HQ = HQS[0].at;
+// ----- inside the hideouts -----
+// Each hideout has a room of its own, built far off the south edge of the map. You walk in through the door, and everyone
+// in the gang can hang out on the couches, smoke and drink in there. Furniture: [kind, x, z, w, d, yaw] in world coordinates.
+export const INN_Z1 = 400;
+export const HQ_ROOMS = HQS.map((H, i) => {
+  const [w, d] = { lockup: [14, 10], trap: [12, 10], flats: [16, 12], pub: [20, 12] }[H.k], ox = -82 + (i % 3) * 62, oz = 330 + Math.floor(i / 3) * 34, X = (u) => ox + u, Z = (v) => oz + v;
+  const fur = [['tv', X(w / 2), Z(0.5), 3.4, 0.5, 0], ['couch', X(w * 0.3), Z(d * 0.62), 4.4, 1.7, Math.PI], ['couch', X(w * 0.7), Z(d * 0.62), 4.4, 1.7, Math.PI], ['table', X(w / 2), Z(d * 0.36), 3, 1.5, 0],
+    ['armchair', X(2), Z(d * 0.36), 1.6, 1.6, Math.PI / 2], ['fridge', X(w - 1), Z(1.2), 1.3, 1.3, Math.PI], ['speaker', X(1), Z(1), 0.9, 0.9, 0], ['speaker', X(w - 3.2), Z(0.8), 0.9, 0.9, 0]];
+  if (H.k === 'pub' || H.k === 'flats') fur.push(['bar', X(w - 1.2), Z(d * 0.5), 1.2, 6, 0], ['couch', X(w * 0.5), Z(d * 0.86), 6, 1.7, Math.PI], ['armchair', X(w - 4), Z(d * 0.36), 1.6, 1.6, -Math.PI / 2]);
+  if (H.k === 'lockup') fur.push(['crate', X(w - 1.2), Z(d - 1.6), 1.6, 1.6, 0], ['crate', X(1.2), Z(d - 1.4), 1.4, 1.4, 0]);
+  const seats = []; for (const f of fur) { const n = f[0] === 'couch' ? Math.round(f[3] / 1.5) : f[0] === 'armchair' ? 1 : 0; for (let j = 0; j < n; j++) { const o = n === 1 ? 0 : -f[3] / 2 + (j + 0.5) * f[3] / n; seats.push([f[1] + Math.cos(f[5]) * o, f[2] - Math.sin(f[5]) * o, f[5]]); } }
+  return { i, ox, oz, w, d, spawn: [X(w / 2), Z(d - 2.2)], exit: [X(w / 2), Z(d - 0.9)], fur, seats };
+});
+export const inRoom = (i, x, z) => { const r = HQ_ROOMS[i]; return !!r && x > r.ox - 1 && x < r.ox + r.w + 1 && z > r.oz - 1 && z < r.oz + r.d + 1; };
+export const DRINKS = [['Can of cider', '🍺', 3, 0.6], ['Pint of stout', '🍺', 4, 0.8], ['Vodka shot', '🥃', 5, 1], ['Naggin of whiskey', '🥃', 9, 2], ['Bottle of tonic wine', '🍷', 8, 2.5]];
+export const DRUNK_MAX = 8, DRUNK_DECAY_MS = 45000;
+export const SMOKES = [['Joint', '🚬', 0], ['THC pen', '🖊️', 2], ['Fast gas', '🎈', 1]];
 SOLIDS.push([-124, -40, -106, -24], [104, -40, 118, -28]);
 export const HQ_UP = [400, 1000, 2500], HQ_UP_NAMES = ['Steel door', 'Safe room', 'Fortified'], HQ_CAP_UP = 2, HQ_PAY = 20, HQ_LAPSE = 6 * 3600000, HQ_KICK_MS = 600000, HQ_REACH = 5;
 export const HQ_UP_TXT = ['+2 spaces (10 max) and €20 a day to every member', '+2 more spaces (10 max) and another €20 a day each', '+2 more spaces (10 max) and another €20 a day each'];
@@ -880,12 +897,12 @@ export class Sim {
     if (this.players.size >= this.max) return null;
     const p = { id: this.nextId++, name: 'Player', wear: null, ready: false, pos: [0, 0], yaw: 0, an: 0, v: [0, 0], veh: 0,
       cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: false, doleAt: 0, heat: 0, home: false, homeT: 0, seenIn: false, cells: 0, stun: 0,
-      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, snaps: [], recT: 0, vid: null, pd: [0, 0, 0], fo: 0, fw: [-1, -1, -1], prop: 0, pup: 0, vault: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, emb: null, hq: -1, mma: 0, fight: 0, knT: 0, clsT: 0, rec: false, embT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0, kw: 0 } };
+      lastSeen: 0, house: -1, qStart: 0, graft: null, grind: null, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, hotT: 0, snaps: [], recT: 0, vid: null, inn: -1, drunk: 0, drunkT: 0, pd: [0, 0, 0], fo: 0, fw: [-1, -1, -1], prop: 0, pup: 0, vault: 0, rep: 0, phones: [], rob: null, up: 0, shed: 0, power: 7, gang: '', mugT: 0, mugImm: 0, pk: 0, buyer: null, buyT: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, shadesT: 0, ivNext: 0, msgs: 0, msgWin: Date.now(), chatT: 0, susT: 0, parka: 0, pw: 1, goals: 0, emb: null, hq: -1, mma: 0, fight: 0, knT: 0, clsT: 0, rec: false, embT: 0, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, wh: 0, kw: 0 } };
     this.players.set(p.id, p);
     return p;
   }
   dn(p) { return p.gang ? '[' + p.gang + '] ' + p.name : p.name; }
-  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home, pa: p.parka && p.pw ? 1 : 0, em: p.emb, rc: p.rec ? 1 : 0, fw: p.fw }; }
+  pub(p) { return { id: p.id, name: this.dn(p), wear: p.wear, pos: p.pos, yaw: p.yaw, veh: p.veh, heat: p.heat, house: p.house, home: p.home && p.inn < 0, pa: p.parka && p.pw ? 1 : 0, em: p.emb, rc: p.rec ? 1 : 0, fw: p.fw }; }
   leave(id) {
     const p = this.players.get(id); if (!p) return;
     { const h = this.heistOf(p); if (h) { if (h.roles.inside === p.id || h.by === p.id) this.heistEnd(h, p.name + ' left the job'); else { for (const k in h.roles) if (h.roles[k] === p.id) h.roles[k] = 0; this.heistPush(h); } } }
@@ -903,7 +920,7 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, pd: p.pd, fo: p.fo, fw: p.fw, prop: p.prop, pup: p.pup, vault: Math.floor(p.vault), rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), gun: p.gun ? 1 : 0, armed: this.armed(p) ? 1 : 0, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, inn: p.inn, drunk: r2(p.drunk), pd: p.pd, fo: p.fo, fw: p.fw, prop: p.prop, pup: p.pup, vault: Math.floor(p.vault), rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), gun: p.gun ? 1 : 0, armed: this.armed(p) ? 1 : 0, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
@@ -1077,6 +1094,11 @@ export class Sim {
     top.forEach((r, n) => { const o = [...this.players.values()].find((q) => q.ready && q.name === r[2]); if (o) { o.cash += CHART_PAY[n]; this.addRep(o, 6 - n * 2, 'on the drill chart'); this.out.send(o.id, { t: 'sms', from: 'Drill Chart', ic: '🎤', body: '"' + r[1] + '" finished #' + (n + 1) + ' on the chart — €' + CHART_PAY[n] + ' in your pocket.' }); this.me(o); } });
     this.out.all({ t: 'chat', id: 0, n: '🎤', m: 'Drill chart: #1 is "' + top[0][1] + '" by ' + top[0][2] });
     this.tracks.forEach((t) => { t.vb = Math.max(0, t.vb - 2); }); this.tracks = this.tracks.filter((t) => t.votes.size || t.q > 30 || this.tracks.length < 12).slice(-TRACK_ALL);
+  }
+  soberUp(p, now) { if (p.drunk > 0) { const d = Math.floor((now - p.drunkT) / DRUNK_DECAY_MS); if (d > 0) { p.drunk = Math.max(0, p.drunk - d); p.drunkT += d * DRUNK_DECAY_MS; } } }
+  ejectInn(p) {
+    const H = HQS[p.inn]; p.inn = -1; p.sit = -1; p.home = false; p.pos = [H.at[0], H.at[1] + 1.8];
+    this.out.send(p.id, { t: 'left', pos: p.pos });
   }
   orderList() { const n = Date.now(); return this.orders.filter((o) => o.exp > n).map((o) => [o.id, o.k, o.bonus, Math.round((o.exp - n) / 1000)]); }
   orderTick(now) {
@@ -1450,7 +1472,8 @@ export class Sim {
     switch (m.t) {
       case 's': {
         if (busy) return;
-        if (Array.isArray(m.p) && !p.home) p.pos = [num(m.p[0], BOUNDS.x0 - 5, BOUNDS.x1 + 5), num(m.p[1], BOUNDS.z0 - 5, BOUNDS.z1 + 5)];
+        if (Array.isArray(m.p) && p.inn >= 0) { const r = HQ_ROOMS[p.inn]; p.pos = [num(m.p[0], r.ox + 0.4, r.ox + r.w - 0.4), num(m.p[1], r.oz + 0.4, r.oz + r.d - 0.4)]; }
+        else if (Array.isArray(m.p) && !p.home) p.pos = [num(m.p[0], BOUNDS.x0 - 5, BOUNDS.x1 + 5), num(m.p[1], BOUNDS.z0 - 5, BOUNDS.z1 + 5)];
         if (Array.isArray(m.v)) p.v = [num(m.v[0], -40, 40), num(m.v[1], -40, 40)];
         p.yaw = num(m.y, -1e4, 1e4); p.an = Math.round(num(m.a, 0, 9));
         const veh = Math.round(num(m.veh, 0, VEH.length - 1));
@@ -1973,6 +1996,33 @@ export class Sim {
         else { const x = Math.min(n, Math.floor(p.vault)); if (x < 1) return; p.vault -= x; p.cash += x; }
         this.me(p); return;
       }
+      case 'enter': {
+        const i = m.i | 0, H = HQS[i], h = this.hq[i]; if (!H || !h || !h.own || busy || p.home || p.inn >= 0 || !near(p.pos, H.at, 5.5)) return; if (p.veh) return this.note(p, 'Hop off the bike first', 1);
+        if (!(p.gang === h.own || this.friendly(p.gang, h.own) || h.open)) return this.note(p, 'The door\'s locked — [' + h.own + '] aren\'t letting anyone in', 1);
+        if (p.heat) return this.note(p, 'You can\'t bring the Gards to their door', 1);
+        const r = HQ_ROOMS[i]; p.inn = i; p.home = true; p.pos = [r.spawn[0], r.spawn[1]]; p.sit = -1; p.stun = 0;
+        this.out.send(p.id, { t: 'entered', i, pos: p.pos }); this.out.all({ t: 'chat', id: 0, n: '🚪', m: this.dn(p) + ' went into ' + H.n, room: i }); return;
+      }
+      case 'exit': { if (p.inn < 0) return; this.ejectInn(p); return; }
+      case 'sit': { // sit on a couch: m.s is the seat index in the room
+        if (p.inn < 0) return; const r = HQ_ROOMS[p.inn], st = r.seats[m.s | 0]; if (!st) { p.sit = -1; return; }
+        if (m.s < 0) { p.sit = -1; return; }
+        if (!near(p.pos, st, 2.6)) return; for (const q of this.players.values()) if (q !== p && q.inn === p.inn && q.sit === (m.s | 0)) return this.note(p, 'Somebody\'s sitting there', 1);
+        p.sit = m.s | 0; p.pos = [st[0], st[1]]; this.out.send(p.id, { t: 'sitok', s: p.sit, pos: p.pos, yaw: st[2] }); return;
+      }
+      case 'standup': p.sit = -1; return;
+      case 'smoke': {
+        const S = SMOKES[m.k | 0]; if (!S || busy || p.inn < 0) return; if (p.pd[S[2]] < 1) return this.note(p, 'You\'ve none of those on you', 1);
+        p.pd[S[2]]--; p.pk--; p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
+        this.out.all({ t: 'use', id: p.id, k: 's' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'usedok', k: 's' + (m.k | 0) }); this.me(p); return;
+      }
+      case 'drink': {
+        const D = DRINKS[m.k | 0], pub = near(p.pos, shopById('pub').at, 6); if (!D || busy || (p.inn < 0 && !pub)) return;
+        this.soberUp(p, now); if (p.drunk >= 7) return this.note(p, 'Barman: "You\'re cut off, lad. Go home."', 1);
+        const cost = D[2] - (p.inn >= 0 && p.gang ? 0 : 0); if (p.cash < cost) return this.note(p, 'That\'s €' + cost, 1);
+        p.cash -= cost; p.drunk = Math.min(DRUNK_MAX, p.drunk + D[3]); p.drunkT = now;
+        this.out.all({ t: 'use', id: p.id, k: 'd' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'drunk', v: r2(p.drunk), k: m.k | 0 }); this.me(p); return;
+      }
       case 'drec': { // record a track
         const sh = shopById('booth'); if (busy || !near(p.pos, sh.at, 5)) return;
         const title = String(m.title || '').replace(/[^\p{L}\p{N} '!?.\-&]/gu, '').trim().slice(0, 22), bt = BEATS[m.beat | 0];
@@ -2391,7 +2441,8 @@ export class Sim {
     // people walking about
     for (const d of this.peds) this.movePed(d, now, dt);
     if (now > (this.tillT || 0)) { this.tillT = now + 5000; const s = this.tillList(); if (s !== this.tillS) { this.tillS = s; this.out.all({ t: 'tills', s }); } }
-    this.citTick(now, dt); this.heistTick(now); this.orderTick(now); this.bnTick(now); this.chartTick(now);
+    this.citTick(now, dt); this.heistTick(now); this.orderTick(now);
+    if (now > (this.innT || 0)) { this.innT = now + 2000; for (const p of this.players.values()) { if (!p.ready) continue; this.soberUp(p, now); if (p.inn >= 0) { const h = this.hq[p.inn]; if (!h.own || !(p.gang === h.own || this.friendly(p.gang, h.own) || h.open) || p.heat) { this.note(p, 'You\'re not welcome in there any more', 1); this.ejectInn(p); } } } } this.bnTick(now); this.chartTick(now);
     for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (!c.on && now > c.back) { const pool = PARKED[i][3]; c.k = pool[Math.floor(Math.random() * pool.length)]; c.on = 1; } }
     if (now > (this.carT || 0)) { this.carT = now + 3000; const s = this.carList().join(','); if (s !== this.carS) { this.carS = s; this.out.all({ t: 'cars', c: this.carList() }); } }
     // the Gardai
@@ -2418,7 +2469,7 @@ export class Sim {
     }
     if (now > this.dayT) { this.dayT = now + DAY_MS / 3; for (const p of this.players.values()) if (p.ready) this.me(p); this.out.all({ t: 'clk', clk: this.clock(now) }); }
     const ps = [];
-    for (const p of this.players.values()) if (p.ready) ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.yaw), p.an, p.veh, r2(p.v[0]), r2(p.v[1]), p.heat, p.home ? 1 : 0, p.cells > now ? 1 : 0]);
+    for (const p of this.players.values()) if (p.ready) ps.push([p.id, r2(p.pos[0]), r2(p.pos[1]), r2(p.yaw), p.an, p.veh, r2(p.v[0]), r2(p.v[1]), p.heat, p.home && p.inn < 0 ? 1 : 0, p.cells > now ? 1 : 0]);
     const gs = this.gardai.map((g) => [g.id, g.kind, r2(g.x), r2(g.z), r2(g.yaw), g.st, r2(g.spd)]);
     const pd = this.peds.map((d) => [d.id, r2(d.x), r2(d.z), r2(d.yaw), d.st]);
     return { t: 'snap', ps, gs, pd, cit: [r2(this.cit.x), r2(this.cit.z), r2(this.cit.yaw), this.cit.stop ? 1 : 0] };
