@@ -690,6 +690,9 @@ function townBuilding(b) {
   if (kind === 'warehouse' || kind === 'cit') {
     for (let k = 0; k < Math.max(1, Math.floor(w / 14)); k++) { const dx = x0 + w * (k + 0.5) / Math.max(1, Math.floor(w / 14)); box(dx - 2.6, 0, zf + (o > 0 ? 0 : -0.2), dx + 2.6, 4.2, zf + (o > 0 ? 0.2 : 0), 'dark'); box(dx - 2.6, 4.2, zf + (o > 0 ? 0 : -0.25), dx + 2.6, 4.45, zf + (o > 0 ? 0.25 : 0), 'yellow'); }
     sign(cx, h - 1.2, zf + o * 0.3, signW, 1.5, face < 0 ? Math.PI : 0, [name], col);
+    // spray paint on the shutters
+    const TG = [['DARNDALE'], ['NO FUTURE'], ['LADS ❤ KUJO'], ['TRACKIE 4 LIFE'], ['FERGIE IS A RAT'], ['SUK-KON']]; let sd = Math.abs(Math.floor(x0 * 7 + z0 * 3)) + 1;
+    for (let q = 0; q < 2; q++) { sd = (sd * 16807 + 11) % 2147483647; const t = TG[sd % TG.length], px = x0 + 3 + ((sd >> 3) % Math.max(4, Math.floor(w - 8))); sign(px, 1.6 + (q * 0.9), zf + o * 0.33, 2.8, 0.8, face < 0 ? Math.PI : 0, t, ['#2a0e3a', '#0e2a3a', '#3a1a0e', '#0e3a1c'][(sd >> 5) % 4], ['#ff3d9a', '#3dffb0', '#ffd23a', '#7a5cff'][(sd >> 7) % 4]); }
     return;
   }
   const gl = kind === 'chop' ? [x0 + 1.5, x0 + 9] : [x0 + 1.2, x1 - 1.2];
@@ -705,6 +708,7 @@ function townBuilding(b) {
     sign(x1 - 3, 4.7, zf + o * 0.3, 3, 0.9, face < 0 ? Math.PI : 0, ['SPARR'], '#d41f26', '#ffffff');
     sign(x0 + 2.6, 2.1, zf + o * 0.2, 2.6, 0.7, face < 0 ? Math.PI : 0, ['FRESH DAILY'], '#d41f26', '#ffffff');
   }
+  { const POS = [['GIG TONIGHT', '#c0392b'], ['LOST DOG', '#2c3e50'], ['2 4 1 PINTS', '#16794a'], ['NO CASH', '#7a3fa0'], ['BIN DAY', '#b9770e']]; let q = Math.floor(x0 * 3 + z0); q = Math.abs(q) % POS.length; sign(x1 - 1.3, 1.9, zf + o * 0.18, 1.1, 1.4, face < 0 ? Math.PI : 0, [POS[q][0]], POS[q][1]); }
   if (kind === 'pub') { for (let x = x0 + 3; x < x1 - 2; x += 7) { box(x, 0, z1 + 1.2, x + 1.4, 0.9, z1 + 2.4, 'wood'); } }
 }
 // Garda blockades: two squad cars nose to nose across the road, with cones either side

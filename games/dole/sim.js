@@ -119,6 +119,8 @@ townShop('clothes', 'Trackie Palace', '#e07b12', [12, 106.5, 30, 120.5], 5.2, -1
 townShop('booth', 'The Booth', '#15151a', [30, 106.5, 48, 120.5], 5.2, -1, 'studio', {});
 townShop('agent', 'Key Properties', '#2a7f9e', [48, 106.5, 66, 120.5], 5.2, -1, 'agent', {});
 townShop('spar', 'Sparr', '#1c8a3c', [88, 106.5, 106, 120.5], 5.4, -1, 'shop', { till: 1 });
+townShop('chipper', 'Tony\'s Chipper', '#d9a21b', [-122, 106.5, -104, 120.5], 5, -1, 'shop', { till: 1 });
+townShop('bookies', 'Paddy Winnings', '#0f7a3a', [108, 106.5, 124, 120.5], 5, -1, 'shop', { till: 1 });
 // the retail park (north of High Street, fronts face the car park)
 townShop('super', 'SuperSave', '#d62828', [12, 70, 44, 86], 7.5, 1, 'shop', { till: 1, canopy: 1 });
 townShop('tech', 'Techbox', '#0b57d0', [48, 70, 72, 86], 6.5, 1, 'shop', { till: 1, canopy: 1 });
