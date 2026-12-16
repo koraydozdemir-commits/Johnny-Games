@@ -118,6 +118,7 @@ townShop('credit', 'Northside Credit Union', '#1b5fb5', [-24, 106.5, -12, 120.5]
 townShop('clothes', 'Trackie Palace', '#e07b12', [12, 106.5, 30, 120.5], 5.2, -1, 'clothes', {});
 townShop('booth', 'The Booth', '#15151a', [30, 106.5, 48, 120.5], 5.2, -1, 'studio', {});
 townShop('agent', 'Key Properties', '#2a7f9e', [48, 106.5, 66, 120.5], 5.2, -1, 'agent', {});
+townShop('spar', 'Sparr', '#1c8a3c', [68, 106.5, 86, 120.5], 5.4, -1, 'shop', { till: 1 });
 // the retail park (north of High Street, fronts face the car park)
 townShop('super', 'SuperSave', '#d62828', [12, 70, 44, 86], 7.5, 1, 'shop', { till: 1, canopy: 1 });
 townShop('tech', 'Techbox', '#0b57d0', [48, 70, 72, 86], 6.5, 1, 'shop', { till: 1, canopy: 1 });
@@ -167,7 +168,7 @@ export const BEACH_FIRES = [[-80, 247], [0, 247], [84, 247]];
 // ATMs: [x, z, name]. Phase 2 hangs the robbing off these.
 export const ATMS = [[-14, 105.6, 'Credit Union ATM'], [43.5, 87.4, 'SuperSave ATM'], [118, 129.1, 'Petrol station ATM'], [34, 235.1, 'Salty Dog ATM'], [11, -12.6, 'Estate ATM']];
 export const TOWN_POI = [
-  ['🛒', 'SuperSave', 28, 89.6], ['💻', 'Techbox', 60, 89.6], ['🏪', 'Centro', -66, 105.6], ['💊', 'Pharma Plus', -54, 105.6], ['💨', 'Cloud Nine Vapes', -42, 105.6],
+  ['🛒', 'SuperSave', 28, 89.6], ['💻', 'Techbox', 60, 89.6], ['🏪', 'Centro', -66, 105.6], ['🌳', 'Sparr', 77, 105.6], ['💊', 'Pharma Plus', -54, 105.6], ['💨', 'Cloud Nine Vapes', -42, 105.6],
   ['💍', 'Gold & Loan Pawn', -30, 105.6], ['🏦', 'Credit Union', -18, 105.6], ['👕', 'Trackie Palace', 21, 105.6], ['🎤', 'The Booth', 39, 105.6], ['🔑', 'Key Properties', 57, 105.6],
   ['⛽', 'Petrol station', 111, 129.1], ['🔧', 'Chop shop', 22, 133.1], ['🍺', 'The Salty Dog', 24, 235.1], ['🏭', 'Industrial estate', 0, 180], ['💼', 'SecureCash depot', 30, 187.1],
   ['🌳', 'The Park', -108, 120], ['🌉', 'Motorway bridge', 0, 214], ['🏖️', 'Seafront', 0, 247]
