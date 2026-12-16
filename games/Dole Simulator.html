@@ -1671,6 +1671,7 @@ const Net = {
       case 'robbed': { SFX.cash(); Till.stop(true); const T = R.TILLS[m.i]; flashMsg((T ? R.ROB_KIND[T[3]][0] : '💰') + ' You got ' + eur(m.got), T && T[3] === 'house' ? 'Out the back before anyone sees you' : 'Now get out of there!', 2.5); return; }
       case 'heist': {
         const was = G.heist; G.heist = m.h; G.heistAt = performance.now();
+        if (m.h && m.h.st === 'plan' && !m.h.cased && (!was || was.d !== m.h.d)) { const D = R.HEISTS[m.h.d]; setGps([D.ic, D.n, m.h.at[0], m.h.at[1]]); G.gps.heist = 1; flashMsg('👀 Scope it first', 'Get near ' + D.n + ' — the GPS is on it', 3); }
         if (m.h && m.h.st === 'live' && (!was || was.st !== 'live')) { const D = R.HEISTS[m.h.d]; setGps([D.ic, D.n, m.h.at[0], m.h.at[1]]); G.gps.heist = 1; flashMsg('🕵️ The job is on', D.n + ' — follow the GPS', 3.5); SFX.ok(); }
         else if (m.h && m.h.st === 'live' && G.gps && G.gps.heist) { G.gps.x = m.h.at[0]; G.gps.z = m.h.at[1]; }
         if (!m.h) { if (G.gps && G.gps.heist) setGps(null); HeistHold.stop(true); if (was && m.why) { flashMsg('🕵️ Job over', m.why, 3.5); SFX.nope(); } }
@@ -1683,7 +1684,7 @@ const Net = {
       case 'chopped': SFX.cash(); Chop.stop(true); flashMsg('🔧 +' + eur(m.got), 'Stripped the ' + R.VEH[m.k].name + ' for parts. Clean money.', 3); setTimeout(() => rideLabel(), 0); return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
-      case 'turfs': Estate.turf = m.s; Estate.tlv = m.l || Estate.tlv; return;
+      case 'turfs': Estate.turf = m.s; Estate.tlv = m.l || Estate.tlv; Estate.atk = m.a || []; return;
       case 'twp': TWar.show(m); return;
       case 'goaled': SFX.cash(); buzz(40); flashMsg('📓 Goal done: ' + R.GOALS[m.i][0], '+' + eur(m.cash) + (m.rep ? ' · +' + m.rep + ' rep' : ''), 3.5); if (Book.isOpen && $('bookC').querySelector('[data-g],h1')) setTimeout(() => Book.diary(), 0); return;
       case 'feed': {
@@ -1958,6 +1959,7 @@ function findAct() {
     return { k: 'plug', w: 'plug', t: '🧥 The plug — joints and fast gas', key: 'E' };
   }
   if (near(me.pos, R.VAPE_BACK[0], R.VAPE_BACK[1], 3.2)) return { k: 'plug', w: 'vape', t: '💨 Cloud Nine, back room — THC pens', key: 'E' };
+  if (G.money.gang && !me.veh) { const ci = R.CORNERS.findIndex((c) => near(me.pos, c[0], c[1], R.TURF_R)); if (ci >= 0 && Estate.turf[ci] !== G.money.gang) { const on = (Estate.atk || []).find((z) => z[0] === ci && z[1] === G.money.gang); return on ? { k: 'info', t: '⚔️ Moving on ' + R.TURF_NAMES[ci] + ' — hold the corner (' + Math.ceil(on[2] / 60) + 'm)' } : { k: 'take', i: ci, t: '🏴 Take ' + R.TURF_NAMES[ci] + (Estate.turf[ci] ? ' from [' + Estate.turf[ci] + ']' : '') + ' (boss · stash €' + (Estate.turf[ci] ? R.TURF_ATK_COST : R.TURF_CLAIM_COST) + ')', key: 'E' }; } }
   if (Deal.buyer && G.money.pk && near(me.pos, R.DEAL_SPOTS[Deal.buyer.i][0], R.DEAL_SPOTS[Deal.buyer.i][1], 4)) { const P = R.PRODUCTS[Deal.buyer.k | 0]; return { k: 'deal', t: '🤝 Sell them ' + (P ? P.n.toLowerCase() : 'a package'), key: 'E', cr: Deal.buyer.hint ? ['Looks a bit too clean-cut…', 3] : ['Sound enough', 0] }; }
   if (G.money.pk && !me.veh) for (const c of R.DEAL_SPOTS) if (near(me.pos, c[0], c[1], 3.5)) return { k: 'none', t: '🧍 Good spot — buyers come to you', dis: 1 };
   if (near(me.pos, R.FENCE_SPOT[0], R.FENCE_SPOT[1], 4.5) && (G.money.phones || []).length) {
@@ -2049,6 +2051,8 @@ function actFrame(dt) {
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
+  if (a.k === 'take') { if (down) { Net.send({ t: 'turf', i: a.i, a: 'take' }); SFX.pop(); } return; }
+  if (a.k === 'info') return;
   if (a.k === 'graft') { if (down) Graft.start(a.i); else Graft.stop(); return; }
   if (a.k === 'grind') { if (down) Grind.start(a.i, a.ms); else Grind.stop(); return; }
   if (a.k === 'job') { if (down) Job.start(a.i); else Job.stop(); return; }
@@ -2869,13 +2873,14 @@ const Book = {
     const dim = (t) => '<span style="color:#9fb0c0">' + t + '</span>';
     let h = '<h1>🕵️ THE <span>JOB</span></h1>';
     if (!H) {
-      h += '<p>Plan a job with your gang. Everyone picks a role, then the inside man does it. Bigger jobs mean a heavier Garda response, and everything pays more the higher your rank.</p>';
+      h += '<p>Plan a job with your gang. Scope the place, everyone picks a role, then the inside man does it. The take is split, each job has a cooldown, and the fence only launders so much an hour. Bigger jobs mean a heavier Garda response, and everything pays more the higher your rank.</p>';
       h += R.HEISTS.map((D, i) => { const lo = rk < D.rank; return '<div style="padding:8px 0;border-bottom:1px solid #fff2"><b>' + D.ic + ' ' + D.n + '</b> ' + dim('· ' + eur(D.pay[0] * R.PAY_MULT[rk]) + '–' + eur(D.pay[1] * R.PAY_MULT[rk]) + ' · ' + '★'.repeat(D.heat)) + '<br>' + dim(esc(D.d)) + '<br><button class="mb gold" data-hp="' + i + '" style="margin-top:5px"' + (lo ? ' disabled' : '') + '>' + (lo ? 'You need to be a ' + R.RANKS[D.rank][1] : 'Plan it') + '</button></div>'; }).join('');
     } else {
       const D = R.HEISTS[H.d], mine = H.by === me;
       h += '<p><b>' + D.ic + ' ' + D.n + '</b> ' + dim('· ' + (H.st === 'live' ? 'LIVE' : 'planning')) + '</p>';
       h += Object.keys(R.HEIST_ROLES).map((k) => { const r = R.HEIST_ROLES[k], who = H.roles[k], you = who && who[0] === me; return '<div style="padding:7px 0;border-bottom:1px solid #fff2"><b>' + r[0] + ' ' + r[1] + '</b> ' + (who ? '· <b style="color:#7dff9a">' + esc(who[1]) + '</b>' : dim('· empty')) + '<br>' + dim(esc(r[2])) + (H.st === 'plan' ? '<br><button class="mb' + (you ? '' : ' gold') + '" data-hr="' + (you ? '' : k) + '" style="margin-top:5px"' + (who && !you ? ' disabled' : '') + '>' + (you ? 'Drop this role' : who ? 'Taken' : 'Take this role') + '</button>' : '') + '</div>'; }).join('');
-      if (H.st === 'plan') h += (mine ? '<button class="mb red" id="hjGo" style="margin-top:10px">🚨 Start the job</button><button class="mb" id="hjNo">Call it off</button>' : '<p>' + dim('Waiting for the planner to start it. You need an inside man and one other.') + '</p>');
+      if (H.st === 'plan') h += '<div style="margin:10px 0;padding:10px;border-radius:12px;background:' + (H.cased ? '#1d4a2a' : '#3a2f12') + '">' + (H.cased ? '👀 <b>Scouted.</b> You know the place — pick your crew.' : '👀 <b>Scope it first.</b> Get someone from the gang within ' + R.SCOUT_R + ' m of the target for a few seconds (GPS it from your phone). ' + dim('Scouting ' + (H.scout | 0) + '%')) + '</div>';
+      if (H.st === 'plan') h += (mine ? '<button class="mb red" id="hjGo" style="margin-top:10px"' + (H.cased ? '' : ' disabled') + '>🚨 Start the job</button><button class="mb" id="hjNo">Call it off</button>' : '<p>' + dim('Waiting for the planner to start it. You need an inside man and one other.') + '</p>');
       else h += '<p style="margin-top:8px">' + dim('The GPS is on the target. You\'ve ' + fmtMs(Math.max(0, H.left - (performance.now() - (G.heistAt || 0)))) + ' left.') + '</p>';
     }
     h += '<button class="mb" id="hjX">Back</button>';
@@ -3080,9 +3085,9 @@ const Book = {
         { // rules, alliances and beefs
           const others = (G.hq || []).filter((x) => x && x.g && x.g !== P.g).map((x) => x.g), al = D.al || [], ask = D.ask || [], fe = D.feud || [];
           h += '<p style="margin:10px 0 2px"><b>Alliances and beefs</b> <span style="color:#9fb0c0">— allies can\'t mug, stick up, lean on or push each other (1 hour). A beef is a 10 minute war with double mugs.</span></p>';
-          h += others.length ? others.map((g) => { const f = fe.find((z) => z[0] === g); return row('<b>[' + esc(g) + ']</b> <span style="color:#9fb0c0">' + (al.includes(g) ? '🤝 allies' : ask.includes(g) ? '🤝 asked you' : f ? '⚔️ beef ' + Math.ceil(f[1] / 60) + 'm' : '') + '</span>', lead ? sm('A' + g, al.includes(g) ? 'Break' : ask.includes(g) ? 'Accept' : 'Ally', !!f) + sm('B' + g, 'Beef', !!f) : ''); }).join('') : '<p style="color:#9fb0c0;margin:2px 0">No other gangs on the server yet.</p>';
+          h += others.length ? others.map((g) => { const f = fe.find((z) => z[0] === g), rl = (D.rel || []).find((z) => z[0] === g), th = rl ? rl[1] : 0, mood = th <= -70 ? '😡 at war' : th <= -30 ? '😠 hostile' : th <= -8 ? '🙄 sour' : th >= 30 ? '😎 tight' : th >= 8 ? '🙂 decent' : ''; return row('<b>[' + esc(g) + ']</b> <span style="color:#9fb0c0">' + (al.includes(g) ? '🤝 allies' : ask.includes(g) ? '🤝 asked you' : f ? '⚔️ beef ' + Math.ceil(f[1] / 60) + 'm' : '') + (mood ? ' · ' + mood : '') + '</span>', lead ? ((th < 0 || (rl && rl[2] < 0) || f) ? sm('Z' + g, '🕊️ Peace €' + R.PEACE_COST) : '') + sm('A' + g, al.includes(g) ? 'Break' : ask.includes(g) ? 'Accept' : 'Ally', !!f) + sm('B' + g, 'Beef', !!f) : ''); }).join('') : '<p style="color:#9fb0c0;margin:2px 0">No other gangs on the server yet.</p>';
           h += bar('Tags up', D.tags + ' · corners won ' + D.wins);
-          h += '<p style="color:#9fb0c0;margin:6px 0;font-size:13px"><b>Turf wars:</b> stand on a corner with more of your crew than theirs and the push bar fills (up to 3 a second). Win a knock there for a big swing, spray over their tag for +10. Fill it and the corner is yours: the stash gets €150 a level, everyone in the gang gets +10 rep, and the old owners are at war with you for 10 minutes. Corners pay every member each game day.</p>';
+          h += '<p style="color:#9fb0c0;margin:6px 0;font-size:13px"><b>Turf wars:</b> the boss has to declare it first — stand on the corner and pay the stash to take it. Then, for 10 minutes, standing there with more of your crew than theirs fills the push bar (up to 3 a second). Mugging, tagging over and beating a gang\'s lads sours their opinion of you, and at the bottom it's all-out war. Win a knock there for a big swing, spray over their tag for +10. Fill it and the corner is yours: the stash gets €150 a level, everyone in the gang gets +10 rep, and the old owners are at war with you for 10 minutes. Corners pay every member each game day.</p>';
           h += '<p style="color:#9fb0c0;margin:4px 0;font-size:13px">' + R.GRANKS.map((g) => g[1] + ' <b>' + g[0] + '</b> ' + g[2]).join('<br>') + '</p>';
           h += '<button class="mb" id="hLb">🏆 Gang leaderboard</button>';
         }
@@ -3118,6 +3123,7 @@ const Book = {
       else if (k[0] === 't') Net.send({ t: 'turf', a: 'up', i: id });
       else if (k[0] === 'A') Net.send({ t: 'gdip', a: ((D.al || []).includes(k.slice(1)) ? 'break' : 'ally'), g: k.slice(1) });
       else if (k[0] === 'B') Net.send({ t: 'gdip', a: 'beef', g: k.slice(1) });
+      else if (k[0] === 'Z') Net.send({ t: 'gdip', a: 'peace', g: k.slice(1) });
       else if (k[0] === 'r') { const q = D.m.find((z) => z.id === id); Net.send({ t: 'gdip', a: 'rank', id, r: q && q.r === 1 ? 0 : 1 }); }
       else if (k[0] === 'l') send({ a: 'lead', id }); else if (k[0] === 'k') send({ a: 'kick', id });
       else if (k[0] === 'y') send({ a: 'ans', id, yes: 1 }); else if (k[0] === 'n') send({ a: 'ans', id, yes: 0 });
