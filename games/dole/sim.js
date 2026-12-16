@@ -5,12 +5,15 @@
 // Map: a fictional northside Dublin estate. Darndeel (west) and Coalock (east). North is -z.
 
 // ---------------- the map (shared so the server can do line of sight and Garda routes) ----------------
-export const BOUNDS = { x0: -128, x1: 128, z0: -118, z1: 68 };
+export const BOUNDS = { x0: -128, x1: 128, z0: -118, z1: 252 };   // the estate is the north end; the town runs south of it (17 Dec 2026)
 export const RAIL_Z = -108;
 // road bands [x0, z0, x1, z1]
 export const ROADS = [
   [-128, -64, 128, -56], [-128, -4, 128, 4], [-128, 56, 128, 64],
-  [-84, -64, -76, 64], [-4, -64, 4, 64], [76, -64, 84, 64]
+  [-84, -64, -76, 64], [-4, -64, 4, 64], [76, -64, 84, 64],
+  // the town: High Street, the industrial road and the seafront road, and the roads down to them
+  [-128, 96, 128, 104], [-128, 176, 128, 184], [-128, 236, 128, 244],
+  [-84, 64, -76, 184], [-4, 64, 4, 244], [76, 64, 84, 184]
 ];
 // houses: { x0, z0, x1, z1 } is the house itself, door is a point in the front garden, face is the way the front faces
 export const HOUSES = [];
@@ -87,6 +90,89 @@ low(-42.6, -36.6, -37.4, -31.4);
 for (const b of [[110.7,-88.3,115.3,-83.7], [103.6,-94.2,105.9,-91.8], [95.2,-85.2,99.8,-80.6], [111,-89.5,115,-85.5], [117.5,-94.6,121.9,-90.1], [107.1,-83.4,110.9,-79.6], [92.4,-96.5,97.6,-91.3], [112.7,-86.6,117.7,-81.7], [103.6,-96.9,108.3,-92.3], [93.8,-88.8,98.9,-83.8], [115.8,-91.8,120.2,-87.4], [91.1,-92.8,95.2,-88.7], [111.4,-92.2,114.1,-89.6], [89.3,-86.4,94.3,-81.4], [112.6,-91.2,115.4,-88.8]]) low(...b);
 for (const [x, z] of [[-112, -88], [-98, -74], [-116, -72], [18, -88], [36, -78], [58, -90], [66, -72]]) low(x - 0.6, z - 0.9, x + 0.6, z + 0.9);
 
+
+// ---------------- the town (17 Dec 2026) ----------------
+// South of the estate: High Street, the retail park, the canal and park, the industrial estate, the motorway
+// (in a cutting, crossed by bridges) and the seafront. Everything here is shared so the server can do line of sight.
+export const TOWN_WALLS = [];
+const bx = (x0, z0, x1, z1) => [Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)];
+const tallT = (...a) => { const b = bx(...a); SOLIDS.push(b); WALLS.push(b); TOWN_WALLS.push(b); };
+const lowT = (...a) => { const b = bx(...a); WALLS.push(b); TOWN_WALLS.push(b); };
+// buildings: [x0, z0, x1, z1, height, name, face (-1 north, +1 south, 0 none), sign colour, kind]
+export const TOWN_B = [];
+// shops you walk up to: where you stand is "at"
+export const TOWN_SHOPS = [];
+function townShop(id, name, col, b, h, face, kind, o = {}) {
+  const [x0, z0, x1, z1] = b;
+  TOWN_B.push([x0, z0, x1, z1, h, name, face, col, kind]); tallT(x0, z0, x1, z1);
+  const s = Object.assign({ id, name, col, kind, face, b: [x0, z0, x1, z1, h], at: [(x0 + x1) / 2, face < 0 ? z0 - 0.9 : z1 + 1.6] }, o);
+  TOWN_SHOPS.push(s); return s;
+}
+export const shopById = (id) => TOWN_SHOPS.find((s) => s.id === id);
+// High Street, south side (fronts face north onto the road)
+townShop('centro', 'Centro', '#e0262d', [-72, 106.5, -60, 120.5], 5.2, -1, 'shop', { till: 1 });
+townShop('pharma', 'Pharma Plus', '#1f9d63', [-60, 106.5, -48, 120.5], 5.2, -1, 'shop', { till: 1 });
+townShop('vape', 'Cloud Nine Vapes', '#7b3fe0', [-48, 106.5, -36, 120.5], 5.2, -1, 'shop', { till: 1 });
+townShop('pawn', 'Gold & Loan Pawn', '#c79a12', [-36, 106.5, -24, 120.5], 5.2, -1, 'pawn', { till: 1 });
+townShop('credit', 'Northside Credit Union', '#1b5fb5', [-24, 106.5, -12, 120.5], 5.6, -1, 'bank', {});
+townShop('clothes', 'Trackie Palace', '#e07b12', [12, 106.5, 30, 120.5], 5.2, -1, 'clothes', {});
+townShop('booth', 'The Booth', '#15151a', [30, 106.5, 48, 120.5], 5.2, -1, 'studio', {});
+townShop('agent', 'Key Properties', '#2a7f9e', [48, 106.5, 66, 120.5], 5.2, -1, 'agent', {});
+// the retail park (north of High Street, fronts face the car park)
+townShop('super', 'SuperSave', '#d62828', [12, 70, 44, 86], 7.5, 1, 'shop', { till: 1, canopy: 1 });
+townShop('tech', 'Techbox', '#0b57d0', [48, 70, 72, 86], 6.5, 1, 'shop', { till: 1, canopy: 1 });
+// petrol station, chop shop, pub
+townShop('petrol', 'Cofflan Fuels', '#0d7a3a', [100, 130, 122, 140], 4, -1, 'shop', { till: 1 });
+townShop('chop', 'Dazzer\'s Motors', '#4a4f57', [10, 134, 34, 148], 5.5, -1, 'chop', {});
+townShop('pub', 'The Salty Dog', '#8a4b1f', [10, 222, 38, 233.5], 6, 1, 'pub', {});
+// the industrial estate: warehouses (fronts face the industrial road) and the cash-in-transit depot
+townShop('wh1', 'Hollis Haulage', '#59626b', [-70, 162, -30, 174], 8, 1, 'warehouse', {});
+townShop('wh2', 'Pallet World', '#6b5a3f', [-24, 162, -8, 174], 8, 1, 'warehouse', {});
+townShop('wh3', 'Eurofreight', '#3f5a6b', [10, 162, 40, 174], 8, 1, 'warehouse', {});
+townShop('wh4', 'DJ Wholesale', '#6b3f4a', [46, 162, 70, 174], 8, 1, 'warehouse', {});
+townShop('wh5', 'Murphy Cash & Carry', '#4a6b3f', [-70, 188, -30, 202], 8, -1, 'warehouse', {});
+townShop('wh6', 'Tech Returns Ltd', '#3f3f6b', [-24, 188, -8, 202], 8, -1, 'warehouse', {});
+townShop('cit', 'SecureCash', '#1a1a1a', [10, 188, 50, 202], 6.5, -1, 'cit', {});
+// plain buildings: the town flats and a row of seafront amusements
+for (const [x0, z0, x1, z1, h, n] of [[-70, 70, -46, 90, 12, 'flats'], [-42, 70, -12, 90, 12, 'flats'], [-70, 224, -22, 233.5, 5, 'amusements']]) { TOWN_B.push([x0, z0, x1, z1, h, n, 0, '#8d97a1', 'plain']); tallT(x0, z0, x1, z1); }
+// petrol station canopy pillars and pumps
+tallT(94, 116, 94.6, 116.6); tallT(120, 116, 120.6, 116.6); tallT(94, 125, 94.6, 125.6); tallT(120, 125, 120.6, 125.6);
+export const PUMPS = [[99, 120.5], [107, 120.5], [115, 120.5]];
+for (const [x, z] of PUMPS) lowT(x - 0.5, z - 0.4, x + 0.5, z + 0.4);
+// the cash-in-transit depot compound and the chop shop yard
+tallT(8, 186, 52, 186.3); tallT(8, 186, 8.3, 204); tallT(51.7, 186, 52, 204); tallT(8, 203.7, 52, 204);
+tallT(8, 132.7, 8.3, 150); tallT(35.7, 132.7, 36, 150); tallT(8, 149.7, 36, 150);
+// ---- the canal and the motorway: both run in a cutting and can only be crossed at the bridges ----
+export const CANAL = [150, 158], MOTORWAY = [206, 222];
+export const BRIDGES_CANAL = [[-106, -102], [-86, -74], [-6, 6], [40, 44], [74, 86]];   // [x0, x1]: the road bridges are wider than the road
+export const BRIDGES_MWAY = [[-106, -102], [-6, 6], [56, 60]];
+function wallGaps(z0, z1, gaps) {
+  let x = BOUNDS.x0;
+  for (const [a, b] of gaps) { if (a > x) lowT(x, z0, a, z1); x = b; }
+  if (x < BOUNDS.x1) lowT(x, z0, BOUNDS.x1, z1);
+}
+wallGaps(CANAL[0], CANAL[1], BRIDGES_CANAL); wallGaps(MOTORWAY[0], MOTORWAY[1], BRIDGES_MWAY);
+// the park (west) with hedges that hide you from the Gardai, and the sea wall
+export const HEDGES = [
+  [-122, 72, -104, 73], [-110, 80, -109, 94], [-124, 84, -116, 85], [-100, 70, -99, 84],
+  [-120, 112, -100, 113], [-100, 112, -99, 128], [-124, 128, -108, 129], [-112, 128, -111, 144], [-104, 136, -92, 137], [-96, 118, -95, 132],
+  [-122, 162, -106, 163], [-112, 162, -111, 176], [-100, 166, -90, 167], [-124, 176, -116, 177]
+];
+for (const h of HEDGES) tallT(...h);
+// the sea starts past the beach; a low wall keeps you on the sand
+export const SEA_Z = 250;
+lowT(BOUNDS.x0, SEA_Z, BOUNDS.x1, BOUNDS.z1 + 1);
+// where the town's bonfires could go: the beach
+export const BEACH_FIRES = [[-80, 247], [0, 247], [84, 247]];
+// ATMs: [x, z, name]. Phase 2 hangs the robbing off these.
+export const ATMS = [[-14, 105.6, 'Credit Union ATM'], [43.5, 87.4, 'SuperSave ATM'], [118, 129.1, 'Petrol station ATM'], [34, 235.1, 'Salty Dog ATM'], [11, -12.6, 'Estate ATM']];
+export const TOWN_POI = [
+  ['🛒', 'SuperSave', 28, 89.6], ['💻', 'Techbox', 60, 89.6], ['🏪', 'Centro', -66, 105.6], ['💊', 'Pharma Plus', -54, 105.6], ['💨', 'Cloud Nine Vapes', -42, 105.6],
+  ['💍', 'Gold & Loan Pawn', -30, 105.6], ['🏦', 'Credit Union', -18, 105.6], ['👕', 'Trackie Palace', 21, 105.6], ['🎤', 'The Booth', 39, 105.6], ['🔑', 'Key Properties', 57, 105.6],
+  ['⛽', 'Petrol station', 111, 129.1], ['🔧', 'Chop shop', 22, 133.1], ['🍺', 'The Salty Dog', 24, 235.1], ['🏭', 'Industrial estate', 0, 180], ['💼', 'SecureCash depot', 30, 187.1],
+  ['🌳', 'The Park', -108, 120], ['🌉', 'Motorway bridge', 0, 214], ['🏖️', 'Seafront', 0, 247]
+];
+
 // does the segment a->b pass through a box? (2D slab test, each box grown by r)
 function hits(list, ax, az, bx, bz, r = 0) {
   const dx = bx - ax, dz = bz - az;
@@ -118,7 +204,7 @@ export function inView(kind, x, z, yaw, tx, tz) {
 }
 
 // ---- walking and driving round walls: A* on a 1 m grid ----
-const GW = 256, GH = 186, GX0 = -128, GZ0 = -118;
+const GW = 256, GH = 372, GX0 = -128, GZ0 = -118;
 export const FOOT_R = 0.35, CAR_R = 1.2;
 const grids = {};
 function grid(r) {
@@ -239,15 +325,16 @@ export const COPPER = [
 ];
 // holes in the rail fence (x centres)
 export const RAIL_HOLES = [-100, -40, 20, 100];
-// road graph for Garda routes: 7 columns x 3 rows
-const GX = [-124, -80, -40, 0, 40, 80, 124], GZ = [-60, 0, 60];
+// road graph for Garda routes: 7 columns x 6 rows (the estate roads, then High Street, the industrial road and the seafront road)
+const GX = [-124, -80, -40, 0, 40, 80, 124], GZ = [-60, 0, 60, 100, 180, 240];
 export const NODES = [];
 export const ADJ = [];
 for (const z of GZ) for (const x of GX) NODES.push([x, z]);
 for (let i = 0; i < NODES.length; i++) ADJ.push([]);
 const link = (a, b) => { ADJ[a].push(b); ADJ[b].push(a); };
-for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) link(r * 7 + c, r * 7 + c + 1);
-for (const c of [1, 3, 5]) { link(c, 7 + c); link(7 + c, 14 + c); }
+for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) link(r * 7 + c, r * 7 + c + 1);
+for (const c of [1, 3, 5]) for (let r = 0; r < 4; r++) link(r * 7 + c, (r + 1) * 7 + c);
+link(4 * 7 + 3, 5 * 7 + 3);   // only the main road crosses the motorway to the seafront
 
 // ---------------- the game ----------------
 export const DAY_MS = 90000, WEEK_MS = DAY_MS * 7;
@@ -325,6 +412,11 @@ export function crowdAt(x, z) {
   if (x > 84 && x < 124 && z > 4 && z < 52) c += 1;               // right outside the Garda station
   let n = 0; for (const h of HOUSES) if (!h.boarded && Math.hypot(h.door[0] - x, h.door[1] - z) < 18) n++;
   c += Math.min(0.45, n * 0.05);                                  // houses with people at the windows
+  if (z > 94 && z < 124 && x > -74 && x < 68) c += 0.6;            // High Street
+  if (z > 66 && z < 96 && x > 8 && x < 76) c += 0.5;             // the retail park and its car park
+  if (z > 108 && z < 142 && x > 88 && x < 126) c += 0.35;        // the petrol station
+  if (z > 215 && z < 252 && x > -72 && x < 40) c += 0.5;         // the pub and the seafront
+  if (z > 160 && z < 204) c *= 0.25;                              // the industrial estate: dead after dark
   if (z < -64) c *= 0.3;                                          // sites, wasteland, rail line: nobody about
   return Math.min(1, c);
 }
@@ -510,7 +602,7 @@ export const LOANS = [500, 1000, 2000], LOAN_RATE = 1.5, LOAN_DAYS = 2;
 export const LOOKOUT = [-56, -30], LOOKOUT_COST = 50; // the young lads on the wall by the green
 export const PK_COST = 40, MAX_PK = 10, DEAL_RANK = 1;
 export const TILL_MS = 6000, TILL_RANK = 3, TILL_COOL = 240000;
-export const PEDS = 12;
+export const PEDS = 20;
 // where a walker is: along a road edge, on one side's footpath
 export function pedPos(a, b, t, side) {
   const A = NODES[a], B = NODES[b], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, f = Math.min(1, t / L);

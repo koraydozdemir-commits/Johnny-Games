@@ -465,6 +465,9 @@ function makeMaterials() {
   mat('lamp', { color: '#ffc36b', emissive: '#ffae3d', emissiveIntensity: 1.2 });
   mat('wall', { map: tx((x, s) => noiseFill(x, s, '#8e8a83', 0.12, 1000)) }, 3);
   mat('tyre', { color: '#1a1a1a' });
+  mat('water', { color: '#2b6f94', roughness: 0.2, metalness: 0.15 });
+  mat('sand', { map: tx((x, s) => noiseFill(x, s, '#d9c58f', 0.14, 1800)) }, 5);
+  mat('mway', { map: tx((x, s) => noiseFill(x, s, '#2c2f33', 0.1, 1800)) }, 6);
   mat('stripe', { map: tx((x, s) => { for (let i = -s; i < s * 2; i += 32) { x.fillStyle = '#f2c22e'; x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 16, 0); x.lineTo(i + 16 + s, s); x.lineTo(i + s, s); x.fill(); x.fillStyle = '#1c1c1c'; x.beginPath(); x.moveTo(i + 16, 0); x.lineTo(i + 32, 0); x.lineTo(i + 32 + s, s); x.lineTo(i + 16 + s, s); x.fill(); } }) }, 2);
   for (const [k, c] of [['door1', '#b52a2a'], ['door2', '#1f4f9a'], ['door3', '#2f7a46'], ['door4', '#e0b12a'], ['door5', '#f2f2f2']]) mat(k, { color: c, roughness: 0.6 });
   const fence = tx((x, s) => { x.clearRect(0, 0, s, s); x.fillStyle = '#3c4a3f'; for (let i = 0; i < 8; i++) { x.fillRect(i * s / 8 + 3, 6, 6, s - 6); x.beginPath(); x.moveTo(i * s / 8 + 1, 8); x.lineTo(i * s / 8 + 6, 0); x.lineTo(i * s / 8 + 11, 8); x.fill(); } x.fillRect(0, 22, s, 5); x.fillRect(0, s - 26, s, 5); }, 128);
@@ -544,7 +547,8 @@ const LAMPS = [], NODE_MESH = [];
 function buildWorld() {
   const B = R.BOUNDS;
   // ground
-  box(B.x0 - 30, -0.2, B.z0 - 30, B.x1 + 30, 0, B.z1 + 30, 'grass', { tile: 8 });
+  { const [c0, c1] = R.CANAL, [m0, m1] = R.MOTORWAY, X0 = B.x0 - 30, X1 = B.x1 + 30;   // the canal and the motorway run in cuttings
+    box(X0, -0.2, B.z0 - 30, X1, 0, c0, 'grass', { tile: 8 }); box(X0, -0.2, c1, X1, 0, m0, 'grass', { tile: 8 }); box(X0, -0.2, m1, X1, 0, B.z1 + 30, 'grass', { tile: 8 }); }
   // roads + footpaths (footpaths are cut around junctions)
   const H = R.ROADS.filter((r) => r[2] - r[0] > r[3] - r[1]), V = R.ROADS.filter((r) => r[2] - r[0] <= r[3] - r[1]);
   for (const r of R.ROADS) box(r[0], 0, r[1], r[2], 0.02, r[3], 'asphalt');
@@ -563,7 +567,6 @@ function buildWorld() {
   for (const r of V) for (let z = r[1] + 14; z < r[3]; z += 24) if (!H.some((h) => z > h[1] - 4 && z < h[3] + 4)) lamp(r[0] - 1.2, z, 2), lamp(r[2] + 1.2, z + 12, -2);
   // boundary walls (M50 embankment to the north, Malahide Road to the east)
   box(B.x0 - 1, 0, B.z0 - 6, B.x1 + 1, 3, B.z0 - 4, 'wall', { solid: true });
-  box(B.x0 - 1, 0, B.z1, B.x1 + 1, 2.6, B.z1 + 1, 'wall', { solid: true });
   box(B.x0 - 1, 0, B.z0 - 6, B.x0, 2.6, B.z1, 'wall', { solid: true });
   box(B.x1, 0, B.z0 - 6, B.x1 + 1, 2.6, B.z1, 'wall', { solid: true });
   box(B.x0 - 30, 0, B.z0 - 30, B.x1 + 30, 6, B.z0 - 6, 'grass', { tile: 8 }); // the embankment
@@ -636,9 +639,87 @@ function buildWorld() {
   sign(60, 2.1, fz + 0.06, 5, 1, 0, ['DANGER', 'Keep off the tracks'], '#c9302c');
   // ----- copper: what you strip -----
   R.COPPER.forEach((c, i) => copperProp(c, i));
+  buildTown();
   // merge everything static
   for (const k in STATIC) { const m = new THREE.Mesh(mergeGeos(STATIC[k]), MAT[k].m); m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); }
 }
+
+// ======================= the town (17 Dec 2026) =======================
+const MWAY = [];
+function townBuilding(b) {
+  const [x0, z0, x1, z1, h, name, face, col, kind] = b, cx = (x0 + x1) / 2, w = x1 - x0;
+  const m = kind === 'warehouse' ? 'corr' : kind === 'cit' ? 'station' : kind === 'plain' ? (name === 'flats' ? 'dash2' : 'dash3') : kind === 'pub' ? 'brick' : kind === 'chop' ? 'rust2' : (x0 < 0 && z0 > 100 && z0 < 110) || name === 'Trackie Palace' || name === 'Key Properties' ? 'brick' : 'shopW';
+  box(x0, 0, z0, x1, h, z1, m); box(x0 - 0.25, h, z0 - 0.25, x1 + 0.25, h + 0.4, z1 + 0.25, 'dark');
+  if (!face) { // flats: a row of windows front and back
+    if (name === 'flats') for (let y = 2.4; y < h - 1; y += 3) for (let x = x0 + 2; x < x1 - 1.5; x += 4) { box(x, y, z1, x + 1.6, y + 1.5, z1 + 0.08, 'glass'); box(x, y, z0 - 0.08, x + 1.6, y + 1.5, z0, 'glass'); }
+    return;
+  }
+  const zf = face < 0 ? z0 : z1, o = face < 0 ? -1 : 1, signW = Math.min(w - 1, 6);
+  if (kind === 'warehouse' || kind === 'cit') {
+    for (let k = 0; k < Math.max(1, Math.floor(w / 14)); k++) { const dx = x0 + w * (k + 0.5) / Math.max(1, Math.floor(w / 14)); box(dx - 2.6, 0, zf + (o > 0 ? 0 : -0.2), dx + 2.6, 4.2, zf + (o > 0 ? 0.2 : 0), 'dark'); box(dx - 2.6, 4.2, zf + (o > 0 ? 0 : -0.25), dx + 2.6, 4.45, zf + (o > 0 ? 0.25 : 0), 'yellow'); }
+    sign(cx, h - 1.2, zf + o * 0.3, signW, 1.5, face < 0 ? Math.PI : 0, [name], col);
+    return;
+  }
+  const gl = kind === 'chop' ? [x0 + 1.5, x0 + 9] : [x0 + 1.2, x1 - 1.2];
+  box(gl[0], 0.3, face < 0 ? z0 - 0.15 : z1, gl[1], Math.min(3.6, h - 1.7), face < 0 ? z0 : z1 + 0.15, 'shopGlass');
+  if (kind === 'chop') { box(x0 + 11, 0, z0 - 0.2, x1 - 2, 3.8, z0, 'dark'); box(x0 + 11, 3.8, z0 - 0.25, x1 - 2, 4.05, z0, 'yellow'); }
+  sign(cx, h - 0.95, zf + o * 0.22, signW, 1.3, face < 0 ? Math.PI : 0, [name], col, col === '#15151a' || col === '#c79a12' ? '#ffd23a' : '#ffffff');
+  if (kind === 'pub') { for (let x = x0 + 3; x < x1 - 2; x += 7) { box(x, 0, z1 + 1.2, x + 1.4, 0.9, z1 + 2.4, 'wood'); } }
+}
+function buildTown() {
+  const B = R.BOUNDS, X0 = B.x0 - 30, X1 = B.x1 + 30, [c0, c1] = R.CANAL, [m0, m1] = R.MOTORWAY;
+  // the canal: a channel with water, retaining walls and bridges
+  box(X0, -1.5, c0, X1, -1.4, c1, 'mud'); box(X0, -1.4, c0, X1, -0.4, c1, 'water');
+  box(X0, -1.5, c0, X1, -0.01, c0 + 0.3, 'concrete'); box(X0, -1.5, c1 - 0.3, X1, -0.01, c1, 'concrete');
+  for (const [a, b] of R.BRIDGES_CANAL) {
+    box(a, -0.6, c0, b, 0.02, c1, 'concrete');
+    if (b - a < 6) { box(a, 0.02, c0, b, 0.12, c1, 'pave'); box(a, 0.12, c0, a + 0.14, 1.1, c1, 'metal'); box(b - 0.14, 0.12, c0, b, 1.1, c1, 'metal'); }
+    else { box(a, 0.02, c0, a + 0.3, 1, c1, 'concrete'); box(b - 0.3, 0.02, c0, b, 1, c1, 'concrete'); }
+  }
+  // the motorway: sunk in a cutting, with lanes, a central barrier, and bridges over it
+  box(X0, -2.1, m0, X1, -2, m1, 'mway'); box(X0, -2.1, m0, X1, -0.01, m0 + 0.4, 'concrete'); box(X0, -2.1, m1 - 0.4, X1, -0.01, m1, 'concrete');
+  box(X0, -2, (m0 + m1) / 2 - 0.4, X1, -1.2, (m0 + m1) / 2 + 0.4, 'concrete');
+  for (const lz of [m0 + 4.2, m1 - 4.2]) for (let x = B.x0; x < B.x1; x += 8) box(x, -1.99, lz - 0.08, x + 4, -1.98, lz + 0.08, 'white');
+  for (const z of [m0 + 0.8, m1 - 0.8]) box(X0, -1.99, z - 0.1, X1, -1.98, z + 0.1, 'yellow');
+  for (const [a, b] of R.BRIDGES_MWAY) {
+    box(a, -0.9, m0, b, 0.02, m1, 'concrete');
+    if (b - a < 6) { box(a, 0.02, m0, b, 0.12, m1, 'pave'); box(a, 0.12, m0, a + 0.14, 1.1, m1, 'metal'); box(b - 0.14, 0.12, m0, b, 1.1, m1, 'metal'); }
+    else { box(a, 0.02, m0, a + 0.3, 1, m1, 'concrete'); box(b - 0.3, 0.02, m0, b, 1, m1, 'concrete'); }
+  }
+  sign(-30, 5.4, m0 - 1, 9, 1.6, Math.PI, ['M1 ▸ Dundalk · Belfast'], '#1f6b3c');
+  for (let i = 0; i < 9; i++) { const east = i % 2 === 0, mm = new THREE.Group(), car = i % 4 === 3 ? vanModel('#d8d8d8') : carModel(['#9c1e1e', '#2a4f8c', '#c9c9c9', '#2f3b2e', '#d6a820'][i % 5]); mm.add(car); mm.rotation.y = east ? Math.PI / 2 : -Math.PI / 2; scene.add(mm); MWAY.push({ m: mm, x: -140 + i * 33, z: east ? m0 + 11.5 : m1 - 11.5, v: (east ? 1 : -1) * (16 + (i * 7) % 11) }); }
+  // surfaces
+  box(6, 0, 88, 76, 0.04, 94.2, 'asphalt'); for (let x = 10; x < 74; x += 4.5) box(x, 0.05, 89.5, x + 0.12, 0.06, 94, 'white');
+  box(-72, 0, 124, -8, 0.04, 148, 'asphalt'); for (let x = -70; x < -8; x += 4.5) { box(x, 0.05, 126, x + 0.12, 0.06, 131, 'white'); box(x, 0.05, 141, x + 0.12, 0.06, 146, 'white'); }
+  box(8, 0, 124, 36, 0.04, 134, 'concrete'); box(88, 0, 108, 126, 0.04, 142, 'concrete');
+  box(-74, 0, 159, 74, 0.04, 174, 'concrete'); box(-74, 0, 186, 56, 0.04, 204, 'concrete');
+  // High Street frontage
+  box(-74, 0, 106, 70, 0.1, 106.6, 'pave');
+  // shops and buildings
+  for (const b of R.TOWN_B) townBuilding(b);
+  for (const s of R.TOWN_SHOPS) if (s.canopy) { const [x0, , x1, z1] = s.b; box(x0, 4.6, z1, x1, 5.3, z1 + 3, 'dark'); }
+  // petrol station: canopy, pillars, pumps
+  box(92, 5, 114, 122, 5.7, 127, 'dark'); box(92, 4.8, 114, 122, 5, 127, 'green');
+  for (const [x, z] of [[94, 116], [120, 116], [94, 125], [120, 125]]) box(x, 0, z, x + 0.6, 5, z + 0.6, 'steel');
+  for (const [x, z] of R.PUMPS) { box(x - 0.5, 0, z - 0.4, x + 0.5, 1.5, z + 0.4, 'red'); box(x - 0.4, 1.1, z - 0.42, x + 0.4, 1.4, z - 0.38, 'black'); }
+  // the chop shop: a stack of tyres and a car on a ramp
+  for (let k = 0; k < 5; k++) box(12 + (k % 3) * 1.2, k < 3 ? 0 : 0.7, 126 + (k % 2) * 1.2, 13 + (k % 3) * 1.2, k < 3 ? 0.7 : 1.4, 127 + (k % 2) * 1.2, 'tyre');
+  // the CIT depot compound: fencing is drawn as palisade
+  box(8, 0, 186, 52, 2.6, 186.3, 'palisade'); box(8, 0, 186, 8.3, 2.6, 204, 'palisade'); box(51.7, 0, 186, 52, 2.6, 204, 'palisade'); box(8, 0, 203.7, 52, 2.6, 204, 'palisade');
+  // seafront: promenade, beach, sea wall and sea
+  box(B.x0, 0, 246, B.x1, 0.1, 249, 'pave'); box(B.x0, 0, 249, B.x1, 0.06, R.SEA_Z + 0.2, 'sand', { tile: 5 }); box(X0, -0.1, R.SEA_Z, X1, 0.07, B.z1 + 60, 'water');
+  box(B.x0, 0, 245.8, B.x1, 0.9, 246.1, 'concrete');
+  for (let x = B.x0 + 8; x < B.x1; x += 24) lamp(x, 247.5, 1);
+  // the park: trees, benches and hedges you can hide behind
+  for (const h of R.HEDGES) box(h[0], 0, h[1], h[2], 1.9, h[3], 'hedge');
+  for (let i = 0; i < 46; i++) { const x = -126 + rnd(i + 200) * 38, z = 68 + rnd(i + 300) * 106; if ((z > 92 && z < 108) || (z > 148 && z < 160) || R.HEDGES.some((h) => x > h[0] - 3 && x < h[2] + 3 && z > h[1] - 3 && z < h[3] + 3)) continue; tree(x, z, 0.9 + rnd(i) * 0.5); }
+  for (const [x, z, r] of [[-108, 100, 0], [-96, 124, 1], [-114, 140, 0], [-100, 168, 1]]) { box(x - 1.1, 0.45, z - 0.3, x + 1.1, 0.55, z + 0.3, 'wood'); box(x - 1.1, 0.5, z + (r ? 0.3 : -0.3), x + 1.1, 1.0, z + (r ? 0.4 : -0.4), 'wood'); }
+  // the town car park and the retail park have trees round the edge
+  for (let x = -70; x < -8; x += 14) tree(x, 150.3 - 3, 0.8);
+  // everything solid in the town is a collision box
+  for (const w of R.TOWN_WALLS) BOXES.push(w);
+}
+function mwayFrame(dt) { for (const c of MWAY) { c.x += c.v * dt; if (c.x > 150) c.x = -150; if (c.x < -150) c.x = 150; c.m.position.set(c.x, -2, c.z); } }
 // a house in local coordinates: u along the terrace (0..6), v from the front wall into the house (0..8)
 function house(h, i, wm, dm) {
   const fx = h.face[0], fz = h.face[1];
@@ -1221,7 +1302,7 @@ function updateCamera(dt) {
 
 const OCC = [];
 function occluded(ax, ay, az, bx, by, bz) {
-  if (!OCC.length) { for (const h of R.HOUSES) OCC.push([h.x0, 0, h.z0, h.x1, 7.3, h.z1]); for (const b of R.BUILDINGS) OCC.push([b[0], 0, b[1], b[2], b[4] + 0.5, b[3]]); }
+  if (!OCC.length) { for (const h of R.HOUSES) OCC.push([h.x0, 0, h.z0, h.x1, 7.3, h.z1]); for (const b of R.BUILDINGS) OCC.push([b[0], 0, b[1], b[2], b[4] + 0.5, b[3]]); for (const b of R.TOWN_B) OCC.push([b[0], 0, b[1], b[2], b[4] + 0.5, b[3]]); }
   const d = [bx - ax, by - ay, bz - az], o = [ax, ay, az];
   for (const b of OCC) {
     let t0 = 0, t1 = 0.97, ok = true;
@@ -2430,10 +2511,10 @@ function hudFrame(dt) {
 }
 // ----- minimap (north up) -----
 let miniStatic = null;
-const MINI = { s: 0, cx: 0, cz: -25 };
+const MINI = { s: 0, cx: 0, cz: -25, N: 400, span: 400 };
 function buildMiniStatic() {
-  const c = document.createElement('canvas'), N = 300; c.width = c.height = N; const x = c.getContext('2d');
-  const W = R.BOUNDS, span = 270; MINI.s = N / span; MINI.cx = 0; MINI.cz = (W.z0 + W.z1) / 2;
+  const c = document.createElement('canvas'), N = MINI.N; c.width = c.height = N; const x = c.getContext('2d');
+  const W = R.BOUNDS, span = MINI.span; MINI.s = N / span; MINI.cx = 0; MINI.cz = (W.z0 + W.z1) / 2;
   const P = (wx, wz) => [(wx - MINI.cx) * MINI.s + N / 2, (wz - MINI.cz) * MINI.s + N / 2];
   const rect = (x0, z0, x1, z1, col) => { const a = P(x0, z0), b = P(x1, z1); x.fillStyle = col; x.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); };
   x.fillStyle = '#3f5c35'; x.fillRect(0, 0, N, N);
@@ -2442,17 +2523,23 @@ function buildMiniStatic() {
   for (const h of R.HOUSES) rect(h.x0, h.z0, h.x1, h.z1, h.boarded ? '#7a6f60' : '#bdb3a2');
   for (const b of R.BUILDINGS) rect(b[0], b[1], b[2], b[3], '#8d97a1');
   rect(-124, -98, -84, -66, '#6b5a40'); rect(6, -98, 76, -66, '#6b5a40'); rect(86, -98, 124, -66, '#5e4a3e');
+  rect(W.x0, R.CANAL[0], W.x1, R.CANAL[1], '#2b6f94'); rect(W.x0, R.MOTORWAY[0], W.x1, R.MOTORWAY[1], '#1d1f22'); rect(W.x0, R.SEA_Z, W.x1, W.z1 + 6, '#2b6f94'); rect(W.x0, 246, W.x1, R.SEA_Z, '#d9c58f');
+  rect(-128, 66, -88, 148, '#47713a'); rect(-128, 160, -88, 178, '#47713a');
+  for (const r of R.ROADS) rect(r[0], r[1], r[2], r[3], '#2b2d30');
+  for (const [a, b] of R.BRIDGES_CANAL) rect(a, R.CANAL[0], b, R.CANAL[1], '#8d8a84'); for (const [a, b] of R.BRIDGES_MWAY) rect(a, R.MOTORWAY[0], b, R.MOTORWAY[1], '#8d8a84');
+  for (const b of R.TOWN_B) rect(b[0], b[1], b[2], b[3], b[8] === 'warehouse' ? '#6b6f74' : b[8] === 'cit' ? '#3a3f46' : '#8d97a1');
+  for (const h of R.HEDGES) rect(h[0], h[1], h[2], h[3], '#2e5a2a');
   const h = R.HOUSES[G.house]; if (h) rect(h.x0, h.z0, h.x1, h.z1, '#3ad154');
   miniStatic = c;
 }
 function miniFrame() {
   const cv = $('mini'); if (!miniStatic) return;
   const w = cv.clientWidth, dpr = Math.min(2, devicePixelRatio || 1); if (cv.width !== w * dpr) { cv.width = cv.height = w * dpr; }
-  const x = cv.getContext('2d'), N = cv.width, me = G.me, zoom = 2.2;
-  const k = N / 300 * zoom, ox = me.pos.x, oz = me.pos.z;
-  const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + 150) * k - (((ox - MINI.cx) * MINI.s + 150) * k - N / 2), ((wz - MINI.cz) * MINI.s + 150) * k - (((oz - MINI.cz) * MINI.s + 150) * k - N / 2)];
+  const x = cv.getContext('2d'), N = cv.width, me = G.me, zoom = 3.25, H0 = MINI.N / 2;
+  const k = N / MINI.N * zoom, ox = me.pos.x, oz = me.pos.z;
+  const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + H0) * k - (((ox - MINI.cx) * MINI.s + H0) * k - N / 2), ((wz - MINI.cz) * MINI.s + H0) * k - (((oz - MINI.cz) * MINI.s + H0) * k - N / 2)];
   x.fillStyle = '#2b3a2a'; x.fillRect(0, 0, N, N);
-  const o = P(MINI.cx - 150 / MINI.s, MINI.cz - 150 / MINI.s); x.drawImage(miniStatic, o[0], o[1], 300 * k, 300 * k);
+  const o = P(MINI.cx - H0 / MINI.s, MINI.cz - H0 / MINI.s); x.drawImage(miniStatic, o[0], o[1], MINI.N * k, MINI.N * k);
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6 + 1.5 * ((Estate.tlv || [])[i] | 0)); } }); R.HQS.forEach((H, i) => dot(H.at[0], H.at[1], '', 0, ((G.hq || [])[i] || {}).g ? '🏴' : H.ic)); dot(R.GYM[0], R.GYM[1] - 3, '', 0, '🥋'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
   dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
@@ -2480,6 +2567,7 @@ function destinations() {
   D.push(['📮', 'An Pósta', R.POST[0], R.POST[1] + 3], ['⚖️', 'Scrapyard', R.SCRAP[0], R.SCRAP[1]], ['🛴', 'Kujo & Bits', R.BIKE[0], R.BIKE[1] + 3], ['🍟', 'Charlie\'s Chipper', R.SHOPS[1][0], R.POST[1] + 3], ['🏇', 'Lucky Bets', R.BOOKIES[0], R.BOOKIES[1] + 3], ['🍺', 'The Offie', R.TILLS[0][0], R.TILLS[0][1] + 3],
     ['📱', 'The Fixer', R.FENCE_SPOT[0], R.FENCE_SPOT[1] + 1], ...R.HQS.map((H) => [H.ic, H.n, H.at[0], H.at[1]]), ['🥋', "Dessie's MMA", R.GYM[0], R.GYM[1] + 1], ['💸', 'Mags', R.LENDER[0], R.LENDER[1]], ['🕶️', 'Koray Mc', R.GLOCK_SPOT[0], R.GLOCK_SPOT[1]], ['🔥', 'The Bonfire', R.BONFIRE[0], R.BONFIRE[1]], ['🧥', 'The Plug', R.SUPPLIER[0], R.SUPPLIER[1]], ['🐎', 'Sulky Sunday', R.SULKY.at[0], R.SULKY.at[1]], ['👦', 'The lookouts', R.LOOKOUT[0], R.LOOKOUT[1]]);
   R.JOBS.forEach((j) => D.push([j[3], j[2].replace(/ for the community scheme$/, ''), j[0], j[1]]));
+  for (const t of R.TOWN_POI) D.push(t);
   return D;
 }
 const GOAL_DEST = { 0: 'An Pósta', 1: 'Scrapyard', 2: 'Kujo & Bits', 6: 'Litter-picking', 7: 'The Lock-up', 8: 'The Fixer', 9: 'The Plug', 10: 'The Offie', 12: 'Your gaff', 13: 'Lucky Bets' };
@@ -2524,9 +2612,9 @@ const FMap = {
   close() { this.isOpen = false; G.fmapOpen = false; $('fmap').classList.remove('open'); },
   render() {
     const cv = $('fmC'), N = Math.floor(Math.min(innerHeight - 24, innerWidth * 0.6, 520)), dpr = Math.min(2, devicePixelRatio || 1);
-    cv.style.width = cv.style.height = N + 'px'; cv.width = cv.height = N * dpr; const x = cv.getContext('2d'), k = N * dpr / 300;
+    cv.style.width = cv.style.height = N + 'px'; cv.width = cv.height = N * dpr; const x = cv.getContext('2d'), k = N * dpr / MINI.N;
     x.imageSmoothingEnabled = true; x.drawImage(miniStatic, 0, 0, N * dpr, N * dpr);
-    const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + 150) * k, ((wz - MINI.cz) * MINI.s + 150) * k], D = destinations(); this.D = D; this.P = P; this.dpr = dpr;
+    const P = (wx, wz) => [((wx - MINI.cx) * MINI.s + MINI.N / 2) * k, ((wz - MINI.cz) * MINI.s + MINI.N / 2) * k], D = destinations(); this.D = D; this.P = P; this.dpr = dpr;
     x.textAlign = 'center'; x.textBaseline = 'middle';
     D.forEach((d) => { const p = P(d[2], d[3]); x.font = (18 * dpr) + 'px sans-serif'; x.fillText(d[0], p[0], p[1]); });
     if (G.gps) { const p = P(G.gps.x, G.gps.z); x.strokeStyle = '#ffd23a'; x.lineWidth = 3 * dpr; x.beginPath(); x.arc(p[0], p[1], 14 * dpr, 0, 7); x.stroke(); }
@@ -3284,7 +3372,7 @@ function frame(now) {
     if (G.me && G.me.ready) { animatePlayer(G.me, dt); hopFrame(dt); }
     updateRemotes(dt);
     siren = updateGardai(dt); G.gardaiNear = siren > 0.2;
-    gpsFrame(); poiFrame(); trainFrame(); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
+    gpsFrame(); poiFrame(); trainFrame(); mwayFrame(dt); horseFrame(dt); queueFrame(); copperFrame(); bikesFrame(); pedsFrame(dt); Estate.frame(); Sparks.frame(dt);
     hudFrame(dt); Knock.frame(dt); knockFrame(); flagFrame(); hqFrame();
     miniT -= dt; if (miniT <= 0) { miniT = 0.1; miniFrame(); }
   } else { G.cam.yaw += dt * 0.05; horseFrame(dt); }
