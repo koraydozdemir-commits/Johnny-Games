@@ -271,6 +271,7 @@ body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,bo
   <button class="mb gold" id="mAdmin" style="display:none">🛡️ Admin panel</button>
   <button class="mb" id="mParka" style="display:none"></button>
   <button class="mb" id="mDiary">📓 Dole Diary</button>
+  <button class="mb" id="mPhone">📱 Phone</button>
   <button class="mb" id="mFeed">📱 Grapevine</button>
   <button class="mb" id="mEmb">🛡️ Emblem</button>
   <button class="mb" id="mPhoto">📷 Photo mode</button>
@@ -305,7 +306,7 @@ const LS = {
 const settings = Object.assign({ sens: 1, snd: true, gfx: TOUCH ? 1 : 2, veh: 1 }, LS.get('jg_dole_set', {}));
 const saveSettings = () => LS.set('jg_dole_set', settings);
 // progress + stats (rewards.js reads stats for Johnny Bucks milestones)
-const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', goals: 0, parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
+const SAVE = Object.assign({ cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pd: [0, 0, 0], fo: 0, fw: [-1, -1, -1], prop: 0, pup: 0, vault: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '', goals: 0, parka: 0, pw: 1, stats: { dole: 0, kg: 0, esc: 0, caught: 0, bikes: 0, phones: 0, robs: 0, deals: 0, won: 0, wh: 0 } }, LS.get('jg_dole_v1', {}));
 const saveGame = () => LS.set('jg_dole_v1', SAVE);
 if (TOUCH) document.documentElement.classList.add('touch');
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach((e) => document.addEventListener(e, (ev) => ev.preventDefault(), { passive: false }));
@@ -1079,7 +1080,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { feed: [], hq: [], hqd: null, cars: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { feed: [], hq: [], hqd: null, cars: [], sms: [], orders: [], sms: [], orders: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -1158,7 +1159,7 @@ function makePlayer(info, isMe) {
   return { id: info.id, name: info.name, wear: cleanWear(info.wear), isMe: !!isMe,
     pos: new THREE.Vector3((info.pos || [0, 0])[0], 0, (info.pos || [0, 0])[1]), vel: new THREE.Vector3(), face: info.yaw || 0,
     anim: 0, walk: 0, root: new THREE.Group(), rideG: new THREE.Group(), model: null, rig: null, tgt: null, ready: false,
-    pa: !!info.pa, em: info.em || null, rc: info.rc | 0, veh: info.veh | 0, vehShown: -1, vehObj: null, heat: info.heat | 0, home: !!info.home, cells: false, spd: 0, stun: 0 };
+    pa: !!info.pa, fw: info.fw || [-1, -1, -1], em: info.em || null, rc: info.rc | 0, veh: info.veh | 0, vehShown: -1, vehObj: null, heat: info.heat | 0, home: !!info.home, cells: false, spd: 0, stun: 0 };
 }
 async function preparePlayer(a) {
   const av = await buildAvatar(a); a.model = av.g; a.rig = av.rig; a.clip = av.clip;
@@ -1166,7 +1167,7 @@ async function preparePlayer(a) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.12; a.shadow = sh; a.root.add(sh);
   a.ready = true; scene.add(a.root);
-  refreshParka(a);
+  refreshParka(a); refreshFit(a);
   if (!a.isMe) refreshPlate(a);
   else { // a marker you can see through walls, so you never lose yourself behind a house
     const t = canvasTex(64, (x, s) => { x.fillStyle = '#3ad154'; x.strokeStyle = '#000'; x.lineWidth = 4; x.beginPath(); x.moveTo(s / 2, s - 6); x.lineTo(8, 10); x.lineTo(s - 8, 10); x.closePath(); x.fill(); x.stroke(); });
@@ -1545,7 +1546,7 @@ const Net = {
         G.players.clear(); G.players.set(m.id, me); me.id = m.id; me.name = m.name;
         for (const p of m.players) if (p.id !== m.id) addRemote(p);
         G.clkBase = m.clk; G.clkAt = performance.now(); G.house = m.house;
-        setCopper(m.copper); setBikes(m.bikes); setCars(m.cars || []); setTags(m.tags || ''); TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
+        setCopper(m.copper); setBikes(m.bikes); setCars(m.cars || []); setTags(m.tags || ''); G.orders = m.orders || []; TILLS_OK = m.tills || '1'; Estate.setPallets(m.pallets || ''); Estate.setFire(m.fire | 0, m.lit | 0); Sulky.set(m.sk || { ph: 'idle' }); G.hq = m.hq || []; G.gemb = m.gemb || {}; if (SAVE.gang && G.gemb[SAVE.gang]) SAVE.gemb = G.gemb[SAVE.gang]; G.feed = m.feed || []; Estate.turf = m.turfs || []; Estate.tlv = m.tlv || []; G.train = { at: performance.now() + m.train.in, dir: m.train.dir };
         const h = R.HOUSES[m.house]; me.pos.set(h.door[0], 0, h.door[1]); me.face = Math.atan2(h.face[0], h.face[1]); me.veh = 0; rideLabel();
         G.cam.yaw = Math.atan2(h.face[0], h.face[1]); G.camT = me.pos.clone(); G.state = 'play'; document.body.classList.add('playing');
         buildMiniStatic();
@@ -1624,7 +1625,7 @@ const Net = {
       case 'heistdone': { SFX.cash(); HeistHold.stop(true); const D = R.HEISTS[m.d]; flashMsg('🕵️ ' + D.n + ' done: ' + eur(m.got) + ' for you', 'Total take ' + eur(m.total) + (m.driven ? ' (getaway bonus)' : '') + ' — now lose the Gardaí', 4.5); return; }
       case 'tills': TILLS_OK = m.s; return;
       case 'cars': { setCars(m.c); if (m.by && m.by === me.id) { Wire.stop(true); me.veh = m.k; rideLabel(); SFX.snap(); flashMsg('🔓 You nicked a ' + R.VEH[m.k].name + '!', 'Take it to the fixer or the chop shop in town', 3.5); } return; }
-      case 'fixed': SFX.cash(); Book.close(); flashMsg('💶 +' + eur(m.got), 'The fixer took the ' + R.VEH[m.k].name + '. No questions asked.', 3); setTimeout(() => rideLabel(), 0); return;
+      case 'fixed': SFX.cash(); Book.close(); flashMsg('💶 +' + eur(m.got), 'The fixer took the ' + R.VEH[m.k].name + (m.bonus ? ' — including the ' + eur(m.bonus) + ' order bonus' : '. No questions asked.'), 3); setTimeout(() => rideLabel(), 0); return;
       case 'chopped': SFX.cash(); Chop.stop(true); flashMsg('🔧 +' + eur(m.got), 'Stripped the ' + R.VEH[m.k].name + ' for parts. Clean money.', 3); setTimeout(() => rideLabel(), 0); return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
@@ -1644,6 +1645,12 @@ const Net = {
       case 'hqd': G.hqd = m; Book.hqRender(); return;
       case 'hqreq': SFX.ok(); flashMsg('🚪 ' + m.n + ' is knocking', 'Open the hideout door to let them in', 3.4); return;
       case 'tags': setTags(m.s); return;
+      case 'sms': G.sms.unshift({ from: m.from, ic: m.ic, body: m.body, at: Date.now() }); if (G.sms.length > 40) G.sms.pop(); SFX.pop(); flashMsg(m.ic + ' ' + m.from, m.body, 4.5); phoneBadge(); if (Book.phoneOpen) Book.phone(Book.phoneTab); return;
+      case 'orders': G.orders = m.l || []; if (Book.phoneOpen) Book.phone(Book.phoneTab); return;
+      case 'fit': { const q = G.players.get(m.id); if (q) { q.fw = m.w; refreshFit(q); } return; }
+      case 'cbought': SFX.cash(); flashMsg('🛍️ ' + R.CLOTHES[m.id].n, 'Looking sharp. It\'s on.', 2.5); setTimeout(() => Book.clothes(), 0); return;
+      case 'pbought': SFX.cash(); flashMsg('🔑 ' + m.n + ' is yours', 'Your door is on the High Street — the safe and rent are in there', 4); sms('Key Properties', '🔑', 'Congrats on the ' + m.n + '. Rent goes straight in the safe every day.'); setTimeout(() => Book.prop(), 0); return;
+      case 'rent': SFX.cash(); flashMsg('🏠 +' + eur(m.n) + ' rent', 'It\'s in your safe at the flat', 2.5); return;
       case 'tagok': SFX.cash(); Spray.stop(true); flashMsg(m.over ? '🎨 Sprayed over them' : '🎨 Tagged', m.over ? 'They\'ll see that. +rep' : 'Your emblem is on the wall — it marks your turf', 3); return;
       case 'bang': bangFx(m); return;
       case 'shotmiss': flashMsg('💨 Missed!', 'Line it up — you\'ve still got a shot', 2); if (G.shootHold) { G.shootHold.until = performance.now() + 4000; window.__shootT = G.shootHold; } return;
@@ -1665,9 +1672,9 @@ const Net = {
       case 'scratched': if (m.got) SFX.cash(); else SFX.nope(); flashMsg(m.got ? '🎟️ Winner! ' + eur(m.got) : '🎟️ Nothing. Absolutely robbed.', '', 1.6); return;
       case 'upgd': SFX.cash(); flashMsg(R.UPG[m.k][1] + ' sorted', R.UPG[m.k][3], 2.5); return;
       case 'glocked': SFX.cash(); flashMsg(m.a === 'gang' ? '🔫 Your gang is tooled up' : '🔫 You\'re carrying now', m.a === 'gang' ? 'Every member hits harder in a knock and mugs bigger hauls' : 'You hit harder in a knock and mugs take half again as much', 3.4); return;
-      case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' packages', 'Stand on a corner (📦 on the map) and buyers come to you', 3); return;
+      case 'gotpk': SFX.ok ? SFX.ok() : SFX.pop(); flashMsg('📦 Got ' + m.n + ' ' + R.PRODUCTS[m.k | 0].n.toLowerCase(), 'Stand on a 📦 spot on the map and buyers come to you', 3); return;
       case 'buyer': Deal.set(m); return;
-      case 'dealt': Deal.set({ gone: 1 }); if (m.u) { SFX.whistle(); flashMsg('🚨 Undercover Garda!', 'Should have trusted your gut', 2.5); } else { SFX.cash(); flashMsg('🤝 +' + eur(m.got), '', 1.4); } return;
+      case 'dealt': Deal.set({ gone: 1 }); if (m.u) { SFX.whistle(); flashMsg('🚨 Undercover Garda!', 'Should have trusted your gut', 2.5); } else { SFX.cash(); flashMsg('🤝 +' + eur(m.got), R.PRODUCTS[m.k | 0] ? R.PRODUCTS[m.k | 0].n : '', 1.4); } return;
       case 'changed': flashMsg('👕 Fresh tracksuit on', m.h ? 'They\'re still looking, but not for you in that' : 'The description doesn\'t match any more — you\'re grand', 2.5); if (Gaff.isOpen) Gaff.render(); return;
       case 'boughtg': SFX.cash(); flashMsg('⚙️ Bought a ' + R.GRINDERS[m.k].name, 'Look for 🔒 bikes outside the shops and in gardens', 2.5); setTimeout(() => Shop.render(), 0); return;
       case 'copper': setCopper(m.s); if (m.by && m.by === me.id) { SFX.snap(); flashMsg('🔩 +' + m.kg + ' kg of copper', 'Sell it at the scrapyard ⚖️', 2); } return;
@@ -1707,9 +1714,10 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
+  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
+  if (G.me && G.me.ready) { G.me.fw = G.money.fw; refreshFit(G.me); } syncProp();
   G.doleAt = performance.now() + m.dole;
-  Object.assign(SAVE, { gun: m.gun | 0, cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
+  Object.assign(SAVE, { gun: m.gun | 0, cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
   syncParka(); G.goals = m.goals | 0; diaryBadge(m);
   saveGame();
   if (was.own !== m.own || was.hot !== m.hot) rideLabel();
@@ -1870,11 +1878,11 @@ function findAct() {
   if (near(me.pos, R.BOOKIES[0], R.BOOKIES[1], 4.5)) return { k: 'book', t: '🏇 Lucky Bets — the horses & scratch cards', key: 'E' };
   if (near(me.pos, R.SUPPLIER[0], R.SUPPLIER[1], 3.5)) {
     if (R.rankOf(G.money.rep | 0) < R.DEAL_RANK) return { k: 'none', t: '🧥 The plug doesn\'t know you — be a ' + R.RANKS[R.DEAL_RANK][1] + ' first', dis: 1 };
-    if (G.money.pk >= R.MAX_PK) return { k: 'none', t: '📦 You can\'t carry any more packages', dis: 1 };
-    const n = Math.min(5, R.MAX_PK - G.money.pk); return { k: 'buyp', n, t: '📦 Buy ' + n + ' packages off the plug (' + eur(n * R.PK_COST) + ')', key: 'E' };
+    return { k: 'plug', w: 'plug', t: '🧥 The plug — joints and fast gas', key: 'E' };
   }
-  if (Deal.buyer && G.money.pk && near(me.pos, R.CORNERS[Deal.buyer.i][0], R.CORNERS[Deal.buyer.i][1], 4)) return { k: 'deal', t: '🤝 Sell them a package', key: 'E', cr: Deal.buyer.hint ? ['Looks a bit too clean-cut…', 3] : ['Sound enough', 0] };
-  if (G.money.pk && !me.veh) for (const c of R.CORNERS) if (near(me.pos, c[0], c[1], 3.5)) return { k: 'none', t: '🧍 On the corner — buyers come to you', dis: 1 };
+  if (near(me.pos, R.VAPE_BACK[0], R.VAPE_BACK[1], 3.2)) return { k: 'plug', w: 'vape', t: '💨 Cloud Nine, back room — THC pens', key: 'E' };
+  if (Deal.buyer && G.money.pk && near(me.pos, R.DEAL_SPOTS[Deal.buyer.i][0], R.DEAL_SPOTS[Deal.buyer.i][1], 4)) { const P = R.PRODUCTS[Deal.buyer.k | 0]; return { k: 'deal', t: '🤝 Sell them ' + (P ? P.n.toLowerCase() : 'a package'), key: 'E', cr: Deal.buyer.hint ? ['Looks a bit too clean-cut…', 3] : ['Sound enough', 0] }; }
+  if (G.money.pk && !me.veh) for (const c of R.DEAL_SPOTS) if (near(me.pos, c[0], c[1], 3.5)) return { k: 'none', t: '🧍 Good spot — buyers come to you', dis: 1 };
   if (near(me.pos, R.FENCE_SPOT[0], R.FENCE_SPOT[1], 4.5) && (G.money.phones || []).length) {
     const ph = G.money.phones; return { k: 'flog', t: '📱 Flog ' + ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' to the fixer for ' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)), key: 'E' };
   }
@@ -1912,6 +1920,10 @@ function findAct() {
     if (ti >= 0) { const o = (G.tags || [])[ti] || '', M = G.money;
       if (!M.gang) { if (!o) return { k: 'none', t: '🎨 A blank wall — start a gang to spray your tag on it', dis: 1 }; }
       else if (o !== M.gang && !((G.hqd && G.hqd.al) || []).includes(o)) return { k: 'spray', i: ti, t: o ? '🎨 Spray over [' + o + ']\'s tag (hold)' : '🎨 Spray [' + M.gang + '] on the wall (hold)', key: 'hold E' }; } }
+  { const cl = R.shopById('clothes').at, ag = R.shopById('agent').at, M = G.money;
+    if (near(me.pos, cl[0], cl[1], 4)) return { k: 'clothes', t: '🛍️ Trackie Palace — tracksuits, chains and trainers', key: 'E' };
+    if (near(me.pos, ag[0], ag[1], 4)) return { k: 'agent', t: '🔑 Key Properties — flats for sale', key: 'E' };
+    if (M.prop && near(me.pos, R.PROPS[M.prop].door[0], R.PROPS[M.prop].door[1], 3)) return { k: 'prop', t: '🔑 Your ' + R.PROPS[M.prop].n + ' — safe, rent and upgrades', key: 'E' }; }
   { let ci = -1, cd = 3.6; R.PARKED.forEach((c, i) => { const k = G.cars[i] | 0; if (!k) return; const d = Math.hypot(me.pos.x - c[0], me.pos.z - c[1]); if (d < cd) { cd = d; ci = i; } });
     if (ci >= 0) {
       const k = G.cars[ci], L = R.CAR_LOCK[k], V = R.VEH[k], cr = R.crowdLabel(R.crowdAt(me.pos.x, me.pos.z));
@@ -1991,7 +2003,10 @@ function doAct(down) {
   else if (a.k === 'look') Net.send({ t: 'lookout' });
   else if (a.k === 'koray') Book.koray();
   else if (a.k === 'mags') { if (G.money.debt) Net.send({ t: 'repay' }); else Book.mags(); }
-  else if (a.k === 'buyp') Net.send({ t: 'buyp', n: a.n });
+  else if (a.k === 'plug') Book.plug(a.w);
+  else if (a.k === 'clothes') Book.clothes();
+  else if (a.k === 'agent') Book.agent();
+  else if (a.k === 'prop') Book.prop();
   else if (a.k === 'deal') Net.send({ t: 'deal' });
   else if (a.k === 'fixer') Book.fixer();
   else if (a.k === 'snatch') { Net.send({ t: 'snatch', i: a.i }); SFX.pop(); }
@@ -2170,6 +2185,47 @@ function bangFx(m) {
   if (me && m.id === me.id) { G.kick = 1; buzz(30); }
   const pl = G.players && G.players.get(m.id); if (pl && pl.mesh) { pl.recoil = 0.25; }
 }
+// ----- clothes: overlays on the avatar -----
+const FITM = {};
+const fitMat = (c, e) => FITM[c + (e || '')] || (FITM[c + (e || '')] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.65, metalness: e ? 0.5 : 0.05, emissive: e || '#000', emissiveIntensity: e ? 0.5 : 0 }));
+function fitBuild(id, rig, model) {
+  const it = R.CLOTHES[id], m = fitMat(it.c, id === 6 ? '#5fd0ff' : id === 5 ? '#6b4a00' : ''), out = [], bx = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); return o; };
+  const add = (par, o) => { if (par) { par.add(o); out.push(o); } };
+  if (it.s === 0) {
+    const st = fitMat(id === 3 ? '#e8e8e8' : '#f4f4f4');
+    add(model, bx(2.18, 2.2, 1.2, m, 0, 3.08, 0)); add(model, bx(2.2, 0.22, 1.22, m, 0, 4.05, 0));
+    for (const a of [rig.armL, rig.armR]) add(a, bx(1.1, 1.65, 1.1, m, 0, -0.62, 0));
+    for (const l of [rig.legL, rig.legR]) { add(l, bx(1.08, 1.7, 1.08, m, 0, -0.85, 0)); add(l, bx(0.06, 1.7, 0.3, st, l === rig.legL ? 0.55 : -0.55, -0.85, 0)); }
+    if (id === 3) { add(model, bx(1.7, 1.5, 0.45, m, 0, 4.9, -0.7)); add(model, bx(1.55, 0.7, 0.14, m, 0, 4.7, 0.64)); }
+  } else if (it.s === 1) {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.075, 8, 22), m); t.rotation.x = Math.PI / 2 - 0.35; t.scale.set(1, 1.05, 1); t.position.set(0, 4.0, 0.12); add(model, t);
+    add(model, bx(0.38, 0.38, 0.12, m, 0, 3.4, 0.68));
+  } else {
+    for (const l of [rig.legL, rig.legR]) { add(l, bx(1.14, 0.55, 1.5, m, 0, -1.72, 0.18)); add(l, bx(1.16, 0.12, 1.52, fitMat('#e9e9e9'), 0, -1.97, 0.18)); }
+  }
+  return out;
+}
+function refreshFit(p) {
+  if (!p.ready || !p.rig) return; const w = p.fw || [-1, -1, -1]; p.fitG = p.fitG || [null, null, null]; p.fitIds = p.fitIds || [-1, -1, -1];
+  for (let sl = 0; sl < 3; sl++) {
+    if (p.fitIds[sl] === w[sl]) continue;
+    if (p.fitG[sl]) for (const o of p.fitG[sl]) { if (o.parent) o.parent.remove(o); o.geometry.dispose(); }
+    p.fitG[sl] = w[sl] >= 0 && R.CLOTHES[w[sl]] ? fitBuild(w[sl], p.rig, p.model) : null; p.fitIds[sl] = w[sl];
+  }
+}
+// ----- your flat -----
+let PROPM = null;
+function syncProp() {
+  if (!scene) return; const t = G.money ? G.money.prop : 0;
+  if (PROPM && PROPM.t === t) return; if (PROPM) { scene.remove(PROPM.g); PROPM = null; } if (!t) return;
+  const D = R.PROPS[t], g = new THREE.Group();
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.18), new THREE.MeshStandardMaterial({ color: '#1f6f3a', emissive: '#2dff7a', emissiveIntensity: 0.5 })); door.position.set(0, 1.2, 0); g.add(door);
+  const lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, (x, n) => { x.fillStyle = '#000a'; x.fillRect(0, 70, n, 90); x.fillStyle = '#7dff9a'; x.font = '900 40px Arial'; x.textAlign = 'center'; x.fillText('🔑 YOUR FLAT', n / 2, 128); }), transparent: true, depthTest: false })); lb.scale.set(3, 3, 1); lb.position.set(0, 3.2, 0); g.add(lb);
+  g.position.set(D.door[0], 0, D.door[1] - 1.45); scene.add(g); PROPM = { t, g };
+}
+// ----- the phone -----
+function sms(from, ic, body) { G.sms.unshift({ from, ic, body, at: Date.now() }); if (G.sms.length > 40) G.sms.pop(); phoneBadge(); }
+function phoneBadge() { const b = $('mPhone'); if (b && !Book.phoneOpen) b.dataset.n = (+b.dataset.n || 0) + 1; if (b) b.textContent = '📱 Phone' + (+b.dataset.n ? ' (' + b.dataset.n + ')' : ''); }
 // ======================= wheelies =======================
 // Hold the trick button while riding to pull it up. Keep the needle in the green: too far and you loop it.
 const Wheelie = {
@@ -2420,7 +2476,7 @@ const Estate = {
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false, hqI: null, tagV: '',
   open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
-  close() { this.isOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
+  close() { this.isOpen = false; this.phoneOpen = false; this.racing = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
   render() {
     if (this.racing) return;
     const M = G.money;
@@ -2524,6 +2580,75 @@ const Book = {
     C.querySelectorAll('[data-hr]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'hrole', r: b.dataset.hr }); }));
     { const g = $('hjGo'); if (g) g.addEventListener('click', () => Net.send({ t: 'hgo' })); const n = $('hjNo'); if (n) n.addEventListener('click', () => Net.send({ t: 'hcancel' })); }
     $('hjX').addEventListener('click', () => { this.heistOpen = false; this.hqRender(); });
+  },
+  plug(w) {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open'); const M = G.money, rank = R.rankOf(M.rep | 0);
+    const list = R.PRODUCTS.map((P, k) => ({ P, k })).filter((o) => o.P.plug === w);
+    let h = '<h1>' + (w === 'vape' ? '💨 CLOUD <span>NINE</span>' : '🧥 THE <span>PLUG</span>') + '</h1><p style="color:#9fb0c0">' + (w === 'vape' ? 'The back room. Keep the door shut and your mouth shut.' : 'Buy it here, sell it on the 📦 spots. Buyers only want certain things in certain places.') + '</p>';
+    h += list.map(({ P, k }) => { const have = (M.pd || [])[k] | 0, lock = rank < P.rank, room = Math.min(P.cap - have, R.MAX_PK - (M.pk | 0));
+      return '<div style="padding:8px 0;border-bottom:1px solid #fff2"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:26px">' + P.ic + '</span><span style="flex:1"><b>' + P.n + '</b> <span style="color:#9fb0c0">· ' + eur(P.cost) + ' each · sells ' + eur(P.sell[0]) + '–' + eur(P.sell[1]) + ' · carrying ' + have + '/' + P.cap + '</span></span></div><div style="color:#9fb0c0;font-size:13px;margin:3px 0 5px">' + P.d + '<br>Risk: ' + (P.risk < 0.08 ? 'low' : P.risk < 0.15 ? 'medium' : 'high') + ' · buyers at ' + (P.spots ? P.spots.map((i) => R.DEAL_NAMES[i]).join(', ') : 'every spot') + '</div>' +
+        (lock ? '<span style="color:#ffb3a8">Need to be a ' + R.RANKS[P.rank][1] + '</span>' : '<div class="two"><button class="mb" data-b="' + k + ':1"' + (room < 1 || M.cash < P.cost ? ' disabled' : '') + '>Buy 1</button><button class="mb gold" data-b="' + k + ':5"' + (room < 1 || M.cash < P.cost ? ' disabled' : '') + '>Buy ' + Math.min(5, Math.max(1, room)) + '</button></div>') + '</div>'; }).join('');
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-b]').forEach((b) => b.addEventListener('click', () => { const [k, n] = b.dataset.b.split(':').map(Number); const P = R.PRODUCTS[k], room = Math.min(P.cap - ((G.money.pd || [])[k] | 0), R.MAX_PK - (G.money.pk | 0)); Net.send({ t: 'buyp', k, n: Math.min(n, room) }); setTimeout(() => this.isOpen && this.racing && this.plug(w), 250); }));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  clothes() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open'); const M = G.money, rank = R.rankOf(M.rep | 0), fo = M.fo | 0, fw = M.fw || [-1, -1, -1];
+    let h = '<h1>🛍️ TRACKIE <span>PALACE</span></h1><p style="color:#9fb0c0">Style: <b style="color:#ffd84a">' + R.styleOf(fw) + '</b> — every point is +' + (R.STYLE_DEAL * 100) + '% on a deal and on your drill tracks.</p>';
+    R.CLOTHES_SLOTS.forEach((sn, sl) => {
+      h += '<p style="margin:10px 0 2px"><b>' + sn + '</b></p>';
+      h += R.CLOTHES.filter((c) => c.s === sl).map((c) => { const own = fo >> c.id & 1, on = fw[sl] === c.id, lock = rank < c.r;
+        return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff2"><span style="width:22px;height:22px;border-radius:6px;background:' + c.c + ';border:2px solid #fff6"></span><span style="flex:1"><b>' + c.n + '</b> <span style="color:#9fb0c0">· style ' + c.t + (own ? '' : ' · ' + eur(c.p)) + (lock && !own ? ' · ' + R.RANKS[c.r][1] : '') + '</span></span>' +
+          (own ? '<button class="mb' + (on ? ' gold' : '') + '" style="width:auto;padding:6px 12px" data-w="' + sl + ':' + (on ? -1 : c.id) + '">' + (on ? 'Wearing' : 'Wear') + '</button>' : '<button class="mb" style="width:auto;padding:6px 12px" data-c="' + c.id + '"' + (lock || M.cash < c.p ? ' disabled' : '') + '>Buy</button>') + '</div>'; }).join('');
+    });
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'cbuy', id: +b.dataset.c })));
+    $('bookC').querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { const [s2, id] = b.dataset.w.split(':').map(Number); Net.send({ t: 'cwear', s: s2, id }); setTimeout(() => this.isOpen && this.racing && this.clothes(), 250); }));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  agent() {
+    this.isOpen = true; this.racing = true; $('book').classList.add('open'); const M = G.money, rank = R.rankOf(M.rep | 0);
+    let h = '<h1>🔑 KEY <span>PROPERTIES</span></h1><p style="color:#9fb0c0">Your own flat: a safe nobody can rob, rent every day, and a door on the High Street. Trading up gives you half back on the old place.</p>';
+    h += R.PROPS.map((D, t) => { if (!D) return ''; const own = (M.prop | 0) === t, lower = (M.prop | 0) > t, lock = rank < D.r;
+      return '<div style="padding:8px 0;border-bottom:1px solid #fff2"><b>' + D.n + '</b> <span style="color:#9fb0c0">· ' + eur(D.p) + ' · rent ' + eur(D.rent) + '/day · safe ' + eur(D.safe) + '</span><div style="color:#9fb0c0;font-size:13px;margin:2px 0 5px">' + D.d + '</div>' + (own ? '<span style="color:#7dff9a">✔ Yours</span>' : lower ? '' : lock ? '<span style="color:#ffb3a8">Need to be a ' + R.RANKS[D.r][1] + '</span>' : '<button class="mb gold" data-p="' + t + '"' + (M.cash + (M.prop ? Math.round(R.PROPS[M.prop].p * R.PROP_REFUND) : 0) < D.p ? ' disabled' : '') + '>Buy — ' + eur(D.p) + '</button>') + '</div>'; }).join('');
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-p]').forEach((b) => b.addEventListener('click', () => Net.send({ t: 'pbuy', k: +b.dataset.p })));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  prop() {
+    const M = G.money, D = R.PROPS[M.prop | 0]; if (!D) return this.agent();
+    this.isOpen = true; this.racing = true; $('book').classList.add('open'); const cap = D.safe * (M.pup & 2 ? 3 : 1), rent = Math.round(D.rent * (M.pup & 4 ? 1.3 : 1));
+    let h = '<h1>🔑 YOUR <span>' + esc(D.n.toUpperCase()) + '</span></h1><p style="color:#9fb0c0">Rent ' + eur(rent) + ' a day goes straight into the safe. The Gardaí can take what\'s in your pocket — not what\'s in here.</p>';
+    h += '<p><b>Safe:</b> <span style="color:#ffd84a">' + eur(M.vault | 0) + '</span> / ' + eur(cap) + ' · in your pocket ' + eur(M.cash) + '</p>';
+    h += '<div class="two"><button class="mb" data-v="in:100">Put in €100</button><button class="mb" data-v="in:1000">Put in €1,000</button><button class="mb" data-v="in:' + Math.floor(M.cash) + '">Put in all</button><button class="mb" data-v="out:' + Math.floor(M.vault | 0) + '">Take it all out</button></div>';
+    h += '<p style="margin:10px 0 2px"><b>Kit it out</b></p>' + R.PUPS.map((U, u) => '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff2"><span style="flex:1"><b>' + U.n + '</b><br><span style="color:#9fb0c0;font-size:13px">' + U.d + '</span></span>' + (M.pup >> u & 1 ? '<span style="color:#7dff9a">✔</span>' : '<button class="mb" style="width:auto;padding:6px 12px" data-u="' + u + '"' + (M.cash < U.p ? ' disabled' : '') + '>' + eur(U.p) + '</button>') + '</div>').join('');
+    h += '<button class="mb" id="bX">Done</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => { const [a, n] = b.dataset.v.split(':'); Net.send({ t: 'pv', a, n: +n }); setTimeout(() => this.isOpen && this.racing && this.prop(), 250); }));
+    $('bookC').querySelectorAll('[data-u]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'pup', u: +b.dataset.u }); setTimeout(() => this.isOpen && this.racing && this.prop(), 250); }));
+    $('bX').addEventListener('click', () => { this.racing = false; this.close(); });
+  },
+  phoneOpen: false, phoneTab: 'msg',
+  phone(tab) {
+    this.isOpen = true; this.racing = true; this.phoneOpen = true; this.phoneTab = tab || 'msg'; $('book').classList.add('open'); const b = $('mPhone'); if (b) { b.dataset.n = 0; b.textContent = '📱 Phone'; }
+    const tabs = [['msg', '💬 Messages'], ['jobs', '💼 Jobs'], ['gps', '📍 GPS']];
+    let h = '<div style="display:flex;gap:6px;margin-bottom:10px">' + tabs.map(([k, l]) => '<button class="mb' + (k === this.phoneTab ? ' gold' : '') + '" data-tab="' + k + '" style="flex:1;padding:8px 4px">' + l + '</button>').join('') + '</div>';
+    const ago = (t) => { const s2 = Math.round((Date.now() - t) / 1000); return s2 < 60 ? 'now' : s2 < 3600 ? Math.round(s2 / 60) + 'm' : Math.round(s2 / 3600) + 'h'; };
+    const gpsB = (d) => '<button class="mb" style="width:auto;padding:6px 10px" data-g="' + encodeURIComponent(JSON.stringify(d)) + '">📍 GPS</button>';
+    const row = (a, bb) => '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #fff2"><span style="flex:1;min-width:0">' + a + '</span>' + (bb || '') + '</div>';
+    if (this.phoneTab === 'msg') h += G.sms.length ? G.sms.map((m) => row('<b>' + m.ic + ' ' + esc(m.from) + '</b> <span style="color:#9fb0c0;font-size:12px">' + ago(m.at) + '</span><br><span>' + esc(m.body) + '</span>')).join('') : '<p style="color:#9fb0c0">No messages yet. People text you when there\'s work about.</p>';
+    else if (this.phoneTab === 'jobs') {
+      const fx = [...R.CAR_FIXER]; h += '<p style="margin:2px 0"><b>Wanted</b> <span style="color:#9fb0c0">— bring it to Dazzer\'s fixer for a bonus</span></p>';
+      h += (G.orders || []).length ? G.orders.map((o) => row('🔧 <b>' + R.VEH[o[1]].name + '</b> <span style="color:#7dff9a">+' + eur(o[2]) + '</span> <span style="color:#9fb0c0;font-size:12px">' + Math.max(1, Math.round(o[3] / 60)) + 'm left</span>', gpsB(['🔧', 'Dazzer\'s fixer', fx[0], fx[1]]))).join('') : '<p style="color:#9fb0c0;margin:2px 0">Nothing wanted right now.</p>';
+      h += '<p style="margin:10px 0 2px"><b>Honest work</b></p>' + R.JOBS.map((j) => row(j[3] + ' ' + esc(j[2].replace(/ for the community scheme$/, '')) + ' <span style="color:#7dff9a">' + eur(j[5]) + '</span>', gpsB([j[3], j[2], j[0], j[1]]))).join('');
+      h += '<p style="margin:10px 0 2px"><b>Bigger jobs</b></p>' + Object.keys(R.HEISTS).map((k) => { const D = R.HEISTS[k], at = D.van ? [G.cit.x, G.cit.z] : D.at; return row('🕵️ ' + esc(D.n) + ' <span style="color:#9fb0c0;font-size:12px">plan it at your hideout</span>', gpsB(['🕵️', D.n, at[0], at[1]])); }).join('');
+    } else {
+      h += '<p style="color:#9fb0c0;margin:2px 0 6px">Tap one and the arrow on your screen points the way.</p>' + (G.gps ? '<button class="mb" id="gpsOff">✖ Clear GPS (' + esc(G.gps.name) + ')</button>' : '') + destinations().map((d) => row(d[0] + ' ' + esc(d[1]), gpsB(d))).join('');
+    }
+    h += '<button class="mb" id="bX">Close</button>'; $('bookC').innerHTML = h;
+    $('bookC').querySelectorAll('[data-tab]').forEach((b2) => b2.addEventListener('click', () => this.phone(b2.dataset.tab)));
+    $('bookC').querySelectorAll('[data-g]').forEach((b2) => b2.addEventListener('click', () => { setGps(JSON.parse(decodeURIComponent(b2.dataset.g))); SFX.ok(); this.phoneOpen = false; this.racing = false; this.close(); }));
+    if ($('gpsOff')) $('gpsOff').addEventListener('click', () => { setGps(null); this.phone('gps'); });
+    $('bX').addEventListener('click', () => { this.phoneOpen = false; this.racing = false; this.close(); });
   },
   glbRender(L) {
     if (!this.isOpen) return;
@@ -2651,11 +2776,11 @@ const Deal = {
   buyer: null, mesh: null,
   set(m) {
     if (m.gone) { this.buyer = null; if (this.mesh) this.mesh.visible = false; return; }
-    this.buyer = { i: m.i, hint: m.hint };
+    this.buyer = { i: m.i, k: m.k | 0, hint: m.hint };
     if (!this.mesh) { this.mesh = pedModel(5); this.mesh.userData.ph.visible = false; scene.add(this.mesh); }
-    const c = R.CORNERS[m.i], me = G.me; this.mesh.visible = true;
+    const c = R.DEAL_SPOTS[m.i], me = G.me; this.mesh.visible = true;
     this.mesh.position.set(c[0] + 1.6, 0, c[1] + 1.2); this.mesh.rotation.y = Math.atan2(me.pos.x - this.mesh.position.x, me.pos.z - this.mesh.position.z);
-    SFX.pop(); flashMsg('🧍 Someone\'s looking for a package', m.hint ? 'Hmm… they look a bit too clean-cut' : 'Press the button to sort them out', 2);
+    SFX.pop(); flashMsg('🧍 Someone\'s after ' + (R.PRODUCTS[m.k | 0] ? R.PRODUCTS[m.k | 0].n.toLowerCase() : 'a package'), m.hint ? 'Hmm… they look a bit too clean-cut' : 'Press the button to sort them out', 2);
   }
 };
 const Shop = {
@@ -2756,7 +2881,7 @@ function hudFrame(dt) {
   { const rp = M.rep | 0, rk = R.rankOf(rp), nx = R.RANKS[rk + 1]; $('mRank').textContent = R.RANKS[rk][1]; $('rkF').style.width = (nx ? Math.min(100, (rp - R.RANKS[rk][0]) / (nx[0] - R.RANKS[rk][0]) * 100) : 100) + '%'; }
   $('mGr').innerHTML = gl ? 'Lv' + gl + ' ×' + M.gr[gl] + ' <small>' + Math.round(M.gc[gl]) + '%</small>' : '<small>no grinder</small>';
   $('mDebt').style.display = M.debt ? '' : 'none'; if (M.debt) $('mDebtT').textContent = 'Owe Mags ' + eur(M.debt) + (M.debtDue > 0 ? ' · ' + Math.ceil(M.debtDue / R.DAY_MS * 24) + 'h' : ' · OVERDUE');
-  $('mPk').style.display = M.pk ? '' : 'none'; if (M.pk) $('mPkT').textContent = M.pk + ' package' + (M.pk > 1 ? 's' : '');
+  $('mPk').style.display = M.pk ? '' : 'none'; if (M.pk) $('mPkT').textContent = (M.pd || []).map((n, k) => (n ? R.PRODUCTS[k].ic + n : '')).filter(Boolean).join(' ');
   { const ph = M.phones || []; $('mPh').style.display = ph.length ? '' : 'none'; if (ph.length) $('mPhT').innerHTML = ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' <small>' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)) + '</small>'; }
   $('mHot').style.display = M.hot ? '' : 'none'; if (M.hot) $('mHotT').textContent = 'Hot ' + R.VEH[M.hot].name;
   $('susN').textContent = M.cut ? 'CUT OFF' : Math.round(M.susp); $('susB').style.width = Math.min(100, M.susp) + '%'; $('sus').classList.toggle('hi', M.susp >= 70);
@@ -2796,7 +2921,7 @@ function miniFrame() {
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6 + 1.5 * ((Estate.tlv || [])[i] | 0)); } }); R.HQS.forEach((H, i) => dot(H.at[0], H.at[1], '', 0, ((G.hq || [])[i] || {}).g ? '🏴' : H.ic)); dot(R.GYM[0], R.GYM[1] - 3, '', 0, '🥋'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
   dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸'); if (CIT.m) dot(CIT.x, CIT.z, '', 0, '🚐'); (G.tags || []).forEach((g, i) => { if (g && R.TAG_SPOTS[i]) dot(R.TAG_SPOTS[i][0], R.TAG_SPOTS[i][1], 'hsl(' + tagHue(g) + ',90%,58%)', 3); });
-  dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
+  dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.DEAL_SPOTS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
   const h = R.HOUSES[G.house]; if (h) dot(h.door[0], h.door[1], '', 0, '🏠');
   for (const p of G.players.values()) if (!p.isMe && !p.home) dot(p.pos.x, p.pos.z, '#ffffff', 2.4);
@@ -3093,6 +3218,7 @@ function bindInput() {
   $('mDiary').addEventListener('click', () => { toggleMenu(false); Book.diary(); });
   $('diaryB').addEventListener('click', () => Book.diary());
   $('mFeed').addEventListener('click', () => { toggleMenu(false); Book.feed(); });
+  $('mPhone').addEventListener('click', () => { toggleMenu(false); Book.phone('msg'); });
   $('phX').addEventListener('click', () => document.body.classList.remove('photo'));
   $('phShot').addEventListener('click', () => { renderer.render(scene, cam); const a = document.createElement('a'); a.download = 'dole-simulator.png'; a.href = $('c').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); });
   $('mHome').addEventListener('click', () => { toggleMenu(false); const h = R.HOUSES[G.house]; if (h && !G.money.heat) { G.me.pos.set(h.door[0], 0, h.door[1]); G.me.veh = 0; rideLabel(); } else flashMsg('Not while the Gardaí are after you!', '', 2); });
@@ -3116,7 +3242,7 @@ function hopFrame(dt) {
 function setupBase() {
   const items = document.createElement('div'); items.id = 'jbItems'; $('hud').appendChild(items);
   const rows = document.createElement('div'); rows.id = 'plist'; $('hud').appendChild(rows);
-  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
+  const LIST = [['🛴', 'Ride', () => toggleRide()], ['📓', 'Diary', () => $('mDiary').click()], ['📱', 'Phone', () => $('mPhone').click()], ['📰', 'Feed', () => $('mFeed').click()], ['🗺️', 'Map', () => $('mini').click()], ['📷', 'Photo', () => $('mPhoto').click()]];
   const use = (i) => { if (G.state === 'play' && !anyMenu() && LIST[i]) LIST[i][2](); };
   items.innerHTML = LIST.map((it, i) => '<button data-i="' + i + '" aria-label="' + it[1] + '"><i>' + (i + 1) + '</i>' + it[0] + '<small>' + it[1] + '</small></button>').join('');
   items.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { e.stopPropagation(); b.blur(); use(+b.dataset.i); } });
