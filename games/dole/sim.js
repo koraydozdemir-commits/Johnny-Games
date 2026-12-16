@@ -2012,15 +2012,27 @@ export class Sim {
       }
       case 'standup': p.sit = -1; return;
       case 'smoke': {
-        const S = SMOKES[m.k | 0]; if (!S || busy || p.inn < 0) return; if (p.pd[S[2]] < 1) return this.note(p, 'You\'ve none of those on you', 1);
-        p.pd[S[2]]--; p.pk--; p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
+        const S = SMOKES[m.k | 0]; if (!S || busy) return; if (p.pd[S[2]] < 1) return this.note(p, 'You\'ve none of those on you', 1);
+        p.pd[S[2]]--; p.pk--;
+        if (p.inn >= 0) p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
+        else { // out in the open: the Gardaí do not love it
+          const g = this.seenBy(p), crowd = crowdAt(p.pos[0], p.pos[1]), loud = S[2] === 0 ? 1 : S[2] === 2 ? 0.6 : 0.4;
+          if (g) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda smelled the ' + S[0].toLowerCase() + '!'); }
+          else if (Math.random() < (0.08 + crowd * 0.3) * loud) this.setHeat(p, Math.max(1, p.heat), 'Someone rang the Gardaí about the smell!');
+          else this.addSusp(p, Math.round(12 + 14 * loud), 'using in the open');
+        }
         this.out.all({ t: 'use', id: p.id, k: 's' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'usedok', k: 's' + (m.k | 0) }); this.me(p); return;
       }
       case 'drink': {
-        const D = DRINKS[m.k | 0], pub = near(p.pos, shopById('pub').at, 6); if (!D || busy || (p.inn < 0 && !pub)) return;
+        const D = DRINKS[m.k | 0], pub = near(p.pos, shopById('pub').at, 6); if (!D || busy) return;
         this.soberUp(p, now); if (p.drunk >= 7) return this.note(p, 'Barman: "You\'re cut off, lad. Go home."', 1);
         const cost = D[2] - (p.inn >= 0 && p.gang ? 0 : 0); if (p.cash < cost) return this.note(p, 'That\'s €' + cost, 1);
         p.cash -= cost; p.drunk = Math.min(DRUNK_MAX, p.drunk + D[3]); p.drunkT = now;
+        if (p.inn < 0 && !pub) { // drinking in public: a fine waiting to happen
+          const g = this.seenBy(p);
+          if (g && p.drunk >= 3) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda caught you drunk in public!'); }
+          else this.addSusp(p, 3 + Math.round(p.drunk), 'drinking in the street');
+        }
         this.out.all({ t: 'use', id: p.id, k: 'd' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'drunk', v: r2(p.drunk), k: m.k | 0 }); this.me(p); return;
       }
       case 'drec': { // record a track
