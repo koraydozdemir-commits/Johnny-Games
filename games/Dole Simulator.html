@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fmap{display:none;position:fixed;inset:0;z-index:70;background:#0b0d10ee;align-items:center;justify-content:center;gap:12px;padding:10px;box-sizing:border-box;color:#fff;font-family:system-ui,Arial,sans-serif}#fmap.open{display:flex}
 #fmC{border-radius:12px;border:2px solid #ffffff40;touch-action:manipulation;max-width:62vw}#fmL{display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 24px);overflow:auto;width:min(230px,34vw)}
 #fmL button{border:0;border-radius:9px;background:#ffffff1c;color:#fff;font:700 14px system-ui;padding:9px 10px;text-align:left}#fmL button.on{background:#ffd23a;color:#222}#fmL h2{margin:0 0 2px;font-size:17px}
-#goalC{position:absolute;top:calc(62px + var(--st));left:50%;transform:translateX(-50%);max-width:52vw;padding:5px 12px;border:0;color:#fff;font:700 13px system-ui;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#goalC.rdy{background:#e8a317;color:#222}
+#goalC{position:absolute;top:calc(62px + var(--st));left:50%;transform:translateX(-50%);max-width:52vw;padding:5px 12px;border:0;color:#fff;font:700 13px system-ui;pointer-events:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#goalC.rdy{background:#e8a317;color:#222}#heistB{position:absolute;top:calc(92px + var(--st));left:50%;transform:translateX(-50%);max-width:70vw;padding:5px 12px;border:0;color:#fff;font:800 13px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#7a1e1ecc;pointer-events:none}
 #diaryB{position:absolute;top:calc(60px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:21px;padding:0}#diaryN{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#e8412f;font:900 12px/18px Arial;font-style:normal;text-align:center}
 #menuB{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));width:44px;height:44px;border-radius:10px;border:0;pointer-events:auto;font-size:22px;font-weight:900;display:grid;place-items:center;padding:0}
 #money{position:absolute;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:min(186px,30vw);padding:6px 9px;font-weight:900}
@@ -179,7 +179,7 @@ input[type=range]{width:min(55%,220px);accent-color:#3ad154;height:30px}
 .efoot{padding:8px 10px;border-top:1px solid #ffffff18;display:flex;gap:8px}.efoot .mb{margin:0}
 @media (max-aspect-ratio:1/1){.eb{flex-direction:column;align-items:center}.er{width:100%}}
 #kn{position:fixed;inset:0;z-index:18;display:none;pointer-events:none;font-family:system-ui,Arial,sans-serif;color:#fff;user-select:none}#kn.open{display:block}
-body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,body.fighting #goalC,body.fighting #diaryB,body.fighting #act,body.fighting #rideD,body.fighting #tc,body.fighting #clock,body.fighting #menuB,body.fighting #knockB,body.fighting #net,body.fighting #spB{display:none!important}
+body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,body.fighting #goalC,body.fighting #heistB,body.fighting #diaryB,body.fighting #act,body.fighting #rideD,body.fighting #tc,body.fighting #clock,body.fighting #menuB,body.fighting #knockB,body.fighting #net,body.fighting #spB{display:none!important}
 .kt{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));right:calc(8px + var(--sr));display:flex;gap:10px;align-items:flex-start}
 .kf{flex:1;min-width:0;background:#0009;border:1px solid #ffffff22;border-radius:12px;padding:6px 9px}.kf.r{text-align:right}.kf .n{display:flex;align-items:center;gap:6px;font:900 14px system-ui;white-space:nowrap;overflow:hidden}.kf.r .n{flex-direction:row-reverse}.kf .n span{overflow:hidden;text-overflow:ellipsis}.kf .n small{font:800 11px system-ui;color:#ffcf3a;flex:none}.kf canvas{width:26px;height:26px;flex:none}
 .kb{height:11px;border-radius:6px;background:#0008;margin-top:5px;overflow:hidden;position:relative}.kb i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .35s}.kf.r .kb i{left:auto;right:0}.kb.h i{background:linear-gradient(90deg,#e8412f,#ffb02e)}.kb.s{height:6px}.kb.s i{background:#3aa0ff}
@@ -211,6 +211,7 @@ body.fighting #hud{visibility:hidden}body.fighting #money,body.fighting #mini,bo
   <button id="menuB" class="gb" aria-label="Menu">☰</button>
   <button id="diaryB" class="gb" aria-label="Dole Diary" style="display:none">📓<i id="diaryN"></i></button>
   <button id="goalC" class="gb" style="display:none"></button>
+  <button id="heistB" class="gb" style="display:none"></button>
   <div id="clock" class="gb"><span id="clT">Wednesday</span><span id="clS"></span></div>
   <div id="money" class="gb">
     <div class="r rk" id="mRk"><span>🏷️</span><b id="mRank">Scumbag</b><i id="mRepUp"></i></div>
@@ -719,7 +720,24 @@ function buildTown() {
   // everything solid in the town is a collision box
   for (const w of R.TOWN_WALLS) BOXES.push(w);
 }
-function mwayFrame(dt) { for (const c of MWAY) { c.x += c.v * dt; if (c.x > 150) c.x = -150; if (c.x < -150) c.x = 150; c.m.position.set(c.x, -2, c.z); } }
+const CIT = { m: null, x: 0, z: 0, yaw: 0, stop: 1, got: false };
+function setCit(c) {
+  CIT.x = c[0]; CIT.z = c[1]; CIT.yaw = c[2]; CIT.stop = c[3]; G.cit = G.cit || {}; G.cit.x = c[0]; G.cit.z = c[1]; G.cit.stop = c[3];
+  if (!CIT.m && THREE && scene) {
+    const g = new THREE.Group(), v = vanModel('#1c1c20'); g.add(v);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.22, 4.82), new THREE.MeshStandardMaterial({ color: '#f2c22e' })); stripe.position.y = 1.1; g.add(stripe);
+    const mk = (lines, w, rot, x) => { const t = signTex(lines, '#1c1c20', '#f2c22e'); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t })); pl.position.set(x, 1.55, 0); pl.rotation.y = rot; g.add(pl); };
+    mk(['SECURECASH'], 3.2, Math.PI / 2, 1.011); mk(['SECURECASH'], 3.2, -Math.PI / 2, -1.011);
+    const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); beacon.position.set(0, 2.05, 1.2); beacon.name = 'bc'; g.add(beacon);
+    g.position.set(c[0], 0, c[1]); CIT.m = g; scene.add(g);
+  }
+}
+function citFrame(dt) {
+  const m = CIT.m; if (!m) return;
+  const k = Math.min(1, dt * 8); m.position.x += (CIT.x - m.position.x) * k; m.position.z += (CIT.z - m.position.z) * k; m.rotation.y = angLerp(m.rotation.y, CIT.yaw, k);
+  const b = m.getObjectByName('bc'); if (b) b.visible = !CIT.stop || Math.floor(clock * 3) % 2 === 0;
+}
+function mwayFrame(dt) { citFrame(dt); for (const c of MWAY) { c.x += c.v * dt; if (c.x > 150) c.x = -150; if (c.x < -150) c.x = 150; c.m.position.set(c.x, -2, c.z); } }
 // a house in local coordinates: u along the terrace (0..6), v from the front wall into the house (0..8)
 function house(h, i, wm, dm) {
   const fx = h.face[0], fz = h.face[1];
@@ -1056,7 +1074,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { feed: [], hq: [], hqd: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { feed: [], hq: [], hqd: null, cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
@@ -1545,7 +1563,7 @@ const Net = {
           p.face = s[3]; p.anim = s[4]; p.veh = s[5]; p.vel.set(s[6], 0, s[7]); p.home = !!s[9]; p.cells = !!s[10];
           if (p.heat !== s[8]) { p.heat = s[8]; refreshPlate(p); }
         }
-        setGardai(m.gs); setPeds(m.pd);
+        setGardai(m.gs); setPeds(m.pd); if (m.cit) setCit(m.cit);
         return;
       }
       case 'heat': {
@@ -1588,7 +1606,15 @@ const Net = {
       case 'court': Book.court(); return;
       case 'verdict': if (m.bad) SFX.whistle(); else SFX.cash(); flashMsg('⚖️ ' + m.m, '', 4); return;
       case 'jobbed': SFX.cash(); Job.stop(true); flashMsg('🧾 Honest day\'s work: +' + eur(m.got), 'The inspector would be proud. Suspicion down a bit.', 2.5); return;
-      case 'robbed': SFX.cash(); Till.stop(true); flashMsg('💰 You emptied the till: ' + eur(m.got), 'Now get out of there!', 2.5); return;
+      case 'robbed': { SFX.cash(); Till.stop(true); const T = R.TILLS[m.i]; flashMsg((T ? R.ROB_KIND[T[3]][0] : '💰') + ' You got ' + eur(m.got), T && T[3] === 'house' ? 'Out the back before anyone sees you' : 'Now get out of there!', 2.5); return; }
+      case 'heist': {
+        const was = G.heist; G.heist = m.h; G.heistAt = performance.now();
+        if (m.h && m.h.st === 'live' && (!was || was.st !== 'live')) { const D = R.HEISTS[m.h.d]; setGps([D.ic, D.n, m.h.at[0], m.h.at[1]]); G.gps.heist = 1; flashMsg('🕵️ The job is on', D.n + ' — follow the GPS', 3.5); SFX.ok(); }
+        else if (m.h && m.h.st === 'live' && G.gps && G.gps.heist) { G.gps.x = m.h.at[0]; G.gps.z = m.h.at[1]; }
+        if (!m.h) { if (G.gps && G.gps.heist) setGps(null); HeistHold.stop(true); if (was && m.why) { flashMsg('🕵️ Job over', m.why, 3.5); SFX.nope(); } }
+        Book.heistRender(); return;
+      }
+      case 'heistdone': { SFX.cash(); HeistHold.stop(true); const D = R.HEISTS[m.d]; flashMsg('🕵️ ' + D.n + ' done: ' + eur(m.got) + ' for you', 'Total take ' + eur(m.total) + (m.driven ? ' (getaway bonus)' : '') + ' — now lose the Gardaí', 4.5); return; }
       case 'tills': TILLS_OK = m.s; return;
       case 'race': Book.race(m); return;
       case 'pallets': Estate.setPallets(m.s); return;
@@ -1832,12 +1858,27 @@ function findAct() {
   if (near(me.pos, R.FENCE_SPOT[0], R.FENCE_SPOT[1], 4.5) && (G.money.phones || []).length) {
     const ph = G.money.phones; return { k: 'flog', t: '📱 Flog ' + ph.length + ' phone' + (ph.length > 1 ? 's' : '') + ' to the fixer for ' + eur(ph.reduce((a, k) => a + R.PHONES[k][1], 0)), key: 'E' };
   }
+  { // a heist in progress: the inside man holds the door, everyone else gets a hint
+    const HE = G.heist;
+    if (HE && HE.st === 'live') {
+      const D = R.HEISTS[HE.d], at = D.van ? [G.cit.x, G.cit.z] : D.at, rid = G.me.id;
+      if (near(me.pos, at[0], at[1], D.van ? 6 : 5)) {
+        if (HE.roles.inside && HE.roles.inside[0] === rid) {
+          if (me.veh) return { k: 'none', t: '🕵️ Hop off to do the job', dis: 1 };
+          if (D.van && !G.cit.stop) return { k: 'none', t: '🚐 The van is moving — wait for it to stop', dis: 1 };
+          if (D.armed && !G.money.armed) return { k: 'none', t: '🔫 The guards won\'t back down unless you\'re armed', dis: 1 };
+          return { k: 'heist', t: '🧤 ' + D.verb + ' (hold)', key: 'hold E', cr: ['Alarm goes off straight away', 3] };
+        }
+      }
+    }
+  }
   for (let i = 0; i < R.TILLS.length; i++) {
-    const T = R.TILLS[i]; if (!near(me.pos, T[0], T[1], 3.5)) continue;
-    if (me.veh) return { k: 'none', t: '💰 ' + T[2] + ' — hop off to rob the till', dis: 1 };
-    if (R.rankOf(G.money.rep | 0) < R.TILL_RANK) return { k: 'none', t: '💰 ' + T[2] + ' — you need to be a ' + R.RANKS[R.TILL_RANK][1] + ' to rob it', dis: 1 };
-    if (TILLS_OK[i] !== '1') return { k: 'none', t: '💰 ' + T[2] + ' — still jumpy after the last robbery', dis: 1 };
-    return { k: 'till', i, t: '💰 Rob the till at ' + T[2] + ' (hold)', key: 'hold E', cr: ['Alarm goes off straight away', 3] };
+    const T = R.TILLS[i]; if (T[3] === 'house' || !near(me.pos, T[0], T[1], 3.5)) continue;
+    const K = R.ROB_KIND[T[3]];
+    if (me.veh) return { k: 'none', t: K[0] + ' ' + T[2] + ' — hop off to rob it', dis: 1 };
+    if (R.rankOf(G.money.rep | 0) < T[5]) return { k: 'none', t: K[0] + ' ' + T[2] + ' — you need to be a ' + R.RANKS[T[5]][1] + ' to rob it', dis: 1 };
+    if (TILLS_OK[i] !== '1') return { k: 'none', t: K[0] + ' ' + T[2] + ' — done recently, give it a while', dis: 1 };
+    return { k: 'till', i, t: K[0] + ' ' + K[1] + ' ' + T[2] + ' (hold)', key: 'hold E', cr: T[3] === 'till' || T[3] === 'atm' || T[3] === 'warehouse' ? ['Alarm goes off straight away', 3] : null };
   }
   if (!(me.veh === 3)) {
     let pb = null, pd = 2.4;
@@ -1868,15 +1909,20 @@ function findAct() {
     if (G.money.kg >= R.carryOf(G.money.own) - 0.05) return { k: 'none', t: '🎒 Bag full — sell at the scrapyard', dis: 1 };
     return { k: 'graft', i: best, t: '🔧 ' + K.verb + ' (hold)', key: 'hold E' };
   }
+  if (!me.veh) for (let i = 0; i < R.TILLS.length; i++) {   // houses come last so they never hide a bike lock or a bit of copper
+    const T = R.TILLS[i]; if (T[3] !== 'house' || T[13] === G.house || !near(me.pos, T[0], T[1], 3)) continue;
+    if (TILLS_OK[i] !== '1') return { k: 'none', t: '🏠 ' + T[2] + ' — already turned over', dis: 1 };
+    return { k: 'till', i, t: '🏠 Burgle the ' + T[2] + ' (hold)', key: 'hold E', cr: R.crowdLabel(R.crowdAt(me.pos.x, me.pos.z)) };
+  }
   return null;
 }
 let curAct = null, actKey = '';
 function actFrame(dt) {
-  const a = (Graft.on || Grind.on || Till.on) ? curAct : findAct(), el = $('act');
+  const a = (Graft.on || Grind.on || Till.on || HeistHold.on) ? curAct : findAct(), el = $('act');
   curAct = a;
   const key = a ? a.k + a.t : '';
   if (key !== actKey) { actKey = key; el.classList.toggle('on', !!a); if (a) { el.innerHTML = esc(a.t) + (a.key ? '<small>' + a.key + '</small>' : '') + (a.cr ? '<span class="cr cr' + a.cr[1] + '">📢 ' + a.cr[0] + '</span>' : '') + '<i class="pb"></i>'; el.classList.toggle('dis', !!a.dis); } }
-  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); Job.frame(dt); Sulky.frame();
+  Graft.frame(dt); Grind.frame(dt); Till.frame(dt); HeistHold.frame(dt); Job.frame(dt); Sulky.frame();
 }
 function doAct(down) {
   const a = curAct; if (!a || G.state !== 'play' || anyMenu()) return;
@@ -1884,6 +1930,7 @@ function doAct(down) {
   if (a.k === 'grind') { if (down) Grind.start(a.i, a.ms); else Grind.stop(); return; }
   if (a.k === 'job') { if (down) Job.start(a.i); else Job.stop(); return; }
   if (a.k === 'till') { if (down) Till.start(a.i); else Till.stop(); return; }
+  if (a.k === 'heist') { if (down) HeistHold.start(); else HeistHold.stop(); return; }
   if (!down) return;
   SFX.init();
   if (a.k === 'home') { Net.send({ t: 'home', on: 1 }); G.me.veh = 0; rideLabel(); }
@@ -1972,8 +2019,21 @@ const Till = {
     if (TILLS_OK[this.i] !== '1') return this.stop();
     this.t += dt * 1000; this.clk -= dt;
     if (this.clk <= 0) { this.clk = 0.5; SFX.tone && SFX.tone('square', 1400, 1400, 0.12, 0.06); }
-    const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / R.TILL_MS * 100) + '%';
-    if (this.t >= R.TILL_MS) { Net.send({ t: 'rob', i: this.i }); this.on = false; }
+    const ms = R.TILLS[this.i][4], pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / ms * 100) + '%';
+    if (this.t >= ms) { Net.send({ t: 'rob', i: this.i }); this.on = false; }
+  }
+};
+const HeistHold = {
+  on: false, t: 0, clk: 0, ms: 0,
+  start() { if (this.on || Graft.on || Grind.on || Till.on || !G.heist) return; this.on = true; this.t = 0; this.ms = R.HEISTS[G.heist.d].ms; Net.send({ t: 'hs' }); },
+  stop(done) { if (!this.on) return; this.on = false; if (!done) Net.send({ t: 'hx' }); const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = '0'; },
+  frame(dt) {
+    if (!this.on) return;
+    if (!G.heist || G.heist.st !== 'live') return this.stop(true);
+    this.t += dt * 1000; this.clk -= dt;
+    if (this.clk <= 0) { this.clk = 0.4; SFX.tone && SFX.tone('square', 1100, 1300, 0.12, 0.07); }
+    const pb = document.querySelector('#act .pb'); if (pb) pb.style.width = Math.min(100, this.t / this.ms * 100) + '%';
+    if (this.t >= this.ms) { Net.send({ t: 'hdo' }); this.on = false; }
   }
 };
 // ======================= wheelies =======================
@@ -2226,7 +2286,7 @@ const Estate = {
 const Book = {
   isOpen: false, h: 0, amt: 10, racing: false, hqI: null, tagV: '',
   open() { this.isOpen = true; this.render(); $('book').classList.add('open'); },
-  close() { this.isOpen = false; this.hqI = null; $('book').classList.remove('open'); },
+  close() { this.isOpen = false; this.heistOpen = false; this.hqI = null; $('book').classList.remove('open'); },
   render() {
     if (this.racing) return;
     const M = G.money;
@@ -2299,9 +2359,34 @@ const Book = {
     $('gyHow').addEventListener('click', () => { $('bookC').innerHTML = `<h1>🥊 THE <span>MOVES</span></h1>` + R.MOVES.map((m) => `<p style="margin:5px 0"><b>${m.ic} ${m.n}</b> — ${m.tip}</p>`).join('') + `<p style="color:#9fb0c0">Swinging empties your stamina. Gassed hits land at half strength. Guard and Slip win some back.</p><button class="mb" id="bX">Back</button>`; $('bX').addEventListener('click', () => this.gym()); });
     $('bX').addEventListener('click', done);
   },
-  hq(i) { this.hqI = i; this.isOpen = true; this.racing = true; this.tagV = ''; $('book').classList.add('open'); this.hqRender(); },
+  heistOpen: false,
+  heistUI() { this.heistOpen = true; Net.send({ t: 'hget' }); this.heistRender(); },
+  heistRender() {
+    if (!this.heistOpen || !this.isOpen) return;
+    const H = G.heist, M = G.money, rk = R.rankOf(M.rep | 0), me = G.me && G.me.id, C = $('bookC');
+    const dim = (t) => '<span style="color:#9fb0c0">' + t + '</span>';
+    let h = '<h1>🕵️ THE <span>JOB</span></h1>';
+    if (!H) {
+      h += '<p>Plan a job with your gang. Everyone picks a role, then the inside man does it. Bigger jobs mean a heavier Garda response, and everything pays more the higher your rank.</p>';
+      h += R.HEISTS.map((D, i) => { const lo = rk < D.rank; return '<div style="padding:8px 0;border-bottom:1px solid #fff2"><b>' + D.ic + ' ' + D.n + '</b> ' + dim('· ' + eur(D.pay[0] * R.PAY_MULT[rk]) + '–' + eur(D.pay[1] * R.PAY_MULT[rk]) + ' · ' + '★'.repeat(D.heat)) + '<br>' + dim(esc(D.d)) + '<br><button class="mb gold" data-hp="' + i + '" style="margin-top:5px"' + (lo ? ' disabled' : '') + '>' + (lo ? 'You need to be a ' + R.RANKS[D.rank][1] : 'Plan it') + '</button></div>'; }).join('');
+    } else {
+      const D = R.HEISTS[H.d], mine = H.by === me;
+      h += '<p><b>' + D.ic + ' ' + D.n + '</b> ' + dim('· ' + (H.st === 'live' ? 'LIVE' : 'planning')) + '</p>';
+      h += Object.keys(R.HEIST_ROLES).map((k) => { const r = R.HEIST_ROLES[k], who = H.roles[k], you = who && who[0] === me; return '<div style="padding:7px 0;border-bottom:1px solid #fff2"><b>' + r[0] + ' ' + r[1] + '</b> ' + (who ? '· <b style="color:#7dff9a">' + esc(who[1]) + '</b>' : dim('· empty')) + '<br>' + dim(esc(r[2])) + (H.st === 'plan' ? '<br><button class="mb' + (you ? '' : ' gold') + '" data-hr="' + (you ? '' : k) + '" style="margin-top:5px"' + (who && !you ? ' disabled' : '') + '>' + (you ? 'Drop this role' : who ? 'Taken' : 'Take this role') + '</button>' : '') + '</div>'; }).join('');
+      if (H.st === 'plan') h += (mine ? '<button class="mb red" id="hjGo" style="margin-top:10px">🚨 Start the job</button><button class="mb" id="hjNo">Call it off</button>' : '<p>' + dim('Waiting for the planner to start it. You need an inside man and one other.') + '</p>');
+      else h += '<p style="margin-top:8px">' + dim('The GPS is on the target. You\'ve ' + fmtMs(Math.max(0, H.left - (performance.now() - (G.heistAt || 0)))) + ' left.') + '</p>';
+    }
+    h += '<button class="mb" id="hjX">Back</button>';
+    C.innerHTML = h;
+    C.querySelectorAll('[data-hp]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'hplan', d: +b.dataset.hp }); }));
+    C.querySelectorAll('[data-hr]').forEach((b) => b.addEventListener('click', () => { Net.send({ t: 'hrole', r: b.dataset.hr }); }));
+    { const g = $('hjGo'); if (g) g.addEventListener('click', () => Net.send({ t: 'hgo' })); const n = $('hjNo'); if (n) n.addEventListener('click', () => Net.send({ t: 'hcancel' })); }
+    $('hjX').addEventListener('click', () => { this.heistOpen = false; this.hqRender(); });
+  },
+  hq(i) { this.heistOpen = false; this.hqI = i; this.isOpen = true; this.racing = true; this.tagV = ''; $('book').classList.add('open'); this.hqRender(); },
   hqRender() {
     const i = this.hqI; if (i == null || !this.isOpen) return;
+    if (this.heistOpen) return this.heistRender();
     const H = R.HQS[i], P = (G.hq || [])[i] || { g: '', n: 0, cap: H.cap, open: 1, lvl: 0, ln: '' }, M = G.money, mine = !!P.g && P.g === M.gang, D = mine && G.hqd && G.hqd.i === i ? G.hqd : null, lead = !!D && D.lead === (G.me && G.me.id);
     const done = () => { this.hqI = null; this.racing = false; this.close(); };
     const bar = (a, b) => '<p style="margin:3px 0;color:#9fb0c0">' + a + ' <b style="color:#fff">' + b + '</b></p>';
@@ -2336,6 +2421,7 @@ const Book = {
         h += '<p style="margin:10px 0 2px"><b>The crew</b></p>' + D.m.map((q) => row((q.id === D.lead ? '👑 ' : '') + '<b>' + esc(q.n) + '</b> <span style="color:#9fb0c0">· ' + q.rep + ' rep · 🥋' + q.l + '</span>', lead && q.id !== D.lead ? sm('l' + q.id, '👑') + sm('k' + q.id, 'Kick') : '')).join('');
         if (lead && D.req && D.req.length) h += '<p style="margin:10px 0 2px"><b>Knocking on the door</b></p>' + D.req.map((q) => row('<b>' + esc(q.n) + '</b>', sm('y' + q.id, 'Let in') + sm('n' + q.id, 'No'))).join('');
         if (lead) h += '<div class="two" style="margin-top:10px"><button class="mb" id="hOpen">Door: ' + (D.open ? 'open to all' : 'knock first') + '</button><button class="mb" id="gEm">🛡️ Emblem</button></div>';
+        h += '<button class="mb gold" id="hHeist" style="margin-top:10px">🕵️ ' + (G.heist ? 'The job — ' + R.HEISTS[G.heist.d].n : 'Plan a heist') + '</button>';
         h += '<div class="two" style="margin-top:6px"><button class="mb" id="hLv">Leave gang</button>' + (lead ? '<button class="mb" id="hDis">Give up the place</button>' : '<span></span>') + '</div>';
       }
     }
@@ -2343,6 +2429,7 @@ const Book = {
     $('bookC').innerHTML = h;
     { const ge = gangEmblemOf(P.g); if (ge) { const hh = $('bookC').querySelector('h1'); const c = emblemEl(ge, 64); c.style.cssText = 'width:44px;height:44px;vertical-align:middle;margin-right:8px'; hh.prepend(c); } }
     const send = (o) => Net.send(Object.assign({ t: 'hq', i }, o)), C = $('bookC');
+    { const hb = $('hHeist'); if (hb) hb.addEventListener('click', () => this.heistUI()); }
     if ($('gTag')) $('gTag').addEventListener('input', () => { this.tagV = $('gTag').value; });
     if ($('hClaim')) $('hClaim').addEventListener('click', () => send({ a: 'claim', tag: $('gTag').value }));
     if ($('hJoin')) $('hJoin').addEventListener('click', () => { send({ a: 'join' }); if (P.open) return; done(); });
@@ -2492,6 +2579,9 @@ function hudFrame(dt) {
   $('stam').firstElementChild.style.transformOrigin = 'left';
   const heat = G.money.heat;
   $('hurt').classList.toggle('on', heat > 0 && G.gardaiNear);
+  { const hb = $('heistB'), HE = G.heist;
+    if (HE && HE.st === 'live') { const D = R.HEISTS[HE.d], role = Object.keys(HE.roles).find((k) => HE.roles[k] && HE.roles[k][0] === (G.me && G.me.id)); hb.style.display = ''; hb.textContent = '🕵️ ' + D.n + ' · ' + fmtMs(Math.max(0, HE.left - (performance.now() - (G.heistAt || 0)))) + (role ? ' · ' + R.HEIST_ROLES[role][0] + ' ' + R.HEIST_ROLES[role][1] : ''); }
+    else if (hb.style.display !== 'none') hb.style.display = 'none'; }
   if (G.cellsEnd) { const l = G.cellsEnd - performance.now(); $('cellsN').textContent = l > 0 ? Math.ceil(l / 1000) + 's' : '…'; }
   hudT -= dt; if (hudT > 0) return; hudT = 0.25;
   const M = G.money, d = dayNow();
@@ -2542,7 +2632,7 @@ function miniFrame() {
   const o = P(MINI.cx - H0 / MINI.s, MINI.cz - H0 / MINI.s); x.drawImage(miniStatic, o[0], o[1], MINI.N * k, MINI.N * k);
   const dot = (wx, wz, col, r, txt) => { const p = P(wx, wz); const q = [clamp(p[0], 8 * dpr, N - 8 * dpr), clamp(p[1], 8 * dpr, N - 8 * dpr)]; if (txt) { x.font = (11 * dpr) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, q[0], q[1]); return; } x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r * dpr, 0, 7); x.fill(); };
   R.CORNERS.forEach((c, i) => { const o = Estate.turf[i]; if (o) { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; dot(c[0], c[1], 'hsl(' + h + ',85%,55%)', 6 + 1.5 * ((Estate.tlv || [])[i] | 0)); } }); R.HQS.forEach((H, i) => dot(H.at[0], H.at[1], '', 0, ((G.hq || [])[i] || {}).g ? '🏴' : H.ic)); dot(R.GYM[0], R.GYM[1] - 3, '', 0, '🥋'); dot(R.SULKY.at[0], R.SULKY.at[1], '', 0, '🏇'); R.JOBS.forEach((J) => dot(J[0], J[1], '', 0, J[3]));
-  dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸');
+  dot(R.BONFIRE[0], R.BONFIRE[1], '', 0, '🔥'); dot(R.LENDER[0], R.LENDER[1], '', 0, '💸'); if (CIT.m) dot(CIT.x, CIT.z, '', 0, '🚐');
   dot(R.BOOKIES[0], R.BOOKIES[1] - 4, '', 0, '🏇'); if (G.money.pk) R.CORNERS.forEach((c) => dot(c[0], c[1], '', 0, '📦')); dot(R.SUPPLIER[0], R.SUPPLIER[1], '', 0, '🧥');
   dot(R.POST[0], R.POST[1], '', 0, '📮'); dot(R.SCRAP[0], R.SCRAP[1], '', 0, '⚖️'); dot(R.BIKE[0], R.BIKE[1], '', 0, '🛴');
   const h = R.HOUSES[G.house]; if (h) dot(h.door[0], h.door[1], '', 0, '🏠');
