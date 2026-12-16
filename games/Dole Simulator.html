@@ -980,7 +980,92 @@ function setPeds(list) {
     d.tx = s[1]; d.tz = s[2]; d.tyaw = s[3]; d.st = s[4];
   }
 }
+// ---- Dublin Bus: blue-and-yellow buses loop the estate, stopping where people queue under the shelters ----
+const BUSES = [], STOPS = [];
+const BUS_LOOP = [[-80, -60], [80, -60], [80, 60], [-80, 60]];   // road centres, driven clockwise (Irish roads: keep left)
+const BUS_ROUTES = [['27', 'Clare Hall'], ['41', 'Swords Manor'], ['42', 'Malahide']];
+function busPose(u) { // u = distance along the loop -> [x, z, yaw]
+  const L = [160, 120, 160, 120], tot = 560; u = ((u % tot) + tot) % tot; let k = 0; while (u > L[k]) { u -= L[k]; k++; }
+  const A = BUS_LOOP[k], B = BUS_LOOP[(k + 1) % 4], dx = Math.sign(B[0] - A[0]), dz = Math.sign(B[1] - A[1]), t = u;
+  // drive on the left of the direction of travel: left of (dx,dz) is (dz,-dx)
+  return [A[0] + dx * t + dz * 2.6, A[1] + dz * t - dx * 2.6, Math.atan2(dx, dz), dx, dz];
+}
+function buildBusAssets() {
+  const mk = (route, name) => {
+    const g = new THREE.Group(), blue = new THREE.MeshStandardMaterial({ color: '#173f8f', roughness: 0.5 }), yel = new THREE.MeshStandardMaterial({ color: '#ffd200', roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: '#10141c', roughness: 0.3, metalness: 0.4 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.5, 11), blue); body.position.y = 2.0; g.add(body);
+    const low = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.7, 11.04), yel); low.position.y = 1.05; g.add(low);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.9, 9.6), dark); win.position.set(0, 2.45, -0.3); g.add(win);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.15, 10.6), new THREE.MeshStandardMaterial({ color: '#d9dde3' })); roof.position.y = 3.3; g.add(roof);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#ffd200'; x.fillRect(0, 70, 512, 58); x.fillStyle = '#173f8f'; x.fillRect(0, 0, 512, 70);
+    x.fillStyle = '#fff'; x.font = '900 40px Arial'; x.textBaseline = 'middle'; x.fillText('Bus Átha Cliath', 150, 98); x.fillStyle = '#173f8f'; x.fillText('Dublin Bus', 330, 98);
+    x.fillStyle = '#ffd200'; x.font = '900 52px Arial'; x.fillText(route, 22, 36);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    for (const sx of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 2.65), new THREE.MeshBasicMaterial({ map: tex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); pl.position.set(sx * 1.27, 1.95, 0); pl.rotation.y = sx * Math.PI / 2; g.add(pl); }
+    const dc = document.createElement('canvas'); dc.width = 256; dc.height = 48; const dx2 = dc.getContext('2d'); dx2.fillStyle = '#120a00'; dx2.fillRect(0, 0, 256, 48); dx2.fillStyle = '#ffb000'; dx2.font = '800 30px monospace'; dx2.textBaseline = 'middle'; dx2.fillText(route + ' ' + name.toUpperCase().slice(0, 12), 6, 26);
+    const dt = new THREE.CanvasTexture(dc), ds = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.36), new THREE.MeshBasicMaterial({ map: dt })); ds.position.set(0, 2.95, 5.52); g.add(ds);
+    for (const wx of [-1.1, 1.1]) for (const wz of [-3.6, 3.4]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 12), dark); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.55, wz); g.add(w); }
+    for (const hx of [-0.9, 0.9]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: '#fff6c0' })); h.position.set(hx, 1.2, 5.52); g.add(h); }
+    scene.add(g); return g;
+  };
+  BUS_ROUTES.forEach((r, i) => BUSES.push({ g: mk(r[0], r[1]), u: i * 190, wait: 0, spd: 8, next: i * 190 }));
+  // stops: [distance along the loop, which side]
+  [60, 150, 230, 330, 420, 500].forEach((u, i) => {
+    const P = busPose(u), g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#8a8f96', metalness: 0.5, roughness: 0.4 });
+    g.position.set(P[0] + P[4] * 3.4, 0, P[1] - P[3] * 3.4); g.rotation.y = Math.atan2(-P[4], P[3]);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, 0.08), new THREE.MeshStandardMaterial({ color: '#9bd1e6', transparent: true, opacity: 0.35 })); back.position.set(0, 1.25, -0.7); g.add(back);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.1, 1.5), steel); roof.position.set(0, 2.35, -0.05); g.add(roof);
+    for (const sx of [-1.6, 1.6]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.3, 0.08), steel); post.position.set(sx, 1.15, -0.7); g.add(post); }
+    const pc = document.createElement('canvas'); pc.width = 128; pc.height = 192; const px = pc.getContext('2d'); const hue = [10, 200, 50, 320, 120, 270][i]; px.fillStyle = 'hsl(' + hue + ',70%,50%)'; px.fillRect(0, 0, 128, 192); px.fillStyle = '#fff'; px.font = '900 26px Arial'; px.fillText(['GIG', 'CHIPPER', 'SALE', 'LOST DOG', 'LIVE', 'DOLE?'][i], 8, 40); px.font = '700 16px Arial'; px.fillText('this weekend', 8, 70); px.fillStyle = '#0006'; px.fillRect(8, 100, 112, 70);
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc) })); poster.position.set(0.5, 1.3, -0.64); g.add(poster);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6), steel); pole.position.set(-2.3, 1.6, 0.4); g.add(pole);
+    const sc = document.createElement('canvas'); sc.width = sc.height = 96; const sx2 = sc.getContext('2d'); sx2.fillStyle = '#173f8f'; sx2.fillRect(0, 0, 96, 96); sx2.fillStyle = '#ffd200'; sx2.fillRect(0, 62, 96, 34); sx2.fillStyle = '#fff'; sx2.font = '900 44px Arial'; sx2.fillText('BUS', 8, 50); sx2.fillStyle = '#173f8f'; sx2.font = '800 20px Arial'; sx2.fillText('STOP', 28, 86);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc) })); sign.position.set(-2.3, 3.0, 0.45); g.add(sign);
+    scene.add(g);
+    const queue = []; for (let k = 0; k < 2 + (i % 2); k++) { const d = pedModel(70 + i * 3 + k); d.userData.ph.visible = k % 2 === 0; d.position.set(-0.8 + k * 0.9, 0, 0.1); d.rotation.y = 0.2; d.userData.arms.forEach((a) => { a.rotation.x = -0.1; }); g.add(d); queue.push({ d, ph: k + i }); }
+    STOPS.push({ u, g, queue });
+  });
+  buildPlayground();
+}
+function buildPlayground() {
+  const g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.5 }), yel = new THREE.MeshStandardMaterial({ color: '#f1c40f' }), blue = new THREE.MeshStandardMaterial({ color: '#2e86de' });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(18, 0.06, 14), new THREE.MeshStandardMaterial({ color: '#3b3b3b', roughness: 1 })); floor.position.y = 0.04; g.add(floor);
+  const sw = new THREE.Group(); for (const sx of [-2.2, 2.2]) for (const sz of [-0.9, 0.9]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), steel); leg.position.set(sx, 1.6, sz); leg.rotation.z = sx * -0.09; sw.add(leg); }
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.8, 6), steel); bar.rotation.z = Math.PI / 2; bar.position.y = 3.2; sw.add(bar);
+  const seats = []; for (const sx of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(sx, 3.2, 0); const chain = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.4, 0.04), steel); chain.position.y = -1.2; pv.add(chain); const seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.3), blue); seat.position.y = -2.4; pv.add(seat); sw.add(pv); seats.push(pv); }
+  sw.position.set(-4.5, 0, -2); g.add(sw);
+  const sl = new THREE.Group(); const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 3.2), yel); ramp.position.set(0, 1.3, 1.3); ramp.rotation.x = 0.62; sl.add(ramp); const tow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.5, 1.2), steel); tow.position.set(0, 1.25, -0.9); sl.add(tow); sl.position.set(4.5, 0, -2.5); g.add(sl);
+  const rb = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.15, 14), blue); rb.position.set(0, 0.5, 2.6); g.add(rb); for (let k = 0; k < 4; k++) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.6, 2.9), steel); rail.position.set(0, 0.85, 2.6); rail.rotation.y = k * Math.PI / 4; g.add(rail); }
+  const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.35, 0.9, 10), new THREE.MeshStandardMaterial({ color: '#2d2f33' })); bin.position.set(7, 0.45, 3); g.add(bin);
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.7, 6), new THREE.MeshBasicMaterial({ color: '#ff7a18' })); fire.position.set(7, 1.2, 3); g.add(fire);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(2, 0.12, 0.5), new THREE.MeshStandardMaterial({ color: '#7a5a3a' })); bench.position.set(-7, 0.5, 4); g.add(bench);
+  const lads = []; for (let k = 0; k < 3; k++) { const d = pedModel(90 + k); d.userData.ph.visible = k === 1; d.position.set(5.6 + (k % 2) * 1.0, 0, 3.8 + k * 0.7); d.rotation.y = 1.9 + k * 0.5; g.add(d); lads.push({ d, ph: k * 2 }); }
+  g.position.set(PLAY_AT[0], 0, PLAY_AT[1]); scene.add(g); PLAY.g = g; PLAY.seats = seats; PLAY.rb = rb; PLAY.fire = fire; PLAY.lads = lads;
+}
+const PLAY = { g: null }, PLAY_AT = [-32, -16];
+function busFrame(dt) {
+  if (!BUSES.length) buildBusAssets();
+  const me = G.me;
+  for (const b of BUSES) {
+    if (b.wait > 0) { b.wait -= dt; b.spd = Math.max(0, b.spd - 18 * dt); }
+    else {
+      // stop at the next shelter
+      const nx = STOPS.map((st) => ((st.u - b.u) % 560 + 560) % 560).sort((x, y) => x - y)[0];
+      b.spd = nx < 14 ? Math.max(1.5, b.spd - 10 * dt) : Math.min(8, b.spd + 4 * dt);
+      if (nx < 1.2) { b.wait = 5 + Math.random() * 3; b.u += 1.5; }
+    }
+    b.u += b.spd * dt; const P = busPose(b.u); b.g.position.set(P[0], 0, P[1]); b.g.rotation.y = P[2];
+  }
+  if (!me) return;
+  for (const st of STOPS) if (Math.hypot(st.g.position.x - me.pos.x, st.g.position.z - me.pos.z) < 60) for (const q of st.queue) { const t = clock * 0.9 + q.ph; q.d.userData.arms[0].rotation.x = -0.1 + Math.sin(t) * 0.04; q.d.rotation.y = 0.2 + Math.sin(t * 0.4) * 0.25; }
+  if (PLAY.g && Math.hypot(PLAY_AT[0] - me.pos.x, PLAY_AT[1] - me.pos.z) < 70) {
+    PLAY.seats.forEach((s2, k) => { s2.rotation.x = Math.sin(clock * 1.7 + k * 1.3) * 0.5; }); PLAY.rb.rotation.y += dt * 0.8; PLAY.fire.scale.y = 0.85 + Math.sin(clock * 12) * 0.2; PLAY.fire.scale.x = 0.9 + Math.sin(clock * 9 + 1) * 0.12;
+    for (const l of PLAY.lads) { const t = clock + l.ph; l.d.userData.arms[1].rotation.x = Math.sin(t * 0.7) > 0.8 ? -1.4 : -0.2; }
+  }
+}
 function pedsFrame(dt) {
+  busFrame(dt);
   if (!SUPPLIER_MESH) { SUPPLIER_MESH = pedModel(0); SUPPLIER_MESH.userData.ph.visible = false; SUPPLIER_MESH.position.set(R.SUPPLIER[0], 0, R.SUPPLIER[1]); scene.add(SUPPLIER_MESH); }
   SUPPLIER_MESH.rotation.y = Math.sin(clock * 0.4) * 0.8;
   for (const d of PEDS.values()) {
@@ -1340,7 +1425,7 @@ function rideLabel() {
 // ======================= camera =======================
 // ----- first person -----
 function setFp(on) {
-  G.fp = !!on; if (!cam) return; cam.fov = on ? 72 : 45; cam.near = on ? 0.12 : 0.5; cam.updateProjectionMatrix();
+  G.fp = !!on; if (!cam) return; cam.fov = on ? 72 : 45; cam.near = on ? 0.12 : 1.0; cam.updateProjectionMatrix();
   document.body.classList.toggle('fp', !!on); const b = $('mFp'); if (b) b.textContent = '👁️ First person: ' + (on ? 'on' : 'off'); updateCeil();
 }
 function toggleFp() { if (G.inn >= 0) return flashMsg('👁️ First person', 'It stays on while you\'re inside', 1.6); setFp(!G.fp); settings.fp = G.fp; saveSettings(); SFX.pop(); flashMsg(G.fp ? '👁️ First person' : '🎥 Third person', 'Press V to switch', 1.4); }
@@ -1361,6 +1446,10 @@ function updateCamera(dt) {
   if (Knock.fighting()) { Knock.camera(dt); return; }
   const C = G.cam;
   const ldy = IN.look.dy; C.yaw -= IN.look.dx * 0.005 * settings.sens; IN.look.dx = 0; IN.look.dy = 0;
+  if (IN.zoom && G.inn < 0) { // zoom all the way in and you're looking out of their eyes; zoom out and you're back
+    if (G.fp) { if (IN.zoom > 0) { setFp(false); settings.fp = false; saveSettings(); C.dist = 12; } IN.zoom = 0; }
+    else if (C.dist <= 10.05 && IN.zoom < -40) { setFp(true); settings.fp = true; saveSettings(); IN.zoom = 0; }
+  }
   C.dist = clamp(C.dist * Math.exp(IN.zoom * 0.0012), 10, 40); IN.zoom = 0;
   if (G.fp && !me.home) { fpCamera(dt, me, C, ldy); return; }
   let d = C.dist * (me.veh ? 1.15 : 1);
@@ -2515,7 +2604,7 @@ const Snap = {
   take() {
     const me = G.me; if (!me || !me.ready || (me.home && G.inn < 0) || Knock.fighting()) return;
     let mate = null, md = 7; for (const q of G.players.values()) if (q !== me && q.ready && !q.home && q.pos) { const d = q.pos.distanceTo(me.pos); if (d < md) { md = d; mate = q; } }
-    const sp = cam.position.clone(), sq = cam.quaternion.clone(), sf = cam.fov, sn = cam.near; cam.fov = 45; cam.near = 0.5; cam.updateProjectionMatrix(); const cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
+    const sp = cam.position.clone(), sq = cam.quaternion.clone(), sf = cam.fov, sn = cam.near; cam.fov = 45; cam.near = 1.0; cam.updateProjectionMatrix(); const cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
     cam.position.set(cx + f[0] * back, 2.2, cz + f[1] * back); cam.lookAt(cx, 1.9, cz); cam.updateMatrixWorld();
     const hidden = [me.mark, me.plate, mate && mate.plate].filter(Boolean).map((o) => [o, o.visible]); hidden.forEach(([o]) => { o.visible = false; });
     const wasV = me.root.visible; me.root.visible = true; renderer.render(scene, cam); me.root.visible = wasV;
@@ -4232,7 +4321,7 @@ async function init() {
   renderer.localClippingEnabled = true;
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#8f99a3'); scene.fog = new THREE.Fog('#8f99a3', 40, 140);
-  cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.5, 200);
+  cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1.0, 200);
   hemi = new THREE.HemisphereLight('#dfe6ee', '#4b5040', 1.7); scene.add(hemi);
   sun = new THREE.DirectionalLight('#f2f4f8', 1.1); sun.position.set(30, 60, 20); scene.add(sun);
   setLoad('Building the estate…');
