@@ -118,7 +118,7 @@ townShop('credit', 'Northside Credit Union', '#1b5fb5', [-24, 106.5, -12, 120.5]
 townShop('clothes', 'Trackie Palace', '#e07b12', [12, 106.5, 30, 120.5], 5.2, -1, 'clothes', {});
 townShop('booth', 'The Booth', '#15151a', [30, 106.5, 48, 120.5], 5.2, -1, 'studio', {});
 townShop('agent', 'Key Properties', '#2a7f9e', [48, 106.5, 66, 120.5], 5.2, -1, 'agent', {});
-townShop('spar', 'Sparr', '#1c8a3c', [68, 106.5, 86, 120.5], 5.4, -1, 'shop', { till: 1 });
+townShop('spar', 'Sparr', '#1c8a3c', [88, 106.5, 106, 120.5], 5.4, -1, 'shop', { till: 1 });
 // the retail park (north of High Street, fronts face the car park)
 townShop('super', 'SuperSave', '#d62828', [12, 70, 44, 86], 7.5, 1, 'shop', { till: 1, canopy: 1 });
 townShop('tech', 'Techbox', '#0b57d0', [48, 70, 72, 86], 6.5, 1, 'shop', { till: 1, canopy: 1 });
@@ -157,7 +157,7 @@ wallGaps(CANAL[0], CANAL[1], BRIDGES_CANAL); wallGaps(MOTORWAY[0], MOTORWAY[1], 
 export const HEDGES = [
   [-122, 72, -104, 73], [-110, 80, -109, 94], [-124, 84, -116, 85], [-100, 70, -99, 84],
   [-120, 112, -100, 113], [-100, 112, -99, 128], [-124, 128, -108, 129], [-112, 128, -111, 144], [-104, 136, -92, 137], [-96, 118, -95, 132],
-  [-122, 162, -106, 163], [-112, 162, -111, 176], [-100, 166, -90, 167], [-124, 176, -116, 177]
+  [-122, 162, -106, 163], [-112, 162, -111, 176], [-100, 166, -90, 167]
 ];
 for (const h of HEDGES) tallT(...h);
 // the sea starts past the beach; a low wall keeps you on the sand
@@ -168,7 +168,7 @@ export const BEACH_FIRES = [[-80, 247], [0, 247], [84, 247]];
 // ATMs: [x, z, name]. Phase 2 hangs the robbing off these.
 export const ATMS = [[-14, 105.6, 'Credit Union ATM'], [43.5, 87.4, 'SuperSave ATM'], [118, 129.1, 'Petrol station ATM'], [34, 235.1, 'Salty Dog ATM'], [11, -12.6, 'Estate ATM']];
 export const TOWN_POI = [
-  ['🛒', 'SuperSave', 28, 89.6], ['💻', 'Techbox', 60, 89.6], ['🏪', 'Centro', -66, 105.6], ['🌳', 'Sparr', 77, 105.6], ['💊', 'Pharma Plus', -54, 105.6], ['💨', 'Cloud Nine Vapes', -42, 105.6],
+  ['🛒', 'SuperSave', 28, 89.6], ['💻', 'Techbox', 60, 89.6], ['🏪', 'Centro', -66, 105.6], ['🌳', 'Sparr', 97, 105.6], ['💊', 'Pharma Plus', -54, 105.6], ['💨', 'Cloud Nine Vapes', -42, 105.6],
   ['💍', 'Gold & Loan Pawn', -30, 105.6], ['🏦', 'Credit Union', -18, 105.6], ['👕', 'Trackie Palace', 21, 105.6], ['🎤', 'The Booth', 39, 105.6], ['🔑', 'Key Properties', 57, 105.6],
   ['⛽', 'Petrol station', 111, 129.1], ['🔧', 'Chop shop', 22, 133.1], ['🍺', 'The Salty Dog', 24, 235.1], ['🏭', 'Industrial estate', 0, 180], ['💼', 'SecureCash depot', 30, 187.1],
   ['🌳', 'The Park', -108, 120], ['🌉', 'Motorway bridge', 0, 214], ['🏖️', 'Seafront', 0, 247]
@@ -492,12 +492,12 @@ export const TAG_MS = 4000, TAG_COOL = 6000, TAG_PUSH = 10, TAG_REP = 2, TAG_OVE
 export const TAG_SPOTS = [];   // [x, z, nx, nz, name]  (nx,nz = the way the wall faces)
 export const TAG_BOARDS = [];
 for (const c of [[-6, -6], [-86, 6], [86, -6], [-6, 58], [-40, 60], [40, 60], [-80, -60], [80, -60]]) {
-  let bz = c[1] + 7.5, hit = (z) => WALLS.some((w) => c[0] + 3.2 > w[0] && c[0] - 3.2 < w[2] && z + 0.4 > w[1] && z - 0.4 < w[3]);
-  for (let k = 0; k < 12 && hit(bz); k++) bz += k % 2 ? 2 : -3;
-  if (hit(bz)) bz = c[1] - 7.5;
-  TAG_BOARDS.push([c[0] - 3, bz - 0.2, c[0] + 3, bz + 0.2]);
+  let cx = c[0], bz = c[1] + 7.5;
+  const hit = (x, z) => WALLS.some((w) => x + 3.2 > w[0] && x - 3.2 < w[2] && z + 0.4 > w[1] && z - 0.4 < w[3]) || ROADS.some((r) => x + 3.4 > r[0] && x - 3.4 < r[2] && z + 0.9 > r[1] && z - 0.9 < r[3]);   // never in a wall or in the road
+  find: for (const off of [7.5, -7.5, 9.5, -9.5, 11.5, -11.5, 14, -14, 17, -17, 20, -20]) for (const dx of [0, -4, 4, -6, 6, -8, 8]) { if (!hit(c[0] + dx, c[1] + off)) { cx = c[0] + dx; bz = c[1] + off; break find; } }
+  TAG_BOARDS.push([cx - 3, bz - 0.2, cx + 3, bz + 0.2]);
   const b = TAG_BOARDS[TAG_BOARDS.length - 1]; WALLS.push(b); SOLIDS.push(b);
-  TAG_SPOTS.push([c[0], bz - 0.45, 0, -1, 'the tag board']);
+  TAG_SPOTS.push([cx, bz - 0.45, 0, -1, 'the tag board']);
 }
 for (const b of TOWN_B) {
   const [x0, z0, x1, z1, h, name, face, col, kind] = b;

@@ -1043,7 +1043,7 @@ function buildBusAssets() {
   };
   BUS_ROUTES.forEach((r, i) => BUSES.push({ g: mk(r[0], r[1]), u: i * 190, wait: 0, spd: 8, next: i * 190 }));
   // stops: [distance along the loop, which side]
-  [60, 150, 230, 330, 420, 500].forEach((u, i) => {
+  [60, 140, 245, 330, 420, 525].forEach((u, i) => {
     const P = busPose(u), g = new THREE.Group(), steel = new THREE.MeshStandardMaterial({ color: '#8a8f96', metalness: 0.5, roughness: 0.4 });
     g.position.set(P[0] + P[4] * 3.4, 0, P[1] - P[3] * 3.4); g.rotation.y = Math.atan2(-P[4], P[3]);
     const back = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, 0.08), new THREE.MeshStandardMaterial({ color: '#9bd1e6', transparent: true, opacity: 0.35 })); back.position.set(0, 1.25, -0.7); g.add(back);
