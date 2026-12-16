@@ -512,6 +512,7 @@ for (const b of TOWN_B) {
 export const GANG_MAX = 10;
 export const TURF_UP = [200, 600, 1500], TURF_UP_NAMES = ['Lookouts', 'Dealers on the wall', 'Stronghold'];
 export const TURF_MULT = [1, 1.3, 1.7, 2.2], TURF_NEED_LVL = 25, TURF_STASH = 40, EMPIRE_BONUS = 0.1;
+export const SNAP_REP_MS = 90000;
 export const TURF_WIN = 20, TURF_WAR_MS = 30000;
 export const TURF_FLIP_STASH = 150;   // taking a corner off a rival: their stash pays you 150 a level (the corner's level + 1) out of the shop
 export const GRANKS = [['Runner', '🏃', 'Sprays tags 40% faster and takes 10% more off tills and houses'], ['Driller', '🔫', 'Takes 20% more on a stick-up and swings turf fights by 25% more'], ['Leader', '👑', 'Runs the stash, the corners, the ranks and the alliances']];
@@ -634,6 +635,8 @@ export const GOALS = [
 ];
 export const goalsReady = (p, claimed) => GOALS.reduce((m, g, i) => (!(claimed >> i & 1) && g[1](p) ? m | 1 << i : m), 0);
 export const PARKA_RANK = 4; // Legend — the goose-down parka for the avatar
+export const PEACE_COST = 300;
+export const TURF_ATK_MS = 600000, TURF_ATK_COST = 150, TURF_CLAIM_COST = 50, REL_HOSTILE = -30, REL_WAR = -70;   // taking a corner is a decision: the boss declares it, it costs stash, and only then does standing there push
 export const FEUD_MS = 600000, FEUD_PCT = 0.4, FEUD_MAX = 800;
 export function cleanTag(t) { t = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return t.length < 2 || new RegExp(RUDE.source, 'i').test(t) ? '' : t; }
 // ----- estate life -----
@@ -720,6 +723,7 @@ export function offRoad(x, z) {
 }
 // ---- heists (Dec 2026) ----
 export const HEIST_ROLES = { driver: ['🚗', 'Driver', 'Keep a car at the door when it goes down. +40% on the take, and you get paid even if you do nothing else.'], lookout: ['👀', 'Lookout', 'Stay within 35 m. The Gardaí take longer to get there.'], inside: ['🧤', 'Inside man', 'Does the job itself: holds the vault, the shutter or the van door.'] };
+export const SCOUT_MS = 8000, SCOUT_R = 28, HEIST_HOURLY_CAP = 9000, HEIST_OVER_KEEP = 0.25;   // case the joint first; past the cap you only keep a quarter (laundering costs)
 export const HEIST_SPLIT = { inside: 0.45, driver: 0.2, lookout: 0.15 };   // what's left goes in the gang stash
 export const HEISTS = [
   { id: 'cu', n: 'Credit Union', ic: '🏦', at: shopById('credit').at, rank: 3, ms: 14000, pay: [3500, 6000], heat: 4, cool: 600000, verb: 'Crack the vault', d: 'The vault out the back. The heaviest Garda response in town.' },
@@ -805,7 +809,7 @@ export class Sim {
     this.fights = new Map(); this.fightN = 1; this.kreq = new Map(); this.gemb = {}; this.hq = HQS.map(() => this.hqBlank());
     this.sk = { ph: 'idle', next: Date.now() + 20000, bets: [], win: -1, times: [], t0: 0 };
     this.turf = CORNERS.map(() => ({ own: '', prog: {}, lvl: 0, warT: 0 })); this.turfT = 0;
-    this.tags = TAG_SPOTS.map(() => ''); this.allies = {}; this.wins = {}; this.orders = []; this.orderT = Date.now() + 60000; this.orderN = 1; this.bn = 0; this.bnT = Date.now() + BN_FIRST; this.tracks = []; this.trackN = 1; this.chartDay = -1;
+    this.tags = TAG_SPOTS.map(() => ''); this.allies = {}; this.grel = {}; this.relT = Date.now() + 300000; this.wins = {}; this.orders = []; this.orderT = Date.now() + 60000; this.orderN = 1; this.bn = 0; this.bnT = Date.now() + BN_FIRST; this.tracks = []; this.trackN = 1; this.chartDay = -1;
     this.pallets = PALLETS.map(() => 0); this.fire = 0; this.litT = 0;
     this.train = { at: Date.now() + 20000, dir: 1 };
     this.lastTick = Date.now(); this.dayT = 0;
@@ -851,7 +855,7 @@ export class Sim {
   heistView(h) {
     const roles = {}; for (const r in h.roles) { const q = h.roles[r] ? this.players.get(h.roles[r]) : null; roles[r] = q ? [q.id, q.name] : 0; }
     const at = this.heistAt(h);
-    return { d: h.d, st: h.st, by: h.by, roles, left: h.st === 'live' ? Math.max(0, h.until - Date.now()) : 0, at: [r2(at[0]), r2(at[1])] };
+    return { d: h.d, st: h.st, by: h.by, cased: h.cased ? 1 : 0, scout: Math.round((h.scout || 0) / SCOUT_MS * 100), roles, left: h.st === 'live' ? Math.max(0, h.until - Date.now()) : 0, at: [r2(at[0]), r2(at[1])] };
   }
   heistPush(h, why) {
     const v = h ? this.heistView(h) : null, g = h ? h.gang : why && why.g;
@@ -875,6 +879,11 @@ export class Sim {
     for (const h of [...this.heists.values()]) {
       const D = HEISTS[h.d];
       if (this.hqIdx(h.gang) < 0) { this.heistEnd(h, 'The gang fell apart'); continue; }
+      if (h.st === 'plan' && !h.cased) { // scouting: someone from the gang has to stand near the target for a bit
+        const at = this.heistAt(h), dt = Math.min(500, now - (h.scT || now)); h.scT = now;
+        const eye = [...this.players.values()].some((q) => q.ready && q.gang === h.gang && !q.home && q.cells < now && near(q.pos, at, SCOUT_R));
+        if (eye) { h.scout = Math.min(SCOUT_MS, (h.scout || 0) + dt); if (h.scout >= SCOUT_MS) { h.cased = 1; this.heistPush(h, { g: h.gang, m: '👀 Scouted — you know the guards\' routine. Pick your crew.' }); } else if (now > (h.scPush || 0)) { h.scPush = now + 1500; this.heistPush(h); } }
+      }
       if (h.st !== 'live') continue;
       if (now > h.until) { this.heistEnd(h, 'The job went cold'); continue; }
       const ins = this.players.get(h.roles.inside);
@@ -885,7 +894,8 @@ export class Sim {
   }
   turfList() { return this.turf.map((t) => t.own); }
   turfLvls() { return this.turf.map((t) => t.lvl); }
-  turfAll() { this.out.all({ t: 'turfs', s: this.turfList(), l: this.turfLvls() }); }
+  turfAtk() { const n = Date.now(), o = []; this.turf.forEach((T, i) => { for (const g in (T.atk || {})) if (T.atk[g] > n) o.push([i, g, Math.round((T.atk[g] - n) / 1000)]); }); return o; }
+  turfAll() { this.out.all({ t: 'turfs', s: this.turfList(), l: this.turfLvls(), a: this.turfAtk() }); }
   palletList() { const now = Date.now(); return this.pallets.map((t) => now > t ? 1 : 0).join(''); }
   carList() { return this.cars.map((c) => (c.on ? c.k : 0)); }
   tillList() { const now = Date.now(); return this.tills.map((t) => (now > t ? 1 : 0)).join(''); }
@@ -976,6 +986,27 @@ export class Sim {
     if (p.home || p.cells) return false;
     if (g.kind === 2) return Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 46; // nowhere to hide from the helicopter
     return inView(g.kind, g.x, g.z, g.yaw, p.pos[0], p.pos[1]);
+  }
+  // A snap is worth a little rep, more with a gang mate in the shot, in the hideout, on your own turf, fresh off a job or with
+  // the Gardaí behind you. Balanced so it can't be farmed: one rewarded snap a minute and a half, six per 20 minutes.
+  snapRep(p, mateId, now) {
+    if (!p.ready || p.cells > now) return;
+    if (now - (p.snapRepT || 0) < SNAP_REP_MS) return this.note(p, '📸 Nice snap — give it a minute before the next one counts for rep');
+    if (now - (p.snapWin || 0) > 1200000) { p.snapWin = now; p.snapN = 0; }
+    if ((p.snapN | 0) >= 6) return this.note(p, '📸 Your followers are snapped out — rep resets in a while');
+    let r = 1; const why = ['a snap'];
+    const mate = mateId ? this.players.get(mateId) : null, near = mate && mate.ready && mate !== p && Math.hypot(mate.pos[0] - p.pos[0], mate.pos[1] - p.pos[1]) < 9;
+    if (near) {
+      if (p.gang && mate.gang === p.gang) { r += 2; why.push('with your crew'); if (now - (mate.snapMateT || 0) > SNAP_REP_MS) { mate.snapMateT = now; this.addRep(mate, 1, 'in a crew snap'); this.me(mate); } }
+      else { r += 1; why.push('with ' + mate.name); }
+    }
+    if (p.inn >= 0) { r += 2; why.push('in the hideout'); }
+    if (p.gang) { const c = CORNERS.findIndex((q) => Math.hypot(q[0] - p.pos[0], q[1] - p.pos[1]) < TURF_R); if (c >= 0 && this.turf[c].own === p.gang) { r += 1; why.push('on your turf'); } }
+    if (now - (p.robT || 0) < 120000) { r += 3; why.push('fresh off a job'); }
+    if (p.veh && VEH[p.veh]) { const k = VEH[p.veh].id, f = { kujo: 2, pro: 3, moped: 2, sukkon: 5, scrambler: 5, hatch: 1, van: 1, rz3: 8 }[k] || 1; r += f; why.push(f >= 5 ? 'flexing on the ' + VEH[p.veh].name : 'on the ' + VEH[p.veh].name); }
+    if (p.inn < 0 && this.gardai.some((g) => g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 14)) { r += 3; why.push('with the Gardaí in the background'); }
+    r = Math.min(r, 12); p.snapRepT = now; p.snapN = (p.snapN | 0) + 1;
+    this.addRep(p, r, why.join(' · ')); this.me(p);
   }
   seenBy(p) { for (const g of this.gardai) if (g.st !== 2 && this.canSee(g, p)) return g; return null; }
   moveGarda(g, now, dt) {
@@ -1075,6 +1106,15 @@ export class Sim {
   }
   // ---------- hideouts: claim one to start a gang, then run the gang from it ----------
   hqBlank() { return { rk: {}, areq: {}, beefT: 0, own: '', lead: 0, open: 1, lvl: 0, cash: 0, gun: 0, req: new Map(), kick: {}, seen: 0 }; }
+  // how gang a feels about gang b, -100..100. Mugging, tag-overs, beating their lads and moving on their corners make them hate you.
+  rel(a, b) { return this.grel[a + '>' + b] || 0; }
+  relAdd(victim, aggressor, n) {
+    if (!victim || !aggressor || victim === aggressor) return;
+    const k = victim + '>' + aggressor, v = Math.max(-100, Math.min(100, (this.grel[k] || 0) + n)); this.grel[k] = v;
+    const now = Date.now(), fk = [victim, aggressor].sort().join('|'); this.feuds = this.feuds || {};
+    if (v <= REL_WAR && !((this.feuds[fk] || 0) > now) && now > (this.autoFeudT || 0)) { this.autoFeudT = now + 120000; this.feuds[fk] = now + FEUD_MS; delete this.allies[fk]; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + victim + '] have had enough of [' + aggressor + '] — it\'s war for 10 minutes!' }); this.out.all({ t: 'feud', a: victim, b: aggressor, ms: FEUD_MS }); this.turfSync(victim, aggressor); }
+  }
+  relView(g) { const o = new Set(); for (const k in this.grel) { const [a, b] = k.split('>'); if (a === g) o.add(b); else if (b === g) o.add(a); } return [...o].map((x) => [x, this.rel(x, g), this.rel(g, x)]).filter((r) => Math.abs(r[1]) >= 3 || Math.abs(r[2]) >= 3).sort((a, b) => Math.min(a[1], a[2]) - Math.min(b[1], b[2])).slice(0, 6); }
   friendly(a, b) { return !!a && !!b && (a === b || (this.allies[[a, b].sort().join('|')] || 0) > Date.now()); }
   grank(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; if (i < 0) return -1; const h = this.hq[i]; return h.lead === p.id ? 2 : (h.rk[(p.name || '').toLowerCase()] ? 1 : 0); }
   tagList() { return this.tags.join(','); }
@@ -1120,7 +1160,7 @@ export class Sim {
     const h = this.hq[i]; this.out.all({ t: 'hq', h: this.hqPub(i) });
     if (!h.own) return;
     const ms = this.hqMembers(i), turf = this.turf.filter((T) => T.own === h.own).length;
-    const info = { t: 'hqd', i, cash: h.cash, lvl: h.lvl, gun: h.gun ? 1 : 0, open: h.open, lead: h.lead, turf, tl: this.turf.map((T, k) => (T.own === h.own ? [k, T.lvl] : null)).filter(Boolean), m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma), r: h.lead === q.id ? 2 : (h.rk[q.name.toLowerCase()] ? 1 : 0) })), tags: this.tags.filter((o) => o === h.own).length, wins: this.wins[h.own] || 0, al: this.alliesOf(h.own), ask: Object.keys(h.areq).filter((k) => h.areq[k] > Date.now()), feud: this.feudsOf(h.own) };
+    const info = { t: 'hqd', i, rel: this.relView(h.own), cash: h.cash, lvl: h.lvl, gun: h.gun ? 1 : 0, open: h.open, lead: h.lead, turf, tl: this.turf.map((T, k) => (T.own === h.own ? [k, T.lvl] : null)).filter(Boolean), m: ms.map((q) => ({ id: q.id, n: q.name, rep: Math.floor(q.rep), l: mmaLvl(q.mma), r: h.lead === q.id ? 2 : (h.rk[q.name.toLowerCase()] ? 1 : 0) })), tags: this.tags.filter((o) => o === h.own).length, wins: this.wins[h.own] || 0, al: this.alliesOf(h.own), ask: Object.keys(h.areq).filter((k) => h.areq[k] > Date.now()), feud: this.feudsOf(h.own) };
     for (const q of ms) { const x = Object.assign({}, info); if (q.id === h.lead) x.req = [...h.req].map(([id, n]) => ({ id, n })); this.out.send(q.id, x); this.me(q); }
   }
   alliesOf(g) { const n = Date.now(), o = []; for (const k in this.allies) if (this.allies[k] > n) { const [a, b] = k.split('|'); if (a === g) o.push(b); else if (b === g) o.push(a); } return o; }
@@ -1236,9 +1276,23 @@ export class Sim {
   turfSync(...tags) { for (const t of tags) { const hi = this.hqIdx(t); if (hi >= 0) this.hqSync(hi); } }
   // the boss spends the gang stash to upgrade a corner the gang holds
   turfMsg(p, m) {
-    const i = m.i | 0, T = this.turf[i]; if (!T || m.a !== 'up') return;
+    const i = m.i | 0, T = this.turf[i]; if (!T || (m.a !== 'up' && m.a !== 'take')) return;
     const hi = this.hqIdx(p.gang); if (hi < 0) return;
     const h = this.hq[hi];
+    if (m.a === 'take') {
+      const now = Date.now(); T.atk = T.atk || {};
+      if (h.lead !== p.id) return this.note(p, 'Only the boss can decide to take a corner', 1);
+      if (T.own === p.gang) return this.note(p, 'That corner\'s already yours', 1);
+      if (this.friendly(T.own, p.gang)) return this.note(p, 'That\'s an ally\'s corner', 1);
+      if (!near(p.pos, CORNERS[i], TURF_R)) return this.note(p, 'Stand on the corner to claim it', 1);
+      if ((T.atk[p.gang] || 0) > now) return this.note(p, 'You\'re already moving on this corner', 1);
+      if (now < (T.atkCool && T.atkCool[p.gang] || 0)) return this.note(p, 'Give it a few minutes before you go again', 1);
+      const cost = T.own ? TURF_ATK_COST : TURF_CLAIM_COST; if (h.cash < cost) return this.note(p, 'The stash needs €' + cost + ' to get the lads out for this', 1);
+      h.cash -= cost; T.atk[p.gang] = now + TURF_ATK_MS; T.atkCool = T.atkCool || {}; T.atkCool[p.gang] = now + TURF_ATK_MS + 180000;
+      if (T.own) { this.relAdd(T.own, p.gang, -12); this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + p.gang + '] are coming for [' + T.own + '] at ' + TURF_NAMES[i] + ' — 10 minutes!' }); for (const q of this.hqMembers(this.hqIdx(T.own))) this.note(q, '⚠️ [' + p.gang + '] declared on ' + TURF_NAMES[i] + ' — get down there', 1); }
+      else this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + p.gang + '] are staking a claim on ' + TURF_NAMES[i] });
+      this.turfAll(); this.hqSync(hi); return;
+    }
     if (h.lead !== p.id) return this.note(p, 'Only the boss decides what happens to the corners', 1);
     if (T.own !== p.gang) return this.note(p, 'That corner isn\'t yours', 1);
     if (T.lvl >= TURF_UP.length) return;
@@ -1255,6 +1309,7 @@ export class Sim {
   }
   turfFlip(i, g, now) {
     const T = this.turf[i], old = T.own;
+    if (old) this.relAdd(old, g, -25); T.atk = {};
     T.own = g; T.prog = {}; T.lvl = old ? Math.max(0, T.lvl - 1) : 0; // whatever the old gang built is half wrecked
     if (old) { const k = [old, g].sort().join('|'); this.feuds = this.feuds || {}; this.feuds[k] = now + FEUD_MS; this.out.all({ t: 'chat', id: 0, n: '⚔️', m: '[' + old + '] and [' + g + '] are at war for 10 minutes!' }); this.out.all({ t: 'feud', a: old, b: g, ms: FEUD_MS }); }
     this.out.all({ t: 'chat', id: 0, n: '🏴', m: '[' + g + '] took over ' + TURF_NAMES[i] + '!' });
@@ -1386,6 +1441,7 @@ export class Sim {
         let amt = Math.round(KN.REP * mult * under * (how === 'dec' ? 0.7 : how === 'forfeit' ? 0.6 : 1));
         amt = Math.max(2, Math.min(80, amt));
         res.rep[win] = amt; res.rep[lose] = -amt;
+        if (P[win] && P[lose] && P[win].gang && P[lose].gang) this.relAdd(P[lose].gang, P[win].gang, -3);
         if (P[win]) { this.addRep(P[win], amt, 'won a knock'); P[win].stats.kw = (P[win].stats.kw || 0) + 1; }
         if (P[lose]) this.addRep(P[lose], -amt, 'lost a knock');
         this.turfFight(f.at, P[win], P[lose], how, now);
@@ -1595,7 +1651,7 @@ export class Sim {
         const got = Math.round(rnd(T[7], T[8]) * PAY_MULT[rankOf(p.rep)] * (this.grank(p) === 0 ? GRANK_TILL : 1));
         p.cash += got; p.stats.robs++; this.tills[i] = now + T[6];
         if (T[3] !== 'house' || Math.random() < 0.35) this.setHeat(p, Math.max(T[9], p.heat + (T[3] === 'house' ? 0 : 1)), 'Robbed ' + T[2] + '!');
-        this.addRep(p, T[10], 'robbed ' + (T[3] === 'till' ? 'a till' : T[3] === 'atm' ? 'an ATM' : T[3] === 'house' ? 'a gaff' : 'a warehouse'));
+        p.robT = Date.now(); this.addRep(p, T[10], 'robbed ' + (T[3] === 'till' ? 'a till' : T[3] === 'atm' ? 'an ATM' : T[3] === 'house' ? 'a gaff' : 'a warehouse'));
         this.out.send(p.id, { t: 'robbed', i, got }); this.out.all({ t: 'tills', s: this.tillList() }); this.me(p);
         return;
       }
@@ -1618,6 +1674,7 @@ export class Sim {
         const h = this.heistOf(p); if (!h || h.st !== 'plan' || h.by !== p.id) return;
         if (!h.roles.inside) return this.note(p, 'You need an inside man', 1);
         if (Object.values(h.roles).filter(Boolean).length < 2) return this.note(p, 'Get at least two people on the job', 1);
+        if (!h.cased) return this.note(p, 'Scope the place first — get someone from the gang near the target for a few seconds', 1);
         h.st = 'live'; h.until = now + 240000; h.pushT = 0; this.heistPush(h);
         for (const id of Object.values(h.roles)) { const q = id && this.players.get(id); if (q) this.note(q, '🕵️ The job is on: ' + HEISTS[h.d].n + '. You\'ve four minutes.'); }
         return;
@@ -1651,8 +1708,14 @@ export class Sim {
         if (drv) { const v = Math.round(total * HEIST_SPLIT.driver); pay.set(drv, v); left -= v; }
         if (lk) { const v = Math.round(total * HEIST_SPLIT.lookout); pay.set(lk, v); left -= v; }
         const hi = this.hqIdx(h.gang); if (hi >= 0) { this.hq[hi].cash = Math.min(250000, this.hq[hi].cash + left); this.hqSync(hi); }
-        for (const [q, v] of pay) { q.cash += v; q.stats.robs++; this.addRep(q, q === p ? 60 : 30, 'pulled off the ' + D.n); this.out.send(q.id, { t: 'heistdone', d: h.d, got: v, total, driven: driven ? 1 : 0, you: q === p ? 'inside' : q === drv ? 'driver' : 'lookout' }); this.me(q); }
+        for (const [q, v0] of pay) { // the take is capped per hour per player: past it, laundering eats most of it
+          if (now - (q.hWin || 0) > 3600000) { q.hWin = now; q.hEarn = 0; }
+          const room = Math.max(0, HEIST_HOURLY_CAP - (q.hEarn || 0)), v = v0 <= room ? v0 : room + Math.round((v0 - room) * HEIST_OVER_KEEP); q.hEarn = (q.hEarn || 0) + v; pay.set(q, v);
+          if (v < v0) this.note(q, '💸 You\'ve been at it all hour — the fence kept ' + (v0 - v) + ' for laundering it', 1);
+        }
+        for (const [q, v] of pay) { q.cash += v; q.stats.robs++; q.robT = Date.now(); this.addRep(q, q === p ? 60 : 30, 'pulled off the ' + D.n); this.out.send(q.id, { t: 'heistdone', d: h.d, got: v, total, driven: driven ? 1 : 0, you: q === p ? 'inside' : q === drv ? 'driver' : 'lookout' }); this.me(q); }
         this.setHeat(p, Math.max(D.heat, p.heat + 1), 'Pulled off the ' + D.n + '!');
+        for (const q of pay.keys()) if (q !== p) this.setHeat(q, Math.max(q.heat, Math.max(1, D.heat - 2)), 'The cash is hot — get clear of the Gardaí');
         this.hcool[D.id] = now + D.cool; this.heistEnd(h, '', 1);
         return;
       }
@@ -1935,9 +1998,9 @@ export class Sim {
         if (this.tags[i] === p.gang) return;
         const old = this.tags[i]; if (old && this.friendly(old, p.gang)) return this.note(p, 'That\'s ' + (old === p.gang ? 'yours' : 'an ally\'s tag') + ' — leave it', 1);
         this.tags[i] = p.gang; p.tagT = now + TAG_COOL; this.out.all({ t: 'tags', s: this.tagList() });
-        this.addRep(p, old ? TAG_OVER_REP : TAG_REP, old ? 'sprayed over [' + old + ']' : 'tagged a wall');
+        this.addRep(p, old ? TAG_OVER_REP : TAG_REP, old ? 'sprayed over [' + old + ']' : 'tagged a wall'); if (old && old !== p.gang) this.relAdd(old, p.gang, -4);
         const ci = i < CORNERS.length ? i : CORNERS.findIndex((c) => near(c, sp, TURF_R + 8));
-        if (ci >= 0) { const T = this.turf[ci]; if (T.own !== p.gang && !this.friendly(T.own, p.gang)) { T.prog[p.gang] = (T.prog[p.gang] || 0) + TAG_PUSH; this.turfCheck(ci, now); } }
+        if (ci >= 0) { const T = this.turf[ci]; if (T.own !== p.gang && !this.friendly(T.own, p.gang) && ((T.atk || {})[p.gang] || 0) > now) { T.prog[p.gang] = (T.prog[p.gang] || 0) + TAG_PUSH; this.turfCheck(ci, now); } }
         if (old) { const oi = this.hqIdx(old); if (oi >= 0) for (const q of this.hqMembers(oi)) this.note(q, '🎨 [' + p.gang + '] sprayed over your tag at ' + sp[4], 1); }
         if (Math.random() < 0.25 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat), 'Someone saw you spraying graffiti!');
         this.out.send(p.id, { t: 'tagok', i, over: old ? 1 : 0 }); this.me(p); return;
@@ -1953,11 +2016,19 @@ export class Sim {
         if (m.a === 'ally') {
           if ((this.allies[key] || 0) > now) return;
           if ((this.feuds && this.feuds[key] || 0) > now) return this.note(p, 'You\'re at war with them — no deals till it cools off', 1);
+          if (this.rel(g, p.gang) <= REL_HOSTILE || this.rel(p.gang, g) <= REL_HOSTILE) return this.note(p, 'There\'s too much bad blood — make peace first', 1);
           if (O.areq[p.gang] > now) return this.note(p, 'You already asked them', 1);
-          if (h.areq[g] > now) { this.allies[key] = now + ALLY_MS; delete h.areq[g]; this.out.all({ t: 'chat', id: 0, n: '🤝', m: '[' + p.gang + '] and [' + g + '] are allies for the next hour' }); this.hqSync(gi); this.hqSync(oi); return; }
+          if (h.areq[g] > now) { this.allies[key] = now + ALLY_MS; this.relAdd(g, p.gang, 15); this.relAdd(p.gang, g, 15); delete h.areq[g]; this.out.all({ t: 'chat', id: 0, n: '🤝', m: '[' + p.gang + '] and [' + g + '] are allies for the next hour' }); this.hqSync(gi); this.hqSync(oi); return; }
           O.areq[p.gang] = now + ALLY_ASK_MS; for (const q of this.hqMembers(oi)) this.note(q, '🤝 [' + p.gang + '] want an alliance — the boss can say yes', 0); this.hqSync(oi); this.note(p, 'Asked [' + g + '] — they have 3 minutes to say yes', 0); return;
         }
         if (m.a === 'break') { if (!(this.allies[key] > now)) return; delete this.allies[key]; this.out.all({ t: 'chat', id: 0, n: '💔', m: '[' + p.gang + '] ended their alliance with [' + g + ']' }); this.hqSync(gi); this.hqSync(oi); return; }
+        if (m.a === 'peace') { // the bosses sit down: €300 from the stash buys the heat down and ends a feud
+          if (h.lead !== p.id) return this.note(p, 'Only the boss can negotiate', 1);
+          const bad = this.rel(g, p.gang) < 0 || this.rel(p.gang, g) < 0 || (this.feuds && this.feuds[key] > now); if (!bad) return this.note(p, 'No bad blood to sort out', 1);
+          if (h.cash < PEACE_COST) return this.note(p, 'The stash needs €' + PEACE_COST + ' to smooth this over', 1);
+          h.cash -= PEACE_COST; this.relAdd(g, p.gang, 25); this.relAdd(p.gang, g, 25); if (this.feuds && this.feuds[key] > now) { delete this.feuds[key]; this.out.all({ t: 'feud', a: p.gang, b: g, ms: 0 }); }
+          this.out.all({ t: 'chat', id: 0, n: '🕊️', m: '[' + p.gang + '] and [' + g + '] sat down and sorted it out' }); this.hqSync(gi); this.hqSync(oi); return;
+        }
         if (m.a === 'beef') {
           if (now < h.beefT) return this.note(p, 'You\'ve only just started a beef — wait a few minutes', 1);
           if (this.allies[key] > now) delete this.allies[key];
@@ -2012,15 +2083,27 @@ export class Sim {
       }
       case 'standup': p.sit = -1; return;
       case 'smoke': {
-        const S = SMOKES[m.k | 0]; if (!S || busy || p.inn < 0) return; if (p.pd[S[2]] < 1) return this.note(p, 'You\'ve none of those on you', 1);
-        p.pd[S[2]]--; p.pk--; p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
+        const S = SMOKES[m.k | 0]; if (!S || busy) return; if (p.pd[S[2]] < 1) return this.note(p, 'You\'ve none of those on you', 1);
+        p.pd[S[2]]--; p.pk--;
+        if (p.inn >= 0) p.susp = Math.max(0, p.susp - (S[2] === 2 ? 5 : S[2] === 0 ? 3 : 1));
+        else { // out in the open: the Gardaí do not love it
+          const g = this.seenBy(p), crowd = crowdAt(p.pos[0], p.pos[1]), loud = S[2] === 0 ? 1 : S[2] === 2 ? 0.6 : 0.4;
+          if (g) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'A Garda smelled the ' + S[0].toLowerCase() + '!'); }
+          else if (Math.random() < (0.08 + crowd * 0.3) * loud) this.setHeat(p, Math.max(1, p.heat), 'Someone rang the Gardaí about the smell!');
+          else this.addSusp(p, Math.round(12 + 14 * loud), 'using in the open');
+        }
         this.out.all({ t: 'use', id: p.id, k: 's' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'usedok', k: 's' + (m.k | 0) }); this.me(p); return;
       }
       case 'drink': {
-        const D = DRINKS[m.k | 0], pub = near(p.pos, shopById('pub').at, 6); if (!D || busy || (p.inn < 0 && !pub)) return;
+        const D = DRINKS[m.k | 0], pub = near(p.pos, shopById('pub').at, 6); if (!D || busy) return;
         this.soberUp(p, now); if (p.drunk >= 7) return this.note(p, 'Barman: "You\'re cut off, lad. Go home."', 1);
         const cost = D[2] - (p.inn >= 0 && p.gang ? 0 : 0); if (p.cash < cost) return this.note(p, 'That\'s €' + cost, 1);
         p.cash -= cost; p.drunk = Math.min(DRUNK_MAX, p.drunk + D[3]); p.drunkT = now;
+        if (p.inn < 0 && !pub) { // drinking in public: a fine waiting to happen
+          const g = this.seenBy(p);
+          if (g && p.drunk >= 3) { if (!g.tgt) { g.tgt = p.id; g.st = 1; } this.setHeat(p, Math.max(1, p.heat), 'A Garda caught you drunk in public!'); }
+          else this.addSusp(p, 3 + Math.round(p.drunk), 'drinking in the street');
+        }
         this.out.all({ t: 'use', id: p.id, k: 'd' + (m.k | 0), x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.out.send(p.id, { t: 'drunk', v: r2(p.drunk), k: m.k | 0 }); this.me(p); return;
       }
       case 'drec': { // record a track
@@ -2062,7 +2145,7 @@ export class Sim {
         const f = { i: this.feedN++, n: '🎬 ' + this.dn(p), m: 'dropped the video for "' + t.title + '" shot at ' + place + (crew ? ' with ' + crew + ' of the gang' : ''), by: new Set(), at: now }; this.feed.push(f); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f.i, f.n, f.m, 0, f.at] });
         this.me(p); return;
       }
-      case 'snapfx': { if (now - (p.snapT || 0) < 3000) return; p.snapT = now; this.out.all({ t: 'snapfx', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]) }); return; }
+      case 'snapfx': { if (now - (p.snapT || 0) < 3000) return; p.snapT = now; this.out.all({ t: 'snapfx', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.snapRep(p, m.mate | 0, now); return; }
       case 'snaps': {
         const l = Array.isArray(m.l) ? m.l.slice(-SNAP_MAX) : []; p.snaps = l.filter((x) => x && typeof x.img === 'string' && x.img.length < SNAP_LEN && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img)).map((x) => ({ img: x.img, cap: String(x.cap || '').slice(0, 60), w: String(x.w || '').slice(0, 20), at: Number(x.at) || now })); return;
       }
@@ -2152,7 +2235,7 @@ export class Sim {
         const got = feud ? Math.min(FEUD_MAX * gm, Math.floor(q.cash * FEUD_PCT * gm)) : Math.min(MUG_MAX * gm, Math.floor(q.cash * MUG_PCT * gm));
         if (got < 5) return this.note(p, q.name + ' has nothing on them', 1);
         p.mugT = now; q.mugImm = now + MUG_IMMUNE; q.cash -= got; p.cash += got;
-        this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name);
+        this.addRep(p, feud ? 6 : 3, 'mugged ' + q.name); if (p.gang && q.gang) this.relAdd(q.gang, p.gang, -6);
         q.shootAt = { id: p.id, until: now + SHOOT_WINDOW, kind: 'back', amt: got };
         this.out.send(q.id, { t: 'mugged', by: this.dn(p), n: got, id: p.id, shoot: this.armed(q) ? 1 : 0, ms: SHOOT_WINDOW }); this.out.send(p.id, { t: 'mugok', who: q.name, n: got });
         if (Math.random() < 0.5 || this.seenBy(p)) this.setHeat(p, Math.max(1, p.heat + (p.heat ? 1 : 0)), 'Someone saw you mug ' + q.name + '!');
@@ -2407,15 +2490,17 @@ export class Sim {
     if (now > this.turfT) {
       this.turfT = now + 1000;
       this.hq.forEach((h, i) => { if (!h.own) return; if (this.hqMembers(i).length) h.seen = now; else if (now - h.seen > HQ_LAPSE) this.hqFree(i, 'Squatters moved back in'); });
+      if (now > this.relT) { this.relT = now + 300000; for (const k in this.grel) { const v = this.grel[k]; this.grel[k] = v > 0 ? Math.max(0, v - 5) : Math.min(0, v + 5); if (!this.grel[k]) delete this.grel[k]; } }
       this.turf.forEach((T, i) => {
         const here = {}, zone = [];
         for (const p of this.players.values()) if (p.ready && p.gang && !p.home && p.cells < now && near(p.pos, CORNERS[i], TURF_R)) { here[p.gang] = (here[p.gang] || 0) + 1; zone.push(p.id); }
         const tags = Object.keys(here).sort((a, b) => here[b] - here[a]);
+        if (T.own) for (const id of zone) { const q = this.players.get(id); if (q && q.gang !== T.own && !this.friendly(T.own, q.gang) && now > (q.warnT || 0) && (this.rel(T.own, q.gang) <= REL_HOSTILE || ((this.feuds || {})[[T.own, q.gang].sort().join('|')] || 0) > now)) { q.warnT = now + 25000; this.note(q, '⚠️ This is [' + T.own + '] turf — they know exactly who you are', 1); } }
         // a gang with nobody on the corner slowly loses its grip on it
         for (const k of Object.keys(T.prog)) if (!here[k]) { T.prog[k] -= 1; if (T.prog[k] <= 0) delete T.prog[k]; }
         if (tags.length) {
           const top = tags[0], tie = tags.length > 1 && here[tags[1]] === here[top];
-          if (!tie && top !== T.own && !this.friendly(top, T.own)) {
+          if (!tie && top !== T.own && !this.friendly(top, T.own) && ((T.atk || {})[top] || 0) > now) {
             // the biggest crew on the corner pushes: 1 a second for every head they're up by, 3 at most. A tie is a standoff.
             const up = tags.length > 1 ? here[top] - here[tags[1]] : here[top], before = T.prog[top] || 0;
             T.prog[top] = before + Math.min(3, up);
