@@ -707,6 +707,28 @@ function townBuilding(b) {
   }
   if (kind === 'pub') { for (let x = x0 + 3; x < x1 - 2; x += 7) { box(x, 0, z1 + 1.2, x + 1.4, 0.9, z1 + 2.4, 'wood'); } }
 }
+// Garda blockades: two squad cars nose to nose across the road, with cones either side
+const BLKS = new Map();
+function blockSync(list) {
+  const seen = new Set(list.map((b) => b[0]));
+  for (const [id, grp] of BLKS) if (!seen.has(id)) { scene.remove(grp); BLKS.delete(id); }
+  for (const [id, x, z, yaw] of list) {
+    if (BLKS.has(id)) continue;
+    const grp = new THREE.Group();
+    for (const d of [-2.6, 2.6]) { const c = squadCarModel(); c.position.set(d, 0, 0); c.rotation.y = Math.PI / 2; grp.add(c); }
+    for (const d of [-7, -5, 5, 7]) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshStandardMaterial({ color: '#ff6a1a' })); cone.position.set(d, 0.45, 2.2); grp.add(cone); }
+    grp.position.set(x, 0, z); grp.rotation.y = yaw; scene.add(grp); BLKS.set(id, grp);
+  }
+}
+// the impound lot behind the Garda station
+function buildImpound() {
+  const [x, z] = R.IMPOUND_AT;
+  box(x - 9, 0.02, z - 5, x + 9, 0.06, z + 7, 'asphalt');
+  for (const sx of [-9, 9]) box(x + sx - 0.1, 0, z - 5, x + sx + 0.1, 2.4, z + 7, 'metal');
+  box(x - 9, 0, z + 7, x + 9, 2.4, z + 7.2, 'metal');
+  sign(x, 3.6, z + 7.3, 7, 1.3, 0, ['IMPOUND LOT'], '#1b2a4a', '#ffffff');
+  for (let i = 0; i < 3; i++) { const c = carModel(['#6c6c6c', '#3a4a6a', '#7a2d2d'][i]); c.position.set(x - 5 + i * 5, 0, z + 3); c.rotation.y = Math.PI / 2 + i * 0.2; scene.add(c); }
+}
 function buildTown() {
   const B = R.BOUNDS, X0 = B.x0 - 30, X1 = B.x1 + 30, [c0, c1] = R.CANAL, [m0, m1] = R.MOTORWAY;
   // the canal: a channel with water, retaining walls and bridges
@@ -738,6 +760,7 @@ function buildTown() {
   box(-74, 0, 106, 70, 0.1, 106.6, 'pave');
   // shops and buildings
   for (const b of R.TOWN_B) townBuilding(b);
+  buildImpound();
   for (const s of R.TOWN_SHOPS) if (s.canopy) { const [x0, , x1, z1] = s.b; box(x0, 4.6, z1, x1, 5.3, z1 + 3, 'dark'); }
   // petrol station: canopy, pillars, pumps
   box(92, 5, 114, 122, 5.7, 127, 'dark'); box(92, 4.8, 114, 122, 5, 127, 'green');
@@ -1421,6 +1444,7 @@ function toggleRide() {
   else {
     let k = settings.veh | 0; if (!(G.money.own & (R.VEH[k] || {}).bit)) k = 1;
     if (G.money.hot) k = G.money.hot;
+    else if ((G.money.imp | 0) & (R.VEH[k] || {}).bit) { const f = (G.money.impf || []).find((z) => z[0] === k); return flashMsg('🚔 Seized', 'Your ' + R.VEH[k].name + ' is at the impound lot' + (f ? ' — €' + f[1] : ''), 2.2); }
     me.veh = k; me.spd = 0; SFX.pop();
   }
   rideLabel();
@@ -1714,6 +1738,7 @@ const Net = {
       case 'adminok': $('mAdmin').style.display = ''; return;
       case 'adminl': Admin.show(m.l); return;
       case 'chat': if (Chat) Chat.add(m.n, m.m); return;
+      case 'blk': blockSync(m.b); return;
       case 'join': addRemote(m.p); if (Chat && !m.p.bot) Chat.sys(m.p.name + ' joined the estate'); return;
       case 'leave': { const p = P(m.id); if (p && !p.isMe) { scene.remove(p.root); G.players.delete(m.id); if (Chat) Chat.sys(p.name + ' left'); } return; }
       case 'snap': {
@@ -1732,7 +1757,7 @@ const Net = {
         const was = p.heat; p.heat = m.h; refreshPlate(p);
         if (p.isMe) {
           G.money.heat = m.h;
-          if (m.h > was) { SFX.whistle(); flashMsg('🚨 ' + '★'.repeat(m.h) + ' Wanted!', m.h === 5 ? m.why + ' — the Response Unit\'s out!' : m.h === 4 ? m.why + ' — the helicopter\'s up! You can\'t hide from it' : m.why + ' — lose them or hide in your gaff', 3); }
+          if (m.h > was) { SFX.whistle(); flashMsg('🚨 ' + '★'.repeat(m.h) + ' Wanted!', m.h === 5 ? m.why + ' — SWAT Response Unit and blockades!' : m.h === 4 ? m.why + ' — the helicopter\'s up! You can\'t hide from it' : m.why + ' — lose them or hide in your gaff', 3); }
         } else if (m.h > was && Chat && m.h >= 2) Chat.sys('🚨 The Gardaí are after ' + p.name + ' (' + '★'.repeat(m.h) + ')');
         return;
       }
@@ -1881,7 +1906,7 @@ const Net = {
 };
 function onMe(m) {
   const was = G.money;
-  G.money = { cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
+  G.money = { imp: m.imp | 0, impf: m.impf || [], cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, heat: m.heat, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, gang: m.gang || '', mma: m.mma | 0, gun: m.gun | 0, armed: m.armed | 0 };
   if (G.me && G.me.ready) { G.me.fw = G.money.fw; refreshFit(G.me); } syncProp(); if (m.inn < 0 && G.inn >= 0) leaveRoom(null); if (m.drunk != null && Math.abs(G.drunk - m.drunk) > 1.5) G.drunk = m.drunk;
   G.doleAt = performance.now() + m.dole;
   Object.assign(SAVE, { gun: m.gun | 0, cash: m.cash, stash: m.stash, kg: m.kg, own: m.own, susp: m.susp, cut: m.cut, dole: m.dole, gr: m.gr, gc: m.gc, hot: m.hot, rep: m.rep | 0, phones: m.phones || [], up: m.up | 0, shed: m.shed || 0, power: m.power | 0, pk: m.pk | 0, pd: m.pd || [0, 0, 0], fo: m.fo | 0, fw: m.fw || [-1, -1, -1], prop: m.prop | 0, pup: m.pup | 0, vault: m.vault | 0, pallet: m.pallet | 0, debt: m.debt | 0, debtDue: m.debtDue | 0, look: m.look | 0, hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, gang: m.gang || '', hq: m.hq == null ? -1 : m.hq, hqd: m.hqd || null, goals: m.goals | 0, mma: m.mma | 0, emb: m.emb || null, parka: m.parka | 0, pw: m.pw === 0 ? 0 : 1, stats: m.stats });
@@ -2014,6 +2039,8 @@ function doleLeft() { return Math.max(0, G.doleAt - performance.now()); }
 function findAct() {
   { const sh = window.__shootT; if (sh && performance.now() < sh.until && G.money.armed) { const q = G.players.get(sh.id); if (q && !q.home && !q.cells) return { k: 'shoot', t: sh.kind === 'back' ? '🔫 Shoot back at ' + sh.n + ' (take it all back)' : '🔫 Pull a glock on ' + sh.n + ' (win the rep back, on camera)', key: 'E' }; } }
   const me = G.me; if (!me || me.home || me.cells) return null;
+  if (G.inn < 0 && (G.money.imp | 0) && near(me.pos, R.IMPOUND_AT[0], R.IMPOUND_AT[1], 6)) { const f = (G.money.impf || [])[0]; if (f) return { k: 'impound', v: f[0], t: '🔑 Get the ' + R.VEH[f[0]].name + ' out of the pound — €' + f[1], key: 'E' }; }
+  if (G.inn < 0 && G.money.armed && me.veh === 0) { let best = null, bd = 15; for (const g of G.gardai.values()) if (g.kind === 0 && g.mesh && g.st !== 2) { const d = Math.hypot(g.mesh.position.x - me.pos.x, g.mesh.position.z - me.pos.z); if (d < bd) { bd = d; best = g; } } if (best) return { k: 'gshoot', gid: best.id, t: '🔫 Shoot the Garda (you will be hunted)', key: 'E' }; }
   if (G.inn >= 0) {
     const r = R.HQ_ROOMS[G.inn]; if (me.sit >= 0) return { k: 'stand', t: '🛋️ Get up', key: 'E' };
     if (near(me.pos, r.exit[0], r.exit[1], 2.2)) return { k: 'exit', t: '🚪 Leave', key: 'E' };
@@ -2174,6 +2201,8 @@ function doAct(down) {
   else if (a.k === 'sulky') Book.sulky();
   else if (a.k === 'mug') Net.send({ t: 'mug', id: a.id });
   else if (a.k === 'stickup') Net.send({ t: 'stickup', id: a.id });
+  else if (a.k === 'impound') { Net.send({ t: 'impound', k: a.v }); SFX.pop(); }
+  else if (a.k === 'gshoot') { Net.send({ t: 'gshoot', id: a.gid }); G.kick = 1; SFX.init(); }
   else if (a.k === 'shoot') {
     const sh = window.__shootT, q = sh && G.players.get(sh.id), me = G.me; let y = me.face;
     if (q) { const dx = q.pos.x - me.pos.x, dz = q.pos.z - me.pos.z, dist = Math.hypot(dx, dz), sp = (0.12 + dist * 0.025 + me.vel.length() * 0.03) * (Math.random() + Math.random() - 1) * 1.6; y = Math.atan2(dx, dz) + sp; me.face = y; }

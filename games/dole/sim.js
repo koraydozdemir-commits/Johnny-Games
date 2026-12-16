@@ -749,6 +749,10 @@ const GARDA_ELAINE = ['All units: take them down. No excuses and no warnings.', 
 let _radioT = new WeakMap(); const now_ok = (p) => { const t = Date.now(), l = _radioT.get(p) || 0; if (t - l < 20000) return false; _radioT.set(p, t); return true; };
 export const HEAT_SQUAD = [[], [0], [0, 1], [0, 0, 1, 1], [0, 0, 1, 1, 2], [0, 0, 1, 1, 1, 2, 3]];
 export const MAX_HEAT = 5;
+// the impound lot behind the Garda station: a vehicle you were riding when you got nicked ends up here until you pay
+export const IMPOUND_AT = [106, 44];
+export const impFee = (k, heat) => Math.round(Math.max(30, VEH[k].price * 0.12) * (1 + 0.25 * heat));
+export const GARDA_SHOT_RANGE = 16, GARDA_SHOT_COOL = 2500;
 export const HELI_MS = 50000;   // the helicopter has to go back and refuel after this long
 export const loseMs = (h) => 9000 + h * 3000; // out of sight this long and they give up
 // Garda top speeds in m/s. Cars used to be 15 and 19; the Kujo does 10.
@@ -805,7 +809,7 @@ export class Sim {
   constructor(out, opts = {}) {
     this.out = out; this.players = new Map(); this.nextId = opts.firstId || 1; this.max = opts.max || 24;
     this.t0 = Date.now() - 2 * DAY_MS - DAY_MS * 0.1; // start on a Wednesday morning
-    this.gardai = []; this.gid = 1;
+    this.gardai = []; this.gid = 1; this.blocks = []; this.blkId = 1;
     this.copper = COPPER.map(() => ({ on: true, back: 0 }));
     this.bikes = BIKE_SPOTS.map(() => this.newBike());
     this.peds = []; for (let i = 0; i < PEDS; i++) this.peds.push(this.newPed(i));
@@ -937,7 +941,7 @@ export class Sim {
   }
   me(p, extra) {
     this.out.send(p.id, Object.assign({ t: 'me', cash: Math.floor(p.cash), stash: Math.floor(p.stash), kg: r2(p.kg), own: p.own, susp: Math.round(p.susp), cut: p.cut ? 1 : 0,
-      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, inn: p.inn, drunk: r2(p.drunk), pd: p.pd, fo: p.fo, fw: p.fw, prop: p.prop, pup: p.pup, vault: Math.floor(p.vault), rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), gun: p.gun ? 1 : 0, armed: this.armed(p) ? 1 : 0, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
+      dole: Math.max(0, p.doleAt - Date.now()), heat: p.heat, stats: p.stats, gr: p.gr, gc: p.gc.map(Math.round), hot: p.hot, inn: p.inn, drunk: r2(p.drunk), pd: p.pd, fo: p.fo, fw: p.fw, prop: p.prop, pup: p.pup, vault: Math.floor(p.vault), rep: Math.floor(p.rep), phones: p.phones, up: p.up, shed: r2(p.shed), power: p.power, pk: p.pk, gang: p.gang, parka: p.parka, pw: p.pw, goals: p.goals, mma: p.mma, emb: p.emb, hq: p.gang ? this.hqIdx(p.gang) : -1, hqd: this.hqSave(p), imp: p.imp | 0, impf: Object.keys(p.impH || {}).filter((k) => (p.imp | 0) & VEH[k].bit).map((k) => [+k, impFee(+k, p.impH[k])]), gun: p.gun ? 1 : 0, armed: this.armed(p) ? 1 : 0, pallet: p.pallet, debt: Math.ceil(p.debt), debtDue: p.debt ? Math.max(0, p.debtDue - Date.now()) : 0, look: Math.max(0, p.look - Date.now()) }, extra || {}));
   }
   addRep(p, n, why) {
     const was = rankOf(p.rep); p.rep = Math.max(0, Math.min(1e6, p.rep + n)); const now = rankOf(p.rep);
@@ -974,8 +978,22 @@ export class Sim {
     const want = HEAT_SQUAD[h].slice();
     for (const g of this.gardai) if (g.tgt === p.id) { const i = want.indexOf(g.kind); if (i >= 0) want.splice(i, 1); }
     for (const k of want) this.addGarda(k, p);
+    this.blockade(p, h);
     this.me(p);
   }
+  // 3 stars and up: squad cars across the road ahead of you (one at 3, two at 4 and 5)
+  blockade(p, h) {
+    if (h < 3 || p.home) return;
+    const have = this.blocks.filter((b) => b.p === p.id).length, need = h >= 4 ? 2 : 1;
+    for (let k = have; k < need; k++) {
+      const c = NODES.map((n, i) => [i, Math.hypot(n[0] - p.pos[0], n[1] - p.pos[1])]).filter((q) => q[1] > 40 && q[1] < 95 && !this.blocks.some((b) => Math.hypot(b.x - NODES[q[0]][0], b.z - NODES[q[0]][1]) < 25));
+      if (!c.length) break;
+      const n = NODES[c[Math.floor(Math.random() * c.length)][0]];
+      this.blocks.push({ id: this.blkId++, p: p.id, x: n[0], z: n[1], yaw: Math.random() < 0.5 ? 0 : Math.PI / 2, until: Date.now() + 150000 });
+    }
+    this.blkSync();
+  }
+  blkSync() { this.out.all({ t: 'blk', b: this.blocks.map((b) => [b.id, r2(b.x), r2(b.z), r2(b.yaw)]) }); }
   addGarda(kind, target, at) {
     let x, z;
     if (at) { x = at[0]; z = at[1]; }
@@ -986,6 +1004,7 @@ export class Sim {
       x = NODES[pick][0]; z = NODES[pick][1];
     }
     const g = { id: this.gid++, kind, fuel: Date.now() + HELI_MS, x, z, yaw: 0, spd: 0, tgt: target ? target.id : 0, st: target ? 1 : 0, path: [], pathT: 0, grab: 0, last: target ? [target.pos[0], target.pos[1]] : null, look: 0, bye: 0, home: at || null, wait: 0, see: 0, arrive: Date.now() + 25000 };
+    g.hp = kind === 0 ? 3 : 999; g.shotT = 0;
     this.gardai.push(g);
     return g;
   }
@@ -1106,6 +1125,7 @@ export class Sim {
     else g.grab = Math.max(0, g.grab - dt);
   }
   caught(p, g) {
+    { const k = p.veh, heat = p.heat; if (k && VEH[k] && (p.own & VEH[k].bit) && k !== p.hot) { p.imp = (p.imp | 0) | VEH[k].bit; (p.impH = p.impH || {})[k] = heat; this.note(p, '🚔 The ' + VEH[k].name + ' was seized — pay €' + impFee(k, heat) + ' at the impound lot behind the station', 1); } }
     p.tagS = null; p.pd = [0, 0, 0]; p.pk = 0; p.buyer = null;
     const lost = Math.floor(p.cash), kg = r2(p.kg);
     p.cash = 0; p.kg = 0; p.cells = Date.now() + CELLS_MS; p.stats.caught++; this.addRep(p, -20); p.veh = 0; p.graft = null; p.grind = null; p.hot = 0; p.phones = []; p.rob = null; p.hold = null; p.wire = null; p.chop = 0; p.pk = 0; p.buyer = null; p.pallet = 0;
@@ -1544,7 +1564,7 @@ export class Sim {
         if (Array.isArray(m.v)) p.v = [num(m.v[0], -40, 40), num(m.v[1], -40, 40)];
         p.yaw = num(m.y, -1e4, 1e4); p.an = Math.round(num(m.a, 0, 9));
         const veh = Math.round(num(m.veh, 0, VEH.length - 1));
-        p.veh = veh && p.inn < 0 && ((p.own & VEH[veh].bit) || veh === p.hot) && now > p.stun ? veh : 0;
+        p.veh = veh && p.inn < 0 && ((p.own & VEH[veh].bit) || veh === p.hot) && !((p.imp | 0) & VEH[veh].bit && veh !== p.hot) && now > p.stun ? veh : 0;
         return;
       }
       case 'gs': { // graft start
@@ -2233,6 +2253,20 @@ export class Sim {
         this.hqSync(i); this.me(p);
         return;
       }
+      case 'impound': {
+        const k = m.k | 0; if (!VEH[k] || busy || p.home || p.veh || !near(p.pos, IMPOUND_AT, 6) || !((p.imp | 0) & VEH[k].bit)) return;
+        const fee = impFee(k, (p.impH || {})[k] || 0); if (p.cash < fee) return this.note(p, 'You need €' + fee + ' to get the ' + VEH[k].name + ' out', 1);
+        p.cash -= fee; p.imp &= ~VEH[k].bit; this.note(p, '🔑 ' + VEH[k].name + ' released — €' + fee, 1); this.me(p); return;
+      }
+      case 'gshoot': { // an armed player shoots a Garda on foot: it takes a few shots, and the whole force comes for you
+        const g = this.gardai.find((x) => x.id === (m.id | 0)); if (!g || !this.armed(p) || busy || p.home || p.inn >= 0) return;
+        if (now - (p.gsT || 0) < GARDA_SHOT_COOL) return; if (g.kind !== 0 || Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) > GARDA_SHOT_RANGE) return;
+        p.gsT = now; g.hp -= 1; this.bang(p, 1);
+        if (!g.tgt) { g.tgt = p.id; g.st = 1; }
+        if (g.hp <= 0) { this.gardai = this.gardai.filter((x) => x !== g); this.out.all({ t: 'chat', id: 0, n: '🚨', m: 'GARDA DOWN! ' + this.dn(p) + ' shot a Garda — every unit is coming' }); this.setHeat(p, 5, 'You killed a Garda!'); this.addRep(p, -30); }
+        else this.setHeat(p, Math.max(4, p.heat), 'Shots fired at the Gardaí!');
+        this.me(p); return;
+      }
       case 'mug': {
         const q = this.players.get(m.id | 0);
         if (!q || q === p || !q.ready || busy || p.home || q.home || q.cells > now || p.veh >= 3 || nearHQ(p.pos, 8)) return;
@@ -2541,6 +2575,13 @@ export class Sim {
     if (now > (this.innT || 0)) { this.innT = now + 2000; for (const p of this.players.values()) { if (!p.ready) continue; this.soberUp(p, now); if (p.inn >= 0) { const h = this.hq[p.inn]; if (!h.own || !(p.gang === h.own || this.friendly(p.gang, h.own) || h.open) || p.heat) { this.note(p, 'You\'re not welcome in there any more', 1); this.ejectInn(p); } } } } this.bnTick(now); this.chartTick(now);
     for (let i = 0; i < this.cars.length; i++) { const c = this.cars[i]; if (!c.on && now > c.back) { const pool = PARKED[i][3]; c.k = pool[Math.floor(Math.random() * pool.length)]; c.on = 1; } }
     if (now > (this.carT || 0)) { this.carT = now + 3000; const s = this.carList().join(','); if (s !== this.carS) { this.carS = s; this.out.all({ t: 'cars', c: this.carList() }); } }
+    // blockades: knock you off, or stop you cold, if you hit one; they go when the heat does
+    if (this.blocks.length) {
+      let ch = false;
+      this.blocks = this.blocks.filter((b) => { const o = this.players.get(b.p); if (now > b.until || !o || o.heat < 3) { ch = true; return false; } return true; });
+      for (const q of this.players.values()) { if (!q.ready || !q.veh || q.home || now < q.stun) continue; for (const b of this.blocks) if (Math.hypot(b.x - q.pos[0], b.z - q.pos[1]) < 3.6 && Math.hypot(q.v[0], q.v[1]) > 4) { q.stun = now + 2500; q.veh = 0; this.out.all({ t: 'knock', id: q.id, g: 0 }); this.note(q, '🚧 You hit a Garda blockade!', 1); this.me(q); break; } }
+      if (ch) this.blkSync();
+    }
     // the Gardai
     for (const g of this.gardai) { this.moveGarda(g, now, dt); this.catchCheck(g, now, dt); }
     this.gardai = this.gardai.filter((g) => !(g.st === 2 && now > g.bye));
