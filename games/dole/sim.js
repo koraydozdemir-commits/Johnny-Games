@@ -512,6 +512,7 @@ for (const b of TOWN_B) {
 export const GANG_MAX = 10;
 export const TURF_UP = [200, 600, 1500], TURF_UP_NAMES = ['Lookouts', 'Dealers on the wall', 'Stronghold'];
 export const TURF_MULT = [1, 1.3, 1.7, 2.2], TURF_NEED_LVL = 25, TURF_STASH = 40, EMPIRE_BONUS = 0.1;
+export const SNAP_REP_MS = 90000;
 export const TURF_WIN = 20, TURF_WAR_MS = 30000;
 export const TURF_FLIP_STASH = 150;   // taking a corner off a rival: their stash pays you 150 a level (the corner's level + 1) out of the shop
 export const GRANKS = [['Runner', '🏃', 'Sprays tags 40% faster and takes 10% more off tills and houses'], ['Driller', '🔫', 'Takes 20% more on a stick-up and swings turf fights by 25% more'], ['Leader', '👑', 'Runs the stash, the corners, the ranks and the alliances']];
@@ -976,6 +977,26 @@ export class Sim {
     if (p.home || p.cells) return false;
     if (g.kind === 2) return Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 46; // nowhere to hide from the helicopter
     return inView(g.kind, g.x, g.z, g.yaw, p.pos[0], p.pos[1]);
+  }
+  // A snap is worth a little rep, more with a gang mate in the shot, in the hideout, on your own turf, fresh off a job or with
+  // the Gardaí behind you. Balanced so it can't be farmed: one rewarded snap a minute and a half, six per 20 minutes.
+  snapRep(p, mateId, now) {
+    if (!p.ready || p.cells > now) return;
+    if (now - (p.snapRepT || 0) < SNAP_REP_MS) return this.note(p, '📸 Nice snap — give it a minute before the next one counts for rep');
+    if (now - (p.snapWin || 0) > 1200000) { p.snapWin = now; p.snapN = 0; }
+    if ((p.snapN | 0) >= 6) return this.note(p, '📸 Your followers are snapped out — rep resets in a while');
+    let r = 1; const why = ['a snap'];
+    const mate = mateId ? this.players.get(mateId) : null, near = mate && mate.ready && mate !== p && Math.hypot(mate.pos[0] - p.pos[0], mate.pos[1] - p.pos[1]) < 9;
+    if (near) {
+      if (p.gang && mate.gang === p.gang) { r += 2; why.push('with your crew'); if (now - (mate.snapMateT || 0) > SNAP_REP_MS) { mate.snapMateT = now; this.addRep(mate, 1, 'in a crew snap'); this.me(mate); } }
+      else { r += 1; why.push('with ' + mate.name); }
+    }
+    if (p.inn >= 0) { r += 2; why.push('in the hideout'); }
+    if (p.gang) { const c = CORNERS.findIndex((q) => Math.hypot(q[0] - p.pos[0], q[1] - p.pos[1]) < TURF_R); if (c >= 0 && this.turf[c].own === p.gang) { r += 1; why.push('on your turf'); } }
+    if (now - (p.robT || 0) < 120000) { r += 3; why.push('fresh off a job'); }
+    if (p.inn < 0 && this.gardai.some((g) => g.st !== 2 && Math.hypot(g.x - p.pos[0], g.z - p.pos[1]) < 14)) { r += 5; why.push('with the Gardaí in the background'); }
+    r = Math.min(r, 10); p.snapRepT = now; p.snapN = (p.snapN | 0) + 1;
+    this.addRep(p, r, why.join(' · ')); this.me(p);
   }
   seenBy(p) { for (const g of this.gardai) if (g.st !== 2 && this.canSee(g, p)) return g; return null; }
   moveGarda(g, now, dt) {
@@ -1595,7 +1616,7 @@ export class Sim {
         const got = Math.round(rnd(T[7], T[8]) * PAY_MULT[rankOf(p.rep)] * (this.grank(p) === 0 ? GRANK_TILL : 1));
         p.cash += got; p.stats.robs++; this.tills[i] = now + T[6];
         if (T[3] !== 'house' || Math.random() < 0.35) this.setHeat(p, Math.max(T[9], p.heat + (T[3] === 'house' ? 0 : 1)), 'Robbed ' + T[2] + '!');
-        this.addRep(p, T[10], 'robbed ' + (T[3] === 'till' ? 'a till' : T[3] === 'atm' ? 'an ATM' : T[3] === 'house' ? 'a gaff' : 'a warehouse'));
+        p.robT = Date.now(); this.addRep(p, T[10], 'robbed ' + (T[3] === 'till' ? 'a till' : T[3] === 'atm' ? 'an ATM' : T[3] === 'house' ? 'a gaff' : 'a warehouse'));
         this.out.send(p.id, { t: 'robbed', i, got }); this.out.all({ t: 'tills', s: this.tillList() }); this.me(p);
         return;
       }
@@ -1651,7 +1672,7 @@ export class Sim {
         if (drv) { const v = Math.round(total * HEIST_SPLIT.driver); pay.set(drv, v); left -= v; }
         if (lk) { const v = Math.round(total * HEIST_SPLIT.lookout); pay.set(lk, v); left -= v; }
         const hi = this.hqIdx(h.gang); if (hi >= 0) { this.hq[hi].cash = Math.min(250000, this.hq[hi].cash + left); this.hqSync(hi); }
-        for (const [q, v] of pay) { q.cash += v; q.stats.robs++; this.addRep(q, q === p ? 60 : 30, 'pulled off the ' + D.n); this.out.send(q.id, { t: 'heistdone', d: h.d, got: v, total, driven: driven ? 1 : 0, you: q === p ? 'inside' : q === drv ? 'driver' : 'lookout' }); this.me(q); }
+        for (const [q, v] of pay) { q.cash += v; q.stats.robs++; q.robT = Date.now(); this.addRep(q, q === p ? 60 : 30, 'pulled off the ' + D.n); this.out.send(q.id, { t: 'heistdone', d: h.d, got: v, total, driven: driven ? 1 : 0, you: q === p ? 'inside' : q === drv ? 'driver' : 'lookout' }); this.me(q); }
         this.setHeat(p, Math.max(D.heat, p.heat + 1), 'Pulled off the ' + D.n + '!');
         this.hcool[D.id] = now + D.cool; this.heistEnd(h, '', 1);
         return;
@@ -2074,7 +2095,7 @@ export class Sim {
         const f = { i: this.feedN++, n: '🎬 ' + this.dn(p), m: 'dropped the video for "' + t.title + '" shot at ' + place + (crew ? ' with ' + crew + ' of the gang' : ''), by: new Set(), at: now }; this.feed.push(f); if (this.feed.length > 30) this.feed.shift(); this.out.all({ t: 'feed', add: [f.i, f.n, f.m, 0, f.at] });
         this.me(p); return;
       }
-      case 'snapfx': { if (now - (p.snapT || 0) < 3000) return; p.snapT = now; this.out.all({ t: 'snapfx', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]) }); return; }
+      case 'snapfx': { if (now - (p.snapT || 0) < 3000) return; p.snapT = now; this.out.all({ t: 'snapfx', id: p.id, x: r2(p.pos[0]), z: r2(p.pos[1]) }); this.snapRep(p, m.mate | 0, now); return; }
       case 'snaps': {
         const l = Array.isArray(m.l) ? m.l.slice(-SNAP_MAX) : []; p.snaps = l.filter((x) => x && typeof x.img === 'string' && x.img.length < SNAP_LEN && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x.img)).map((x) => ({ img: x.img, cap: String(x.cap || '').slice(0, 60), w: String(x.w || '').slice(0, 20), at: Number(x.at) || now })); return;
       }

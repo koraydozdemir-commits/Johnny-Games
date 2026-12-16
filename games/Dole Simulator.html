@@ -2509,7 +2509,7 @@ const Vid = {
 // ----- snaps -----
 const Snap = {
   take() {
-    const me = G.me; if (!me || !me.ready || me.home || Knock.fighting()) return;
+    const me = G.me; if (!me || !me.ready || (me.home && G.inn < 0) || Knock.fighting()) return;
     let mate = null, md = 7; for (const q of G.players.values()) if (q !== me && q.ready && !q.home && q.pos) { const d = q.pos.distanceTo(me.pos); if (d < md) { md = d; mate = q; } }
     const sp = cam.position.clone(), sq = cam.quaternion.clone(), sf = cam.fov, sn = cam.near; cam.fov = 45; cam.near = 0.5; cam.updateProjectionMatrix(); const cx = mate ? (me.pos.x + mate.pos.x) / 2 : me.pos.x, cz = mate ? (me.pos.z + mate.pos.z) / 2 : me.pos.z, f = [Math.sin(me.face), Math.cos(me.face)], back = mate ? 3.2 + md * 0.9 : 3.4;
     cam.position.set(cx + f[0] * back, 2.2, cz + f[1] * back); cam.lookAt(cx, 1.9, cz); cam.updateMatrixWorld();
@@ -2518,7 +2518,7 @@ const Snap = {
     const c = document.createElement('canvas'); c.width = 320; c.height = 180; const x = c.getContext('2d'), src = renderer.domElement, sw = src.width, sh = src.height, ar = 16 / 9; let cw = sw, ch = sw / ar; if (ch > sh) { ch = sh; cw = sh * ar; }
     x.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, 320, 180); const img = c.toDataURL('image/jpeg', 0.55);
     hidden.forEach(([o, v]) => { o.visible = v; }); cam.position.copy(sp); cam.quaternion.copy(sq); cam.fov = sf; cam.near = sn; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    SFX.init(); SFX.sting(0.6); Net.send({ t: 'snapfx' }); buzz(20);
+    SFX.init(); SFX.sting(0.6); Net.send({ t: 'snapfx', mate: mate ? mate.id : 0 }); buzz(20);
     const fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:90;opacity:.9;transition:opacity .5s;pointer-events:none'; document.body.appendChild(fl); requestAnimationFrame(() => { fl.style.opacity = 0; }); setTimeout(() => fl.remove(), 600);
     Book.snapPreview({ img, w: mate ? mate.name : '', at: Date.now() });
   }
@@ -3889,6 +3889,44 @@ function flagFrame() {
     if (e) drawEmblem(x, e, 128);
     else { let h = 0; for (const ch of o) h = (h * 31 + ch.charCodeAt(0)) % 360; x.fillStyle = 'hsl(' + h + ',70%,38%)'; x.fillRect(4, 14, 120, 100); x.strokeStyle = '#fff'; x.lineWidth = 5; x.strokeRect(4, 14, 120, 100); x.fillStyle = '#fff'; x.font = '900 44px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o, 64, 66); }
     F.tex.needsUpdate = true;
+  });
+  turfPresence();
+}
+// A gang that owns a corner paints it: a big spray-painted emblem and tag on the road, paint splats and drips, spray cans
+// and litter, and hired dealers standing about in the gang's colours (more of them as the corner is upgraded).
+const TP = [];
+function turfPresence() {
+  R.CORNERS.forEach((c, i) => {
+    const o = Estate.turf[i] || '', lv = (Estate.tlv || [])[i] | 0, e = gangEmblemOf(o), key = o + '|' + lv + '|' + (e ? JSON.stringify(e) : '');
+    let T = TP[i]; if (!T) T = TP[i] = { g: new THREE.Group(), key: '', dealers: [] };
+    if (T.key !== key) {
+      T.key = key; scene.remove(T.g); T.g = new THREE.Group(); T.dealers = [];
+      if (o) {
+        const hue = tagHue(o), col = 'hsl(' + hue + ',90%,56%)', cv = document.createElement('canvas'); cv.width = cv.height = 512; const x = cv.getContext('2d'); let sd = 7 + i * 31; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+        for (let k = 0; k < 46; k++) { const a = rnd() * 6.283, r = 120 + rnd() * 130, sz = 3 + rnd() * 12; x.fillStyle = col; x.globalAlpha = 0.35 + rnd() * 0.4; x.beginPath(); x.arc(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, sz, 0, 7); x.fill(); if (rnd() < 0.3) x.fillRect(256 + Math.cos(a) * r - 1.5, 256 + Math.sin(a) * r, 3, 14 + rnd() * 30); }
+        x.globalAlpha = 1; x.lineWidth = 14; x.strokeStyle = col; x.setLineDash([26, 14]); x.beginPath(); x.arc(256, 256, 236, 0, 7); x.stroke(); x.setLineDash([]);
+        if (e) { x.save(); x.translate(106, 80); drawEmblem(x, e, 300); x.restore(); } else { x.fillStyle = col; x.beginPath(); x.arc(256, 210, 96, 0, 7); x.fill(); }
+        x.font = '900 96px Impact, Arial Black, sans-serif'; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = '#000c'; x.fillStyle = col; x.strokeText(o, 256, 438); x.fillText(o, 256, 438);
+        for (let k = 0; k < 5; k++) { const dx = 150 + k * 52; x.fillRect(dx, 452, 5, 10 + rnd() * 34); }
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+        const dec = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, opacity: 0.92 })); dec.rotation.x = -Math.PI / 2; dec.rotation.z = (i % 4) * 0.4 - 0.5; dec.position.set(c[0], 0.05, c[1]); T.g.add(dec);
+        const can = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }), trash = new THREE.MeshStandardMaterial({ color: '#4a4a44', roughness: 1 });
+        for (let k = 0; k < 6; k++) { const a = k * 1.1 + i, r = 3 + (k % 3) * 1.6; const m = k % 2 ? new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 8), can) : new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.2), trash); m.position.set(c[0] + Math.cos(a) * r, k % 2 ? 0.11 : 0.04, c[1] + Math.sin(a) * r); m.rotation.set(k % 2 ? 1.57 : 0, k, 0); T.g.add(m); }
+        const n = 1 + lv, bc = new THREE.Color(col);
+        for (let k = 0; k < n; k++) {
+          const d = pedModel(40 + i * 5 + k), U = d.userData, a = (k / n) * 6.283 + i * 0.9, r = 4.2 + (k % 2) * 1.8;
+          d.traverse((m2) => { if (m2.isMesh && m2.material && m2.material.color && m2.geometry.parameters && m2.geometry.parameters.width === 0.62) m2.material.color.set(bc).multiplyScalar(0.8); });
+          U.arms.forEach((a2) => a2.children[0] && a2.children[0].material.color.set(bc).multiplyScalar(0.8)); U.ph.visible = false;
+          if (e) { const bt = document.createElement('canvas'); bt.width = bt.height = 64; drawEmblem(bt.getContext('2d'), e, 64); const bp = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bt), transparent: true })); bp.position.set(0, 1.05, -0.18); bp.rotation.y = Math.PI; d.children[0].add(bp); }
+          d.position.set(c[0] + Math.cos(a) * r, 0, c[1] + Math.sin(a) * r); d.rotation.y = a + Math.PI / 2 + (k % 2 ? 0.6 : -0.6); T.g.add(d); T.dealers.push({ d, ph: k * 1.7 + i });
+        }
+      }
+      scene.add(T.g);
+    }
+    T.g.visible = !!o;
+    if (o && G.me && Math.hypot(G.me.pos.x - c[0], G.me.pos.z - c[1]) < 70) for (const q of T.dealers) {
+      const U = q.d.userData, t = clock * 1.3 + q.ph, deal = Math.sin(t * 0.6) > 0.82; U.arms[0].rotation.x = deal ? -1.6 : -0.25 + Math.sin(t) * 0.08; U.arms[1].rotation.x = -0.2 - Math.sin(t * 0.8) * 0.06; U.legs[0].rotation.x = U.legs[1].rotation.x = 0; q.d.children[0].rotation.y = Math.sin(t * 0.5) * 0.35;
+    }
   });
 }
 // ======================= knocks: one-on-one fights =======================
