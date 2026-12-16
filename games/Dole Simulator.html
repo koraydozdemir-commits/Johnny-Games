@@ -1091,7 +1091,7 @@ function setBikes(list) {
 function bikesFrame() { BIKE_MESH.forEach((o, i) => { if (!o) return; o.mk.position.y = o.y + Math.sin(clock * 2.2 + i) * 0.12; const a = o.lk.userData.alarm; if (a) a.material.emissiveIntensity = Math.floor(clock * 3) % 2 ? 1.5 : 0.2; }); }
 
 // ======================= players =======================
-const G = { feed: [], hq: [], hqd: null, cars: [], sms: [], orders: [], sms: [], orders: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
+const G = { feed: [], hq: [], hqd: null, cars: [], sms: [], orders: [], cit: { x: 0, z: 0, stop: 1 }, heist: null, state: 'loading', players: new Map(), me: null, gardai: new Map(), cam: { yaw: 0, pitch: 1.0, dist: 19 }, online: false, clkBase: 0, clkAt: 0,
   copper: '', train: null, house: -1, money: { cash: 0, stash: 0, kg: 0, own: 1, susp: 0, cut: 0, dole: 0, heat: 0, gr: [0, 0, 0, 0], gc: [0, 100, 100, 100], hot: 0, rep: 0, phones: [], up: 0, shed: 0, power: 7, pk: 0, pallet: 0, debt: 0, debtDue: 0, look: 0, gang: '' }, doleAt: 0, wanted: false };
 function nameplate(p) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
