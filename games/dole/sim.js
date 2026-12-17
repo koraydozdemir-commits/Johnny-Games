@@ -1969,7 +1969,7 @@ export class Sim {
       case 'buyp': {
         const k = m.k | 0, P = PRODUCTS[k]; if (!P || busy) return;
         const at = P.plug === 'vape' ? VAPE_BACK : SUPPLIER; if (!near(p.pos, at, 5.5)) return;
-        if (rankOf(p.rep) < P.rank) return this.note(p, (P.plug === 'vape' ? 'Behind the counter: "Who are you?"' : 'The plug doesn\'t know you') + '. Come back when you\'re a ' + RANKS[P.rank][1], 1);
+        if (rankOf(p.rep) < P.rank) return this.note(p, (P.plug === 'vape' ? 'Behind the counter: "Who are you?"' : 'Woga doesn\'t know you') + '. Come back when you\'re a ' + RANKS[P.rank][1], 1);
         const room = Math.min(P.cap - p.pd[k], MAX_PK - p.pk); if (room < 1) return this.note(p, 'You can\'t carry any more ' + P.n.toLowerCase(), 1);
         const n = Math.max(1, Math.min(room, m.n | 0)); if (p.cash < n * P.cost) return this.note(p, 'That\'s €' + n * P.cost + ' for ' + n, 1);
         p.cash -= n * P.cost; p.pd[k] += n; p.pk += n; this.out.send(p.id, { t: 'gotpk', n, k }); this.me(p);
