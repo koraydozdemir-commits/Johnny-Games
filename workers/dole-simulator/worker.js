@@ -10,13 +10,18 @@ export class World {
   constructor(state, env) {
     this.socks = new Map(); this.timer = null;
     this.state = state; this.closed = false;
-    // a shut server stays shut, even if Cloudflare restarts it
-    state.blockConcurrencyWhile(async () => { this.closed = !!(await state.storage.get('closed')); });
     this.sim = new Sim({
       send: (id, m) => this.send(id, m),
       all: (m, except) => { const s = JSON.stringify(m); for (const [id, ws] of this.socks) if (id !== except && this.sim.players.get(id)?.ready) this.raw(ws, s); }
     }, { max: MAX_PLAYERS });
+    this.saveT = 0;
+    // a shut server stays shut, even if Cloudflare restarts it; gangs come back too
+    state.blockConcurrencyWhile(async () => {
+      this.closed = !!(await state.storage.get('closed'));
+      try { this.sim.importGangs(await state.storage.get('gangs')); } catch (e) {}
+    });
   }
+  saveGangs() { try { return this.state.storage.put('gangs', this.sim.exportGangs()); } catch (e) {} }
   raw(ws, s) { try { ws.send(s); } catch (e) {} }
   send(id, m) { const ws = this.socks.get(id); if (ws) this.raw(ws, JSON.stringify(m)); }
   info() { return { n: [...this.sim.players.values()].filter((p) => p.ready).length, max: MAX_PLAYERS, open: !this.closed }; }
@@ -54,13 +59,14 @@ export class World {
         this.sim.msg(p.id, m);
       } catch (err) {}
     });
-    const bye = () => { if (!this.socks.has(p.id)) return; this.socks.delete(p.id); this.sim.leave(p.id); if (!this.socks.size && this.timer) { clearInterval(this.timer); this.timer = null; } };
+    const bye = () => { if (!this.socks.has(p.id)) return; this.socks.delete(p.id); this.sim.leave(p.id); if (!this.socks.size && this.timer) { clearInterval(this.timer); this.timer = null; this.saveGangs(); } };
     ws.addEventListener('close', bye); ws.addEventListener('error', bye);
     if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
   tick() {
     const snap = this.sim.tick(Date.now());
+    if (++this.saveT >= 300) { this.saveT = 0; this.saveGangs(); } // about every 30 s while anyone is on
     { const s = JSON.stringify(snap); for (const [id, ws] of this.socks) if (this.sim.players.get(id)?.ready) this.raw(ws, s); }
   }
 }

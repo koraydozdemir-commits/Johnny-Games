@@ -1194,6 +1194,39 @@ export class Sim {
   hqCap(i) { return Math.min(GANG_MAX, HQS[i].cap + HQ_CAP_UP * this.hq[i].lvl); }
   hqPub(i) { const h = this.hq[i], L = h.lead ? this.players.get(h.lead) : null; return { i, g: h.own, ln: L ? L.name : '', n: this.hqMembers(i).length, cap: this.hqCap(i), open: h.open, lvl: h.lvl }; }
   hqList() { return this.hq.map((_, i) => this.hqPub(i)); }
+  // gangs outlive a server restart: the Worker saves this to Durable Object storage and hands it back to a fresh Sim
+  exportGangs() {
+    const now = Date.now(), live = (o) => { const r = {}; for (const k in o) if (o[k] > now) r[k] = o[k]; return r; };
+    return {
+      v: 1,
+      hq: this.hq.map((h, i) => { if (!h.own) return null; const ms = this.hqMembers(i); const ln = (this.players.get(h.lead)?.name || h.leadN || '').toLowerCase(); h.leadN = ln; return { own: h.own, leadN: ln, open: h.open ? 1 : 0, lvl: h.lvl | 0, cash: Math.floor(h.cash || 0), gun: h.gun ? 1 : 0, rk: h.rk, kick: live(h.kick || {}), seen: ms.length ? now : h.seen || now }; }),
+      turf: this.turf.map((t) => ({ own: t.own, lvl: t.lvl | 0 })),
+      guni: this.guni, gemb: this.gemb, wins: this.wins, tags: this.tags,
+      allies: live(this.allies), feuds: live(this.feuds || {}), grel: this.grel
+    };
+  }
+  importGangs(d) {
+    if (!d || d.v !== 1) return;
+    const now = Date.now(), WEEK = 7 * 86400000, KEEP = 14 * 86400000;
+    (d.hq || []).forEach((o, i) => {
+      if (!o || !o.own || i >= this.hq.length || now - (o.seen || 0) > KEEP) return;
+      this.hq[i] = Object.assign(this.hqBlank(), { own: o.own, lead: 0, leadN: o.leadN || '', leadWait: now + WEEK, open: o.open ? 1 : 0, lvl: o.lvl | 0, cash: o.cash || 0, gun: o.gun ? 1 : 0, rk: o.rk || {}, kick: o.kick || {}, seen: o.seen || now });
+    });
+    const owns = new Set(this.hq.map((h) => h.own).filter(Boolean));
+    (d.turf || []).forEach((t, k) => { if (this.turf[k] && t && owns.has(t.own)) { this.turf[k].own = t.own; this.turf[k].lvl = t.lvl | 0; } });
+    for (const g of owns) { if (d.guni && d.guni[g]) this.guni[g] = d.guni[g]; if (d.gemb && d.gemb[g]) this.gemb[g] = d.gemb[g]; if (d.wins && d.wins[g]) this.wins[g] = d.wins[g]; }
+    (d.tags || []).forEach((g, k) => { if (k < this.tags.length && owns.has(g)) this.tags[k] = g; });
+    const both = (k) => k.split('|').every((g) => owns.has(g));
+    for (const k in d.allies || {}) if (both(k)) this.allies[k] = d.allies[k];
+    this.feuds = this.feuds || {}; for (const k in d.feuds || {}) if (both(k)) this.feuds[k] = d.feuds[k];
+    for (const k in d.grel || {}) if (k.split('>').every((g) => owns.has(g))) this.grel[k] = d.grel[k];
+  }
+  // the old boss gets the keys back by name; anyone else only after a week of waiting
+  hqLead(h, p, now) {
+    if (h.lead && this.players.get(h.lead)) return;
+    const n = (p.name || '').toLowerCase();
+    if (!h.leadN || h.leadN === n || now > (h.leadWait || 0)) { h.lead = p.id; h.leadN = n; }
+  }
   hqSave(p) { const i = p.gang ? this.hqIdx(p.gang) : -1; return i < 0 ? null : { lvl: this.hq[i].lvl, cash: this.hq[i].cash, gun: this.hq[i].gun ? 1 : 0 }; }
   // tell everyone the public state, and the members the private bits (stash, who's in, who's asking)
   hqSync(i) {
@@ -1212,7 +1245,7 @@ export class Sim {
     return rows.sort((a, b) => b.sc - a.sc).slice(0, 10);
   }
   hqAdd(p, i) {
-    const h = this.hq[i]; p.gang = h.own; p.hq = i; if (!h.lead || !this.players.get(h.lead)) h.lead = p.id; h.seen = Date.now();
+    const h = this.hq[i]; p.gang = h.own; p.hq = i; this.hqLead(h, p, Date.now()); h.seen = Date.now();
     this.out.all({ t: 'gang', id: p.id, n: this.dn(p), g: p.gang }); this.out.send(p.id, { t: 'gangd', g: p.gang, hq: HQS[i].n });
     if (this.gemb[p.gang]) this.out.send(p.id, { t: 'gemb', g: p.gang, e: this.gemb[p.gang].e });
     if (this.guni[p.gang]) this.out.send(p.id, { t: 'guni', g: p.gang, u: this.guni[p.gang] });
@@ -1547,7 +1580,7 @@ export class Sim {
         if (gi < 0 && si >= 0 && !this.hq[si].own) { const d = s.hqd || {}; this.hq[si] = Object.assign(this.hqBlank(), { own: p.gang, lead: p.id, seen: now, lvl: num(d.lvl, 0, HQ_UP.length) | 0, cash: Math.floor(num(d.cash, 0, 250000)), gun: d.gun ? 1 : 0 }); gi = si; }
         const hh = gi >= 0 ? this.hq[gi] : null;
         if (!hh || (hh.kick[(p.name || '').toLowerCase()] > now) || this.hqMembers(gi).length >= this.hqCap(gi)) p.gang = '';
-        else { p.hq = gi; if (!hh.lead || !this.players.get(hh.lead)) hh.lead = p.id; hh.seen = now; }
+        else { p.hq = gi; this.hqLead(hh, p, now); hh.seen = now; }
       }
       p.emb = cleanEmblem(s.emb); if (p.emb && (!p.emb.l.length || emblemSlur(p.emb))) p.emb = null;
       if (p.gang && s.gemb && !this.gemb[p.gang]) { const ge = cleanEmblem(s.gemb); if (ge && ge.l.length && !emblemSlur(ge)) this.gemb[p.gang] = { e: ge, by: 0 }; }
