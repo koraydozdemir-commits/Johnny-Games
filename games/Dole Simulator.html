@@ -2908,11 +2908,11 @@ const Estate = {
     }
     { // Dessie's MMA: a gym with a ring out the front
       const gx = R.GYM[0], gz = R.GYM[1];
-      box(gx - 6.5, 0, gz - 6, gx + 6.5, 3.8, gz - 2.5, 'brick', { solid: true }); box(gx - 6.8, 3.8, gz - 6.3, gx + 6.8, 4.15, gz - 2.2, 'dark'); box(gx - 1.3, 0, gz - 2.54, gx + 1.3, 2.5, gz - 2.5, 'black');
-      for (const sx of [-4.6, 4.6]) box(gx + sx - 1.1, 1.0, gz - 2.53, gx + sx + 1.1, 2.6, gz - 2.5, 'shopGlass');
+      box(gx - 6.5, 0, gz - 6, gx + 6.5, 3.8, gz - 2.5, 'brick', { solid: true }); box(gx - 6.8, 3.8, gz - 6.3, gx + 6.8, 4.15, gz - 2.2, 'dark'); box(gx - 1.3, 0, gz - 2.5, gx + 1.3, 2.5, gz - 2.46, 'black');
+      for (const sx of [-4.6, 4.6]) box(gx + sx - 1.1, 1.0, gz - 2.5, gx + sx + 1.1, 2.6, gz - 2.45, 'shopGlass');
       const sc = document.createElement('canvas'); sc.width = 512; sc.height = 128; const sg = sc.getContext('2d'); sg.fillStyle = '#b3201c'; sg.fillRect(0, 0, 512, 128); sg.strokeStyle = '#fff'; sg.lineWidth = 6; sg.strokeRect(6, 6, 500, 116);
       sg.fillStyle = '#fff'; sg.font = '900 58px Arial'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText("DESSIE'S MMA", 270, 56); sg.font = '800 22px Arial'; sg.fillText('BOXING · GRAPPLING · CLASSES DAILY', 270, 100); sg.font = '60px Arial'; sg.fillText('🥊', 52, 64);
-      const stx = new THREE.CanvasTexture(sc); stx.colorSpace = THREE.SRGBColorSpace; const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: stx })); sign.position.set(gx, 3.0, gz - 2.46); scene.add(sign);
+      const stx = new THREE.CanvasTexture(sc); stx.colorSpace = THREE.SRGBColorSpace; const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({ map: stx })); sign.position.set(gx, 3.0, gz - 2.38); scene.add(sign);
       const rz = gz + 3.4; box(gx - 3.5, 0, rz - 3.5, gx + 3.5, 0.08, rz + 3.5, 'blue');
       for (const [px, pz] of [[-3.5, -3.5], [3.5, -3.5]]) box(gx + px - 0.12, 0, rz + pz - 0.12, gx + px + 0.12, 1.5, rz + pz + 0.12, 'red');
       for (const y of [0.7, 1.1, 1.45]) { box(gx - 3.5, y, rz - 3.55, gx + 3.5, y + 0.06, rz - 3.45, 'white'); box(gx - 3.55, y, rz - 3.5, gx - 3.45, y + 0.06, rz + 3.5, 'white'); box(gx + 3.45, y, rz - 3.5, gx + 3.55, y + 0.06, rz + 3.5, 'white'); } // open at the front so the camera can see in
