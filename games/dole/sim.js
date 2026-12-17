@@ -844,6 +844,7 @@ export class Sim {
     return { id: i, a, b, t: Math.random() * 30, side: Math.random() < 0.5 ? -1 : 1, st: 0, ft: 0, back: 0, spd: rnd(1.1, 1.7), x: 0, z: 0, yaw: 0 };
   }
   movePed(d, now, dt) {
+    if (d.st === 3) { if (now > d.back) d.st = 0; return; } // shot: lying there
     if (d.st === 1 && now > d.ft) d.st = 2;
     if (d.st === 2 && now > d.back) d.st = 0;
     const A = NODES[d.a], B = NODES[d.b], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -1647,6 +1648,12 @@ export class Sim {
         if (d >= 3 && d > (this.bestWh || 0)) { this.bestWh = d; this.out.all({ t: 'chat', id: 0, n: '🏆', m: p.name + ' just pulled the longest wheelie on the estate: ' + d.toFixed(1) + 's' }); }
         this.me(p);
         return;
+      }
+      case 'cshoot': { // shooting a civilian in the open: the worst thing short of a Garda
+        const d = this.peds[m.i | 0]; if (!d || d.st === 3 || !this.armed(p) || busy || p.home || p.inn >= 0 || p.veh >= 3) return;
+        if (now - (p.gsT || 0) < GARDA_SHOT_COOL || Math.hypot(d.x - p.pos[0], d.z - p.pos[1]) > GARDA_SHOT_RANGE) return;
+        p.gsT = now; d.st = 3; d.back = now + 120000; this.bang(p, 1); this.addRep(p, -12, 'shot a civilian');
+        this.setHeat(p, Math.max(4, p.heat), 'You shot a civilian!'); this.me(p); return;
       }
       case 'snatch': {
         const d = this.peds[m.i | 0];
