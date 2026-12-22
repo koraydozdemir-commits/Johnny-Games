@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>/* Johnny Games: no guest play */(function(){var h=location.hostname;if(h==='localhost'||h==='127.0.0.1')return;try{if(JSON.parse(localStorage.getItem('jg_account')||'null')&&!localStorage.getItem('jg_ban'))return}catch(e){}location.replace(window.top===window?location.pathname.replace(/games\/.*$/,'index.html'):'about:blank')})()</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#140a07">
+<title>Johnny Casino</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#140a07;color:#ffdf9e;font:700 15px Georgia,"Times New Roman",serif;overscroll-behavior:none}
+#c{position:fixed;inset:0;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.35}
+[hidden]{display:none!important}
+.jb{width:1.4em;height:.95em;vertical-align:-.1em}
+#top{position:fixed;left:0;right:0;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(7px + env(safe-area-inset-top)) 8px 6px;background:linear-gradient(#140a07ee,#140a0700);text-shadow:0 2px 3px #000}
+#top button{height:42px;min-width:44px;padding:0 10px;border-radius:10px;border:1px solid #d9ad5277;background:#2a140ccc}
+#back{font-size:14px}.lobby #back{visibility:hidden}
+#title{flex:1;text-align:center;font-size:18px;white-space:nowrap;overflow:hidden}
+#wallet{display:flex;align-items:center;gap:6px;height:42px;padding:0 11px;border-radius:10px;border:1px solid #d9ad52;background:#140a07dd;font-size:17px}
+#history{position:fixed;z-index:2;left:8px;right:8px;top:calc(58px + env(safe-area-inset-top));display:flex;gap:4px;justify-content:center;pointer-events:none}
+#history b,.num{display:inline-block;min-width:26px;padding:3px 4px;border-radius:50px;text-align:center;color:#fff;font-size:13px;border:1px solid #d9ad52}
+#panel{position:fixed;z-index:3;left:0;right:0;bottom:0;max-height:72%;display:flex;flex-direction:column;padding:8px 8px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#1d0e08ee,#120804);border-top:2px solid #d9ad5299;text-align:center}
+#extra{flex:0 1 auto;min-height:0;overflow:auto}#msg,#chips,#actions{flex:none}
+#msg{min-height:22px;margin-bottom:6px;line-height:1.4}
+#chips{display:flex;justify-content:center;gap:12px}
+#chips:not(:empty){margin-bottom:8px}
+.chip{width:52px;height:52px;border-radius:50%;border:5px dashed #eee;background:#2c4a9a;color:#fff!important;font-size:15px!important;box-shadow:0 0 0 2px #0007,0 4px 8px #000a;padding:0}
+.c5,.c25{background:#2f7d46}.c50{background:#9a2620}.c100{background:#1c1b1b;border-color:#e8c25a}.c500{background:#e9e2cc;border-color:#6e1812;color:#6e1812!important}
+.chip.on{transform:translateY(-4px);box-shadow:0 0 0 3px #ffd25a,0 8px 14px #000c}
+#actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+#actions button{flex:1 1 28%;min-height:48px;max-width:220px;border-radius:11px;border:1px solid #d9ad5288;background:linear-gradient(#4a2414,#2a120a);box-shadow:0 3px 0 #0008}
+#actions button.gold:not(:disabled){background:linear-gradient(#ffe08a,#d99a26);color:#2a1400;border-color:#fff0b8}
+#actions button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.tag{position:fixed;left:0;top:0;z-index:1;pointer-events:none;padding:4px 9px;border-radius:9px;background:#120804d9;border:1px solid #d9ad5266;font-size:13px;white-space:nowrap;text-align:center}
+.tag i{display:block;font-size:12px;color:#fff}
+.tag.on{border-color:#fff0b8;box-shadow:0 0 14px #ffcf5a}
+.tag.out{opacity:.45}.tag.pot{font-size:15px;border-color:#d9ad52}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:9px;max-width:560px;margin:0 auto}
+#menu button{min-height:86px;border-radius:14px;border:2px solid #d9ad52;padding:8px;box-shadow:inset 0 0 30px #0008,0 4px 0 #0009;text-shadow:0 2px 3px #000}
+#menu b{display:block;font-size:20px}#menu small{display:block;margin-top:4px;color:#fff;opacity:.85;font-size:12px}
+.m-blackjack{background:#6d2a20}.m-roulette{background:#1d5136}.m-poker{background:#1f3c63}.m-slots{background:#5a2350}
+#board{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;max-width:520px;margin:0 auto 8px}
+#board button{position:relative;min-height:clamp(26px,4.1vh,36px);padding:0;border-radius:5px;border:1px solid #d9ad5266;background:#1d4a32;color:#fff;font-size:13px}
+#board .red{background:#a3241c}#board .black{background:#161312}#board .green{background:#1f7a43}
+#board em{position:absolute;right:1px;top:1px;min-width:20px;padding:0 2px;border-radius:20px;background:#ffd25a;color:#2a1400;font:800 10px/16px system-ui,sans-serif;pointer-events:none}
+#board .hit{outline:3px solid #ffd25a;z-index:1}#board.locked{opacity:.6}
+#pays{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;max-width:420px;margin:0 auto 8px}
+#pays div{display:flex;align-items:center;gap:2px;background:#ffffff0c;border-radius:6px;padding:1px 6px}
+#pays canvas,#pays i{width:22px;height:22px;background:#f4e9cb;border-radius:4px}#pays i{background:none}
+#pays b{margin-left:auto;font-size:13px}
+body.roulette #chips{gap:10px;padding-top:4px}body.roulette .chip{width:42px;height:42px;border-width:4px;font-size:13px!important}
+body.roulette #chips:not(:empty){margin-bottom:5px}body.roulette #actions button{min-height:42px}body.roulette #msg{margin-bottom:2px}
+#loading{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#140a07;font-size:20px;padding:20px;text-align:center}
+@media (orientation:landscape) and (max-height:600px),(min-aspect-ratio:13/10){
+  #panel{left:auto;top:calc(56px + env(safe-area-inset-top));width:clamp(270px,36vw,440px);max-height:none;border-top:0;border-left:2px solid #d9ad5299;padding-right:calc(8px + env(safe-area-inset-right))}
+  #history{right:clamp(270px,36vw,440px)}
+  #menu button{min-height:76px}
+  body.roulette #panel{width:clamp(320px,46vw,480px)}
+  body.roulette #history{right:clamp(320px,46vw,480px)}
+  #board{grid-template-columns:repeat(12,1fr);gap:2px;margin-bottom:4px}
+  #board button{min-height:clamp(19px,5vh,36px);font-size:12px}
+  #board .green{grid-column:span 12!important}
+  #board [data-k^=d],#board [data-k^=c]{grid-column:span 4!important}
+  #board [data-k=low],#board [data-k=high],#board [data-k=even],#board [data-k=odd],#board [data-k=red],#board [data-k=black]{grid-column:span 2!important}
+  body.roulette #chips{padding-top:3px}body.roulette .chip{width:36px;height:36px;border-width:3px}
+  body.roulette #actions button{min-height:36px}
+}
+</style>
+</head>
+<body class="lobby">
+<canvas id="c"></canvas>
+<div id="top"><button id="back" aria-label="Back to the lobby">‹ Lobby</button><div id="title">Johnny Casino</div><div id="wallet"><svg class="jb" viewBox="0 0 24 16"><path d="M2 1h20v4a3 3 0 000 6v4H2v-4a3 3 0 000-6z" fill="#ffc928" stroke="#9a5600"/><path d="M14 4v6a2.4 2.4 0 01-4.8.3M11 4h5" fill="none" stroke="#6b3a00" stroke-width="2"/></svg><span id="bal">0</span></div><button id="mute" aria-label="Sound on or off">🔊</button></div>
+<div id="history" hidden></div>
+<div id="tags"></div>
+<div id="panel"><div id="extra"></div><div id="msg"></div><div id="chips"></div><div id="actions"></div></div>
+<div id="loading">Shuffling the deck…</div>
+<script>addEventListener('error',function(){var l=document.getElementById('loading');if(l)l.textContent='The casino could not load. Tap reload to try again.'},true)</script>
+<script type="module" src="casino/main.js"></script>
+</body>
+</html>
