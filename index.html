@@ -762,7 +762,7 @@ var key='jg_extra_v1', state={};
 try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}
 state.plays=state.plays||{};state.ratings=state.ratings||{};state.hidden=state.hidden||[];state.minutes=state.minutes||0;
 var save=function(){try{localStorage.setItem(key,JSON.stringify(state))}catch(e){}};
-var cat=function(n){n=n.toLowerCase();if(/football|golf|soccer|bowl|league|penalty|cup|racing|drift|drive|hill climb/.test(n))return 'Sports & Racing';if(/puzzle|cut the rope|sort/.test(n))return 'Puzzle';if(/zombie|angry|bloon|plants|war|night/.test(n))return 'Action';if(/minecraft|obby|over it|spore|monkey|garden/.test(n))return 'Adventure';return 'Arcade'};
+var cat=function(n){n=n.toLowerCase();if(/football|golf|soccer|bowl|league|penalty|cup|racing|drift|drive|hill climb/.test(n))return 'Sports & Racing';if(/puzzle|cut the rope|sort/.test(n))return 'Puzzle';if(/zombie|angry|bloon|plants|war|night|wasteland/.test(n))return 'Action';if(/minecraft|obby|over it|spore|monkey|garden/.test(n))return 'Adventure';return 'Arcade'};
 var modal=document.getElementById('jg-modal'),body=document.getElementById('jg-body');
 function show(title,content){body.innerHTML='<h2 id="jg-title">'+title.replace(/[&<>]/g,'')+'</h2>'+content;modal.classList.add('open')}
 document.getElementById('jg-close').onclick=function(){modal.classList.remove('open')};

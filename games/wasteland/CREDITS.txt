@@ -1,0 +1,7 @@
+Wasteland (a Johnny original): third-party material
+- Characters, hound, motion capture: Microsoft Rocketbox, MIT License, Copyright (c) 2020 Microsoft. Textures modified.
+- Brick, concrete, leather, plaster, timber surfaces: Poly Haven, CC0 (via the fitout-assets package).
+- Ground, dirt and rock textures: Babylon.js Assets, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified.
+- three.js r170: MIT License (lib/three-LICENSE.txt).
+- Fonts: Lobster, Bebas Neue, Oswald, Share Tech Mono: SIL Open Font License 1.1.
+All other models, textures, signs, sounds and music were made for this game.
