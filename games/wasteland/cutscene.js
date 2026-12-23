@@ -3,6 +3,7 @@ import * as T from 'three';
 import * as E from './engine.js';
 import {G,V,clamp,lerp,sst,rnd,camera} from './engine.js';
 import * as C from './actors.js';
+import * as PP from './people.js';
 import * as FX from './fx.js';
 import * as AU from './audio.js';
 import {$,show} from './ui.js';
@@ -24,13 +25,13 @@ const sub=(w,t)=>{const e=$('#csub');e.innerHTML=t?(w?`<b>${w}</b> `:'')+t:'';e.
 const ice=o=>$('#ice').style.opacity=o;
 let cs=null;export const playing=()=>!!cs;
 export function skip(){if(!cs)return;const c=cs;cs=null;fin(c)}
-function fin(c){c.off?.();show('cine',false);cap('');sub();ice(0);G.fade=0;G.flash=0;G.shake=0;c.end()}
+function fin(c){AU.hushVoice();c.off?.();show('cine',false);cap('');sub();ice(0);G.fade=0;G.flash=0;G.shake=0;c.end()}
 export function run(shots,{end,off}){cs={shots,i:-1,t:0,end,off};show('cine');next()}
 function next(){cs.i++;cs.t=0;cs.si=0;sub();cap('');ice(0);const s=cs.shots[cs.i];if(!s){const c=cs;cs=null;fin(c);return}G.fade=s.fi===0?0:1;s.on?.()}
 const look=(p,t,f=50,r=0)=>{camera.position.copy(p);camera.lookAt(t);if(r)camera.rotateZ(r);const w=innerWidth<innerHeight?1.38:1;if(camera.fov!==f*w){camera.fov=f*w;camera.updateProjectionMatrix()}};
 const mixv=(a,b,k)=>a.clone().lerp(b,k);
 export function step(dt){if(!cs)return;const s=cs.shots[cs.i];cs.t+=dt;const t=cs.t,k=clamp(t/s.d);const fi=s.fi??.7,fo=s.fo??.6;G.fade=Math.max(fi?1-t/fi:0,fo?1-(s.d-t)/fo:0,0);if(s.black)G.fade=1;
-  while(s.subs&&cs.si<s.subs.length&&t>=s.subs[cs.si][0]){const q=s.subs[cs.si++];q[3]?cap(q[2],q[3]):sub(q[1],q[2])}
+  while(s.subs&&cs.si<s.subs.length&&t>=s.subs[cs.si][0]){const q=s.subs[cs.si++];{q[3]?cap(q[2],q[3]):sub(q[1],q[2]);if(q[1]==='Technician:'&&cs.tech)PP.speak(cs.tech,'',q[2],{w:{g:'m',f:121},mood:'warm'})}}
   if(s.from)look(mixv(s.from,s.to||s.from,k*k*(3-2*k)),mixv(s.at,s.at2||s.at,k*k*(3-2*k)),s.fov,s.roll);s.tick?.(t,k,dt);if(t>=s.d)next()}
 // ---------- before the bombs: fresh paint on the surface, swapped back when the shot ends
 const NEW={red:0xb5322b,cream:0xe9dfc6,teal:0x3f9d95,rust:0x8d9298,corr:0xb4b9bd,steel:0x5d6f80,hazard:0xe9dfc6,plaster:0xd6c9ae},old={};
@@ -40,8 +41,8 @@ export function opening(hook){let tech;const I=(x,y,z)=>V(x,O.y+y,O.z+z);const c
   const pov=I(0,1.93,-1.1),tT=0;const inside=on=>hook.inside(on);
   const S=[
    {d:7.5,from:I(0,2.6,-14.6),to:I(0,1.9,-9.2),at:I(-2.6,1.2,-20+9),at2:I(-1.4,1.35,-1),fov:46,fi:1.6,on(){inside(true);facility('live');lid(2.02);AU.play('throb')},subs:[[.9,'','The last night of the old world','c'],[4.4,'','Continuity Site 3','c']]},
-   {d:9.4,from:pov,to:pov,at:I(.1,1.5,-3),fov:50,fi:.35,on(){tech=new C.Human('tech');tech.pos.copy(I(.16,0,-2.42));tech.yaw=0;tech.play('m_gestic_talk_neutral_01',{fade:0})},subs:[[.4,'Technician:','Comfortable, Secretary? Ten years asleep, and you won’t feel one of them.'],[5,'Technician:','The others all run off the mains. You’re the only one who paid for a backup generator.']],tick(t,k,dt){tech.update(dt);camera.position.y+=Math.sin(t*1.4)*.004}},
-   {d:4.8,from:pov,to:pov,at:I(.1,1.5,-3),at2:I(0,1.7,-3),fov:50,fi:0,fo:.2,on(){tech&&tech.play('m_idle_neutral_01');AU.play('door')},subs:[[.5,'Technician:','Between us? I’d have paid too.']],tick(t,k,dt){tech.update(dt);lid(2.02*(1-sst(1.2,3.4,t)));if(t>3.4&&!this.a){this.a=1;AU.play('hiss');G.shake=.3}}},
+   {d:9.4,from:pov,to:pov,at:I(.1,1.5,-3),fov:50,fi:.35,on(){tech=cs.tech=new C.Human('tech');tech.pos.copy(I(.16,0,-2.42));tech.yaw=0;tech.play('m_gestic_talk_neutral_01',{fade:0})},subs:[[.4,'Technician:','Comfortable, Secretary? Ten years asleep, and you won’t feel one of them.'],[5,'Technician:','The others all run off the mains. You’re the only one who paid for a backup generator.']],tick(t,k,dt){tech.face.look=camera.position;if(tech.say&&(tech.say.t+=dt)>tech.say.end){tech.say=null;tech.play('m_idle_neutral_01',{fade:.4})}tech.update(dt);camera.position.y+=Math.sin(t*1.4)*.004}},
+   {d:4.8,from:pov,to:pov,at:I(.1,1.5,-3),at2:I(0,1.7,-3),fov:50,fi:0,fo:.2,on(){tech&&tech.play('m_idle_neutral_01');AU.play('door')},subs:[[.5,'Technician:','Between us? I’d have paid too.']],tick(t,k,dt){tech.face.look=camera.position;if(tech.say&&(tech.say.t+=dt)>tech.say.end){tech.say=null;tech.play('m_idle_neutral_01',{fade:.4})}tech.update(dt);lid(2.02*(1-sst(1.2,3.4,t)));if(t>3.4&&!this.a){this.a=1;AU.play('hiss');G.shake=.3}}},
    {d:9.5,from:V(-9.5,1.3,3.4),to:V(-10.6,1.6,2.9),at:V(-60,9,-15),at2:V(-60,14,-16),fov:44,fi:.6,fo:.9,on(){tech.dispose();tech=null;inside(false);prewar(true);G.time=20.05;hook.neon(true);AU.setSiren(true);this.b=0},subs:[[1,'Radio:','…this is not a test. Repeat, this is not…']],tick(t){if(t>3.6&&!this.b){this.b=1;AU.setSiren(false);sub();FX.detonate(V(-128,E.H(-128,-34),-34));G.flash=1.6;setTimeout(()=>{if(cs){AU.play('nuke',6);G.shake=2.2}},700)}}},
    {d:6.2,from:pov,to:pov,at:I(0,1.5,-6),fov:56,fi:.3,fo:1.3,on(){prewar(false);inside(true);hook.neon(false);facility('live');lid(0);AU.play('hiss');G.flash=0},subs:[[.6,'Cradle:','Blast door sealed. Goodnight, Secretary.']],tick(t){const f=t<2.4&&Math.random()<.25?.25:1;facility('live',f);if(t<2.2)G.shake=.5;ice(sst(1.2,5.4,t))}},
    {d:6.4,black:1,on(){AU.play('throb')},subs:[[.3,'','Year 10','c big'],[1.9,'','Year 90','c big'],[3.5,'','Year 200','c big']]},
@@ -69,3 +70,15 @@ export function baseReveal(hook){const X=6000;run([
   {d:7,fi:1.2,fo:.5,from:V(X+122,15,16),to:V(X+100,9,10),at:V(X+30,3,-2),at2:V(X,5,-6),fov:56,on(){},subs:[[1.4,'','Area 51','logo']]},
   {d:5.4,fi:.4,fo:.5,from:V(X-60,11,40),to:V(X-74,9,30),at:V(X-96,9,34),at2:V(X-70,6,-12),fov:52,subs:[[.5,'Radio:','…Continuity to all posts. The Director wakes at six. Shoes will be clean.']]},
   {d:3.4,fi:.5,fo:0,from:V(X+110,4,2),to:V(X+103,1.7,1),at:V(X+70,3,-2),at2:V(X+66,3,-2),fov:62}],{end:hook.end})}
+
+// ---------- the road into the valley
+export function monReveal(hook){const X=8000;run([
+  {d:8,fi:1.4,fo:.5,from:V(X+262,3.2,2.2),to:V(X+214,2.4,.6),at:V(X-160,30,0),at2:V(X-160,34,0),fov:34,on(){},subs:[[1.8,'','Monument Valley','logo']]},
+  {d:5.6,fi:.4,fo:.5,from:V(X+34,17,26),to:V(X+16,14,18),at:V(X-40,2,2),at2:V(X-70,3,0),fov:52,subs:[[.5,'A voice in the camp:','…nine, ten, eleven. Twelve’s asleep. Wake twelve up and count him again.']]},
+  {d:3.4,fi:.5,fo:0,from:V(X+110,4,3),to:V(X+104,1.7,1.4),at:V(X+60,2,0),at2:V(X+60,3,0),fov:62}],{end:hook.end})}
+
+// ---------- the last night at the dam
+export function lastReveal(hook){const X=2000;AU.setSiren(true);run([
+  {d:7,fi:1.2,fo:.5,from:V(X-30,-30,120),to:V(X+10,-14,100),at:V(X,-16,0),at2:V(X,-6,0),fov:56,on(){},subs:[[1.2,'','The Last Order','logo'],[4.4,'The dam:','Signature not received. Continuity will conclude in seventy-three minutes.']]},
+  {d:5.4,fi:.4,fo:.5,from:V(X+60,8,6),to:V(X+72,6,9),at:V(X+100,1,13),at2:V(X+104,1,14),fov:46,on(){AU.setSiren(false)},subs:[[.5,'Across the water:','Old Guard! Nobody turns it off! Nobody!']]},
+  {d:3.2,fi:.5,fo:0,from:V(1886,4,18),to:V(1890,1.7,15.5),at:V(1930,1.5,14),at2:V(1940,1.6,14.4),fov:62}],{end(){AU.setSiren(false);hook.end()}})}

@@ -24,7 +24,7 @@ export function tex(n,{srgb=true,rep=true,an=4}={}){
   t.flipY=!(n.startsWith('t_')&&!/grass|bush|road/.test(n))&&!/_|^dog/.test(n.replace(/^t_/,''))||n==='gao'||/grass|bush|road/.test(n);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=an;return A.tex[n]=t}
 const waits=[];
 // Models are big and never change within a version, so keep them on the device after the first download.
-const VER='wasteland-1';let box=null;try{box=caches.open(VER).catch(()=>null);caches.keys().then(k=>k.forEach(n=>/^wasteland-/.test(n)&&n!==VER&&caches.delete(n))).catch(()=>{})}catch{}
+const VER='wasteland-3';let box=null;try{box=caches.open(VER).catch(()=>null);caches.keys().then(k=>k.forEach(n=>/^wasteland-/.test(n)&&n!==VER&&caches.delete(n))).catch(()=>{})}catch{}
 const model=async u=>{const c=await box,h=c&&await c.match(u).catch(()=>null);if(h)return h.json();const r=await fetch(u);if(!r.ok)throw Error(u);if(c)c.put(u,r.clone()).catch(()=>{});return r.json()};
 export const glb=n=>{const p=tick(model('a/'+n+'.model.json').then(j=>{const s=atob(j.glb),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}).then(b=>gl.parseAsync(b,'')).then(g=>A.glb[n]=g));waits.push(p);return p};
 export const json=n=>{const p=tick(fetch('a/'+n+'.json').then(r=>r.json()).then(j=>A.json[n]=j));waits.push(p);return p};
@@ -74,7 +74,9 @@ export function HD(u,z){const s=Math.abs(u),dz=Math.abs(z-14.7),n=vn(z*.035+(u>0
   const fl=z<4?-34:-62,k=sst(W-(z<4?13:19),W,s+2.2*vn(z*.21,s*.2));return Math.min(46,lerp(fl,rim,k))}
 function HS(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-122),Math.max(0,Math.abs(z)-52));return Math.min(z>400?30:99,-.1+sst(0,90,d)*(fbm(u*.022+4,z*.022)*9-1)+sst(90,420,d)*(8+fbm(u*.008+3,z*.008)*52))}
 function HA(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-118),Math.max(0,Math.abs(z)-56));return Math.min(z>400?30:99,-.02+sst(0,70,d)*fbm(u*.03+8,z*.03)*3+sst(150,460,d)*(10+fbm(u*.007+13,z*.007)*88))}
-export const H=(x,z)=>x>5000?HA(x-6000,z):x>3000?HS(x-4000,z):x>1400?HD(x-2000,z):HL(x,z);
+// Monument Valley: level sand, low dunes, hills a long way off
+function HM(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-114),Math.max(0,Math.abs(z)-52)),rd=u>0?sst(5,40,Math.abs(z)):1;return -.02+(sst(0,80,d)*(fbm(u*.018+21,z*.018)*8-2.2)+sst(520,900,Math.hypot(u,z))*fbm(u*.004+3,z*.004)*46)*rd}
+export const H=(x,z)=>x>7000?HM(x-8000,z):x>5000?HA(x-6000,z):x>3000?HS(x-4000,z):x>1400?HD(x-2000,z):HL(x,z);
 function HL(x,z){
   let dx=Math.max(0,-70-x,x-60),dz=Math.max(0,-46-z,z-34),d=Math.hypot(dx,dz),road=sst(7,26,Math.abs(z));
   let h=sst(0,45,d)*(fbm(x*.03,z*.03)*7-1.6)*road;
@@ -107,10 +109,10 @@ export const fogBase=col(0),sunCol=col(0);const stormC=col(0xb07a44),tmpC=col(0)
 export let night=0;
 export function setSky(){
   const t=((G.time%24)+24)%24;let i=0;while(KEY[i+1][0]<t)i++;const a=KEY[i],b=KEY[i+1],k=(t-a[0])/(b[0]-a[0]),L=(j,o)=>o.set(a[j]).lerp(tmpC.set(b[j]),k);
-  L(1,skyU.uTop.value);L(2,skyU.uHor.value);L(3,skyU.uGlow.value);L(4,sun.color);sun.intensity=lerp(a[5],b[5],k);L(6,hemi.color);L(7,hemi.groundColor);hemi.intensity=lerp(a[8],b[8],k)*1.55;const nt=(region==='strip'||region==='base')&&!G.interior;
+  L(1,skyU.uTop.value);L(2,skyU.uHor.value);L(3,skyU.uGlow.value);L(4,sun.color);sun.intensity=lerp(a[5],b[5],k);L(6,hemi.color);L(7,hemi.groundColor);hemi.intensity=lerp(a[8],b[8],k)*1.55;const nt=(region==='strip'||region==='base'||region==='mon'||region==='dam'&&G.last)&&!G.interior;
   const day=t>5.8&&t<20.1,an=day?(t-5.8)/14.3*Math.PI:((t<6?t+24:t)-20.1)/9.7*Math.PI;sunDir.set(Math.cos(an)*.9,Math.sin(an)*.95+.06,.42).normalize();
   const edge=Math.min(1,Math.abs(t-5.8)/.5,Math.abs(t-20.1)/.5);sun.intensity*=clamp(edge,.05,1);
-  night=t<5.5||t>20.8?1:t<7?1-(t-5.5)/1.5:t>19.4?(t-19.4)/1.4:0;night=clamp(night);if(nt&&night>0&&region==='base'){hemi.intensity*=1+2.2*night;hemi.color.lerp(tmpC.set(0x8fa4c4),.4*night)}else if(nt&&night>0){hemi.intensity*=1+3*night;hemi.color.lerp(tmpC.set(0xd89a9c),.45*night);hemi.groundColor.lerp(tmpC.set(0x8a5a48),.6*night)}skyU.uNight.value=night;
+  night=t<5.5||t>20.8?1:t<7?1-(t-5.5)/1.5:t>19.4?(t-19.4)/1.4:0;night=clamp(night);if(nt&&night>0&&(region==='base'||region==='dam')){hemi.intensity*=1+2.2*night;hemi.color.lerp(tmpC.set(0x8fa4c4),.4*night)}else if(nt&&night>0){hemi.intensity*=1+3*night;hemi.color.lerp(tmpC.set(0xd89a9c),.45*night);hemi.groundColor.lerp(tmpC.set(0x8a5a48),.6*night)}skyU.uNight.value=night;
   if(!day)skyU.uSun.value=V(-sunDir.x,-.4,-sunDir.z);else skyU.uSun.value=sunDir;
   const s=G.storm,sc=tmpC.copy(stormC).multiplyScalar(lerp(1,.14,night));skyU.uHor.value.lerp(sc,s*.85);skyU.uTop.value.lerp(sc,s*.8);skyU.uStorm.value=s;sun.intensity*=1-s*.75;hemi.color.lerp(sc,s*.5);
   if(G.rad>0){const g=tmpC.setRGB(.42*(1-night*.7),.44*(1-night*.7),.16);skyU.uHor.value.lerp(g,G.rad*.6);skyU.uTop.value.lerp(g,G.rad*.35)}
@@ -185,7 +187,7 @@ export function buildWorld(){lucky=regOf(()=>{
   scatter(A.json.world.cols)});scene.add(inner);markKit('kit2')}
 const markKit=n=>A.glb[n].scene.traverse(o=>{if(o.isMesh)o.userData.mn=o.material.name});
 let inner;export let region='lucky',damReady=false;export const ready=()=>{damReady=true};
-export function setInterior(v){G.interior=v;inner.visible=v==='cryo'||v===true;if(hall)hall.visible=v==='hall';if(house)house.visible=v==='house';if(stripG)stripG.visible=!v&&region==='strip';if(office)office.visible=v==='office';if(baseG)baseG.visible=!v&&region==='base';if(!v)G.cool=0;sky.visible=!v;lucky.visible=!v&&region==='lucky';if(damG)damG.visible=!v&&region==='dam';camera.far=v?72:1600;camera.updateProjectionMatrix()}
+export function setInterior(v){G.interior=v;inner.visible=v==='cryo'||v===true;if(hall)hall.visible=v==='hall';if(house)house.visible=v==='house';if(stripG)stripG.visible=!v&&region==='strip';if(office)office.visible=v==='office';if(baseG)baseG.visible=!v&&region==='base';if(monG)monG.visible=!v&&region==='mon';if(!v)G.cool=0;sky.visible=!v;lucky.visible=!v&&region==='lucky';if(damG)damG.visible=!v&&region==='dam';camera.far=v?72:1600;camera.updateProjectionMatrix()}
 export function setRegion(r){region=r;setInterior(G.interior)}
 export function hallLight(on){cryU.uA.value.setRGB(1,.9,.72).multiplyScalar(on?5.2:1.7);cryU.uB.value.setRGB(1,.35,.12).multiplyScalar(on?1.2:4);G.cryHemi=on?.6:.34;G.cool=0;const w=M.winlit$c;if(w)w.emissiveIntensity=on?1.3:.45}
 export function buildDam(){damG=regOf(()=>{terrMesh(2000,s=>120*s+330*s*Math.abs(s)**2.6,'t_crock',G.q?190:140);
@@ -199,11 +201,20 @@ export function houseLight(){cryU.uA.value.setRGB(1,.78,.5).multiplyScalar(4.4);
 export function buildStrip(){stripG=regOf(()=>{const t=terrMesh(4000,s=>140*s+520*s*Math.abs(s)**2.8,'t_rock',G.q?120:90);t.receiveShadow=false;
    const W=A.glb.strip.scene;W.traverse(o=>{if(!o.isMesh)return;const n=o.material.name,z=o.parent?.name+o.name;o.material=matNeo(n);o.castShadow=!/^n(pink|teal|gold)|signs|curt|glass$|tarm/.test(n)&&!/skyline|string/.test(z);o.receiveShadow=true;o.matrixAutoUpdate=false;o.updateMatrix()});scene.add(W)});
   house=A.glb.house.scene;house.traverse(o=>{if(!o.isMesh)return;o.material=matCry(o.material.name)});scene.add(house);house.visible=false;stripG.visible=false}
+export let monReady=false,mon={doors:[]};let monG;export const readyM=()=>{monReady=true};
 export let baseReady=false,dish=null,bar=null;export const readyB=()=>{baseReady=true};
 export function buildBase(){baseG=regOf(()=>{const t=terrMesh(6000,s=>140*s+560*s*Math.abs(s)**2.8,'t_rock',G.q?120:90);t.material.color.setRGB(1.5,1.5,1.52);
    const W=A.glb.a51.scene;const kids=[...W.children];for(const o of kids)if(o.name==='dish'){dish=new T.Group();dish.position.set(5904,7,34);o.position.sub(dish.position);W.add(dish);dish.add(o)}else if(o.name==='bar')bar=o;
    W.traverse(o=>{if(!o.isMesh)return;const n=o.material.name;o.material=matNeo(n);o.castShadow=!/^n(pink|teal|gold)|signs|curt|glass|tarm|flood/.test(n);o.receiveShadow=true});scene.add(W)});
   office=A.glb.office.scene;office.traverse(o=>{if(!o.isMesh)return;const n=o.material.name;o.material=matCry(n);if(n==='podglass')o.renderOrder=2});scene.add(office);office.visible=false;baseG.visible=false}
+// red sandstone, drawn from world position so no seam ever shows: beds of colour, varnish streaks, sand on the slopes
+function mesaMat(){const m=new T.MeshStandardMaterial({roughness:.96,metalness:0,vertexColors:true});const u={tR:{value:tex('t_crock')},tD:{value:tex('t_dirt')},tN:{value:tex('noise',{srgb:false})}};m.onBeforeCompile=s=>{Object.assign(s.uniforms,u,neoU);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 wP;varying vec3 wN;').replace('#include <begin_vertex>','#include <begin_vertex>\nwP=(modelMatrix*vec4(position,1.)).xyz-vec3(8000.,0.,0.);wN=normalize(mat3(modelMatrix)*normal);');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 wP;varying vec3 wN;uniform sampler2D tR,tD,tN;uniform vec3 uNA,uNB;').replace('#include <color_fragment>',`vec3 nn=normalize(wN),an=abs(nn);float far=smoothstep(18.,150.,length(vViewPosition));vec2 q=an.x>an.z?wP.zy:wP.xy;
+   vec3 r=mix(texture2D(tR,q*.22).rgb,texture2D(tR,q*vec2(.035,.028)).rgb,.35+far*.55);float hs=wP.y+texture2D(tN,wP.xz*.004).r*9.;float b1=texture2D(tN,vec2(hs*.021,.37)).r,b2=texture2D(tN,vec2(hs*.11,.71)).g;float st=texture2D(tN,vec2((wP.x+wP.z)*.035,wP.y*.0045)).b;
+   r=mix(r,vec3(dot(r,vec3(.33))),.55)*vec3(1.72,.83,.52)*(.62+.5*b1+.34*b2);r=mix(r,r*vec3(.55,.45,.45),smoothstep(.55,.82,st)*.6);r=mix(r,r*vec3(1.2,1.12,1.02),smoothstep(.6,.72,b1)*.6);
+   float cr=texture2D(tN,vec2((wP.x*.8+wP.z)*.075+b2*.02,wP.y*.0016)).g;r*=1.-.26*smoothstep(.57,.66,cr)*(1.-smoothstep(.66,.76,cr))*smoothstep(.3,.65,b1+b2*.4);vec3 sd=mix(texture2D(tD,wP.xz*.21).rgb,texture2D(tD,wP.xz*.03).rgb,.3+far*.6)*vec3(1.5,.86,.58);diffuseColor.rgb=mix(r,sd,smoothstep(.55,.86,nn.y+.16*(b2-.5)));`).replace('#include <aomap_fragment>','float vAO=clamp(vColor.r*1.1,0.,1.);reflectedLight.indirectDiffuse*=vAO;reflectedLight.directDiffuse*=mix(.6,1.,vAO);reflectedLight.indirectDiffuse+=(diffuseColor.rgb+.02)*vColor.g*uNA*mix(.5,1.,vAO);')};return m}
+export function monMats(){const S=S_,X=X_;X('signs6',{roughness:.85,side:T.DoubleSide});X('redt',{t:'damc',color:0xa83c26,side:T.DoubleSide,roughness:.95});X('canv',{t:'damc',color:0xcdb48c,side:T.DoubleSide,roughness:.95});S('timber',{color:0x5a4330,roughness:.9});S('ironb',{color:0x2a2624,roughness:.6,metalness:.6});S('coal',{color:0x1a0a06,emissive:0xff5a1a,emissiveIntensity:2.2});X('adobe',{t:'damc',color:0xe6b28a,roughness:.95},'plaster_n');X('chalk',{t:'damc',color:0xe8d9be},'plaster_n');X('sand',{t:'ground',color:0xffcf9c});S('sage',{color:0x8a8a62,side:T.DoubleSide,roughness:1});X('schoolb',{t:'damc',color:0xe09a22,roughness:.6,metalness:.2},'paint_n')}
+export function buildMon(){monG=regOf(()=>{const t=terrMesh(8000,s=>140*s+640*s*Math.abs(s)**2.8,'t_crock',G.q?120:90);t.material.color.setRGB(1.75,.93,.62);const W=A.glb.mon.scene,mm=mesaMat();W.traverse(o=>{if(!o.isMesh)return;const n=o.material.name,z=(o.parent?.name||'')+o.name;o.material=n==='mesa'?mm:matNeo(n);o.castShadow=!/buttes|road|ring/.test(z)&&!/glass|tarm|sand|coal/.test(n);o.receiveShadow=true;const c=z.match(/cdoor(\d)/);if(c)(mon.doors[+c[1]]=mon.doors[+c[1]]||[]).push(o)});scene.add(W)});monG.visible=false}
 export function kit(name){const g=(A.glb.kit.scene.getObjectByName(name)||A.glb.kit2.scene.getObjectByName(name)).clone(true);g.traverse(o=>{if(o.isMesh){o.material=mat(o.userData.mn||o.material.name,false);o.castShadow=o.receiveShadow=true}});return g}
 // ---------- post
 let rt,b1,b2,fsq,cams,mDown,mBlur,mOut,pw=0,ph=0;
