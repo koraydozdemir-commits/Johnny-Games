@@ -76,7 +76,9 @@ function HS(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-122),Math.max(0,Math.
 function HA(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-118),Math.max(0,Math.abs(z)-56));return Math.min(z>400?30:99,-.02+sst(0,70,d)*fbm(u*.03+8,z*.03)*3+sst(150,460,d)*(10+fbm(u*.007+13,z*.007)*88))}
 // Monument Valley: level sand, low dunes, hills a long way off
 function HM(u,z){const d=Math.hypot(Math.max(0,Math.abs(u)-114),Math.max(0,Math.abs(z)-52)),rd=u>0?sst(5,40,Math.abs(z)):1;return -.02+(sst(0,80,d)*(fbm(u*.018+21,z*.018)*8-2.2)+sst(520,900,Math.hypot(u,z))*fbm(u*.004+3,z*.004)*46)*rd}
-export const H=(x,z)=>x>7000?HM(x-8000,z):x>5000?HA(x-6000,z):x>3000?HS(x-4000,z):x>1400?HD(x-2000,z):HL(x,z);
+// Route 66 between places: a level corridor, dry hills either side
+function HR(u,z){const a=Math.abs(z),d=Math.max(0,a-(17+7*vn(u*.03+9,z>0?2:6)));return sst(0,26,d)*(fbm(u*.035+15,z*.035)*7+1.2)+sst(20,230,d)*(6+fbm(u*.007+2,z*.007)*74)}
+export const H=(x,z)=>x>9000?HR(x-10000,z):x>7000?HM(x-8000,z):x>5000?HA(x-6000,z):x>3000?HS(x-4000,z):x>1400?HD(x-2000,z):HL(x,z);
 function HL(x,z){
   let dx=Math.max(0,-70-x,x-60),dz=Math.max(0,-46-z,z-34),d=Math.hypot(dx,dz),road=sst(7,26,Math.abs(z));
   let h=sst(0,45,d)*(fbm(x*.03,z*.03)*7-1.6)*road;
@@ -109,10 +111,10 @@ export const fogBase=col(0),sunCol=col(0);const stormC=col(0xb07a44),tmpC=col(0)
 export let night=0;
 export function setSky(){
   const t=((G.time%24)+24)%24;let i=0;while(KEY[i+1][0]<t)i++;const a=KEY[i],b=KEY[i+1],k=(t-a[0])/(b[0]-a[0]),L=(j,o)=>o.set(a[j]).lerp(tmpC.set(b[j]),k);
-  L(1,skyU.uTop.value);L(2,skyU.uHor.value);L(3,skyU.uGlow.value);L(4,sun.color);sun.intensity=lerp(a[5],b[5],k);L(6,hemi.color);L(7,hemi.groundColor);hemi.intensity=lerp(a[8],b[8],k)*1.55;const nt=(region==='strip'||region==='base'||region==='mon'||region==='dam'&&G.last)&&!G.interior;
+  L(1,skyU.uTop.value);L(2,skyU.uHor.value);L(3,skyU.uGlow.value);L(4,sun.color);sun.intensity=lerp(a[5],b[5],k);L(6,hemi.color);L(7,hemi.groundColor);hemi.intensity=lerp(a[8],b[8],k)*1.55;const nt=(region==='strip'||region==='base'||region==='mon'||region==='road'||region==='dam'&&G.last)&&!G.interior;
   const day=t>5.8&&t<20.1,an=day?(t-5.8)/14.3*Math.PI:((t<6?t+24:t)-20.1)/9.7*Math.PI;sunDir.set(Math.cos(an)*.9,Math.sin(an)*.95+.06,.42).normalize();
   const edge=Math.min(1,Math.abs(t-5.8)/.5,Math.abs(t-20.1)/.5);sun.intensity*=clamp(edge,.05,1);
-  night=t<5.5||t>20.8?1:t<7?1-(t-5.5)/1.5:t>19.4?(t-19.4)/1.4:0;night=clamp(night);if(nt&&night>0&&(region==='base'||region==='dam')){hemi.intensity*=1+2.2*night;hemi.color.lerp(tmpC.set(0x8fa4c4),.4*night)}else if(nt&&night>0){hemi.intensity*=1+3*night;hemi.color.lerp(tmpC.set(0xd89a9c),.45*night);hemi.groundColor.lerp(tmpC.set(0x8a5a48),.6*night)}skyU.uNight.value=night;
+  night=t<5.5||t>20.8?1:t<7?1-(t-5.5)/1.5:t>19.4?(t-19.4)/1.4:0;night=clamp(night);if(nt&&night>0&&(region==='base'||region==='dam'||region==='road')){hemi.intensity*=1+2.2*night;hemi.color.lerp(tmpC.set(0x8fa4c4),.4*night)}else if(nt&&night>0){hemi.intensity*=1+3*night;hemi.color.lerp(tmpC.set(0xd89a9c),.45*night);hemi.groundColor.lerp(tmpC.set(0x8a5a48),.6*night)}skyU.uNight.value=night;
   if(!day)skyU.uSun.value=V(-sunDir.x,-.4,-sunDir.z);else skyU.uSun.value=sunDir;
   const s=G.storm,sc=tmpC.copy(stormC).multiplyScalar(lerp(1,.14,night));skyU.uHor.value.lerp(sc,s*.85);skyU.uTop.value.lerp(sc,s*.8);skyU.uStorm.value=s;sun.intensity*=1-s*.75;hemi.color.lerp(sc,s*.5);
   if(G.rad>0){const g=tmpC.setRGB(.42*(1-night*.7),.44*(1-night*.7),.16);skyU.uHor.value.lerp(g,G.rad*.6);skyU.uTop.value.lerp(g,G.rad*.35)}
@@ -135,11 +137,12 @@ function terrMesh(ox,w,rock,nn){
     .replace('#include <normal_fragment_maps>',G.q?`vec3 bn=texture2D(tB,wP.xz*.21).xyz*2.-1.;normal=normalize(normal+(viewMatrix*vec4(bn.x,0.,-bn.y,0.)).xyz*.75*(1.-smoothstep(8.,60.,length(vViewPosition))));`:'')
     .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=gAO*gAO;')};
   const t=new T.Mesh(g,m);t.receiveShadow=true;scene.add(t);return t}
-function makeTerrain(){terrMesh(0,s=>125*s+800*s*Math.abs(s)**3.4,'t_rock');
+function makeTerrain(){terrMesh(0,s=>125*s+800*s*Math.abs(s)**3.4,'t_rock');roadStrip(0)}
+function roadStrip(ox){
   // road ribbon
-  const L=900,rg=new T.PlaneGeometry(L,10.4,300,4);rg.rotateX(-Math.PI/2);const rp=rg.attributes.position,uv=rg.attributes.uv;for(let i=0;i<rp.count;i++){const x=rp.getX(i),z=rp.getZ(i);rp.setY(i,Math.max(0,H(x,z))+.028+.05*(1-(z/5.2)**2));uv.setXY(i,z/10.4+.5,x/10.4)}rg.computeVertexNormals();
+  const L=900,rg=new T.PlaneGeometry(L,10.4,300,4);rg.rotateX(-Math.PI/2);const rp=rg.attributes.position,uv=rg.attributes.uv;for(let i=0;i<rp.count;i++){const x=rp.getX(i),z=rp.getZ(i);rp.setY(i,Math.max(0,H(x+ox,z))+.028+.05*(1-(z/5.2)**2));uv.setXY(i,z/10.4+.5,x/10.4)}rg.computeVertexNormals();
   const rm=new T.MeshStandardMaterial({map:tex('t_road',{an:8}),transparent:true,roughness:.88,polygonOffset:true,polygonOffsetFactor:-2});if(G.q){rm.normalMap=tex('t_road_n',{srgb:false})}
-  const r=new T.Mesh(rg,rm);r.receiveShadow=true;scene.add(r)}
+  const r=new T.Mesh(rg,rm);r.position.x=ox;r.receiveShadow=true;scene.add(r)}
 export const terrU={uCr:{value:new T.Vector4(0,0,1,0)}};
 // ---------- distant land
 function makeFar(){
@@ -156,7 +159,7 @@ function makeFar(){
 // ---------- scatter
 export const plants=[];
 function scatter(cols,ox=0,ok=()=>true,mul=1){
-  const R=seeded(77),free=(x,z,pad)=>{if(!ox&&Math.abs(z)<5.6+pad||!ok(x,z))return false;for(const c of cols){const dx=x-c[0],dz=z-c[2],a=c[6],lx=dx*Math.cos(a)-dz*Math.sin(a),lz=dx*Math.sin(a)+dz*Math.cos(a);if(Math.abs(lx)<c[3]+pad&&Math.abs(lz)<c[5]+pad)return false}return true};
+  const R=seeded(77),free=(x,z,pad)=>{if((!ox||ox===10000)&&Math.abs(z)<5.6+pad||!ok(x,z))return false;for(const c of cols){const dx=x-c[0],dz=z-c[2],a=c[6],lx=dx*Math.cos(a)-dz*Math.sin(a),lz=dx*Math.sin(a)+dz*Math.cos(a);if(Math.abs(lx)<c[3]+pad&&Math.abs(lz)<c[5]+pad)return false}return true};
   const Q=QUAL[G.q],o=new T.Object3D(),wind={value:0};plants.wind=wind;
   const card=(n,cnt,w,h,spread,sm)=>{const g=new T.BufferGeometry(),P=[],N=[],U=[],I=[];for(let k=0;k<3;k++){const a=k*Math.PI/3,c=Math.cos(a)*w/2,s=Math.sin(a)*w/2,b=k*4;P.push(-c,0,-s,c,0,s,c,h,s,-c,h,-s);U.push(0,0,1,0,1,1,0,1);for(let i=0;i<4;i++)N.push(0,1,0);I.push(b,b+1,b+2,b,b+2,b+3)}
     g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);
@@ -187,7 +190,7 @@ export function buildWorld(){lucky=regOf(()=>{
   scatter(A.json.world.cols)});scene.add(inner);markKit('kit2')}
 const markKit=n=>A.glb[n].scene.traverse(o=>{if(o.isMesh)o.userData.mn=o.material.name});
 let inner;export let region='lucky',damReady=false;export const ready=()=>{damReady=true};
-export function setInterior(v){G.interior=v;inner.visible=v==='cryo'||v===true;if(hall)hall.visible=v==='hall';if(house)house.visible=v==='house';if(stripG)stripG.visible=!v&&region==='strip';if(office)office.visible=v==='office';if(baseG)baseG.visible=!v&&region==='base';if(monG)monG.visible=!v&&region==='mon';if(!v)G.cool=0;sky.visible=!v;lucky.visible=!v&&region==='lucky';if(damG)damG.visible=!v&&region==='dam';camera.far=v?72:1600;camera.updateProjectionMatrix()}
+export function setInterior(v){G.interior=v;inner.visible=v==='cryo'||v===true;if(hall)hall.visible=v==='hall';if(house)house.visible=v==='house';if(stripG)stripG.visible=!v&&region==='strip';if(office)office.visible=v==='office';if(baseG)baseG.visible=!v&&region==='base';if(monG)monG.visible=!v&&region==='mon';if(roadG)roadG.visible=!v&&region==='road';if(!v)G.cool=0;sky.visible=!v;lucky.visible=!v&&region==='lucky';if(damG)damG.visible=!v&&region==='dam';camera.far=v?72:1600;camera.updateProjectionMatrix()}
 export function setRegion(r){region=r;setInterior(G.interior)}
 export function hallLight(on){cryU.uA.value.setRGB(1,.9,.72).multiplyScalar(on?5.2:1.7);cryU.uB.value.setRGB(1,.35,.12).multiplyScalar(on?1.2:4);G.cryHemi=on?.6:.34;G.cool=0;const w=M.winlit$c;if(w)w.emissiveIntensity=on?1.3:.45}
 export function buildDam(){damG=regOf(()=>{terrMesh(2000,s=>120*s+330*s*Math.abs(s)**2.6,'t_crock',G.q?190:140);
@@ -215,6 +218,8 @@ function mesaMat(){const m=new T.MeshStandardMaterial({roughness:.96,metalness:0
    float cr=texture2D(tN,vec2((wP.x*.8+wP.z)*.075+b2*.02,wP.y*.0016)).g;r*=1.-.26*smoothstep(.57,.66,cr)*(1.-smoothstep(.66,.76,cr))*smoothstep(.3,.65,b1+b2*.4);vec3 sd=mix(texture2D(tD,wP.xz*.21).rgb,texture2D(tD,wP.xz*.03).rgb,.3+far*.6)*vec3(1.5,.86,.58);diffuseColor.rgb=mix(r,sd,smoothstep(.55,.86,nn.y+.16*(b2-.5)));`).replace('#include <aomap_fragment>','float vAO=clamp(vColor.r*1.1,0.,1.);reflectedLight.indirectDiffuse*=vAO;reflectedLight.directDiffuse*=mix(.6,1.,vAO);reflectedLight.indirectDiffuse+=(diffuseColor.rgb+.02)*vColor.g*uNA*mix(.5,1.,vAO);')};return m}
 export function monMats(){const S=S_,X=X_;X('signs6',{roughness:.85,side:T.DoubleSide});X('redt',{t:'damc',color:0xa83c26,side:T.DoubleSide,roughness:.95});X('canv',{t:'damc',color:0xcdb48c,side:T.DoubleSide,roughness:.95});S('timber',{color:0x5a4330,roughness:.9});S('ironb',{color:0x2a2624,roughness:.6,metalness:.6});S('coal',{color:0x1a0a06,emissive:0xff5a1a,emissiveIntensity:2.2});X('adobe',{t:'damc',color:0xe6b28a,roughness:.95},'plaster_n');X('chalk',{t:'damc',color:0xe8d9be},'plaster_n');X('sand',{t:'ground',color:0xffcf9c});S('sage',{color:0x8a8a62,side:T.DoubleSide,roughness:1});X('schoolb',{t:'damc',color:0xe09a22,roughness:.6,metalness:.2},'paint_n')}
 export function buildMon(){monG=regOf(()=>{const t=terrMesh(8000,s=>140*s+640*s*Math.abs(s)**2.8,'t_crock',G.q?120:90);t.material.color.setRGB(1.75,.93,.62);const W=A.glb.mon.scene,mm=mesaMat();W.traverse(o=>{if(!o.isMesh)return;const n=o.material.name,z=(o.parent?.name||'')+o.name;o.material=n==='mesa'?mm:matNeo(n);o.castShadow=!/buttes|road|ring/.test(z)&&!/glass|tarm|sand|coal/.test(n);o.receiveShadow=true;const c=z.match(/cdoor(\d)/);if(c)(mon.doors[+c[1]]=mon.doors[+c[1]]||[]).push(o)});scene.add(W)});monG.visible=false}
+export let roadReady=false;let roadG;export const readyR=()=>{roadReady=true};
+export function buildRoad(){roadG=regOf(()=>{terrMesh(10000,s=>130*s+620*s*Math.abs(s)**3,'t_rock',G.q?130:96);roadStrip(10000);const W=A.glb.road.scene;W.traverse(o=>{if(!o.isMesh)return;const n=o.material.name;o.material=mat(n);o.castShadow=!/glass/.test(n);o.receiveShadow=true});scene.add(W);scatter(A.json.road.cols,10000,()=>true,.8)});roadG.visible=false}
 export function kit(name){const g=(A.glb.kit.scene.getObjectByName(name)||A.glb.kit2.scene.getObjectByName(name)).clone(true);g.traverse(o=>{if(o.isMesh){o.material=mat(o.userData.mn||o.material.name,false);o.castShadow=o.receiveShadow=true}});return g}
 // ---------- post
 let rt,b1,b2,fsq,cams,mDown,mBlur,mOut,pw=0,ph=0;
